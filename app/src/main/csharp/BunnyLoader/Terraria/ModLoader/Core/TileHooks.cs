@@ -216,11 +216,11 @@ internal static partial class TileHooks
     {
         damaged = false;
         int type = TileData.RawType(TileData.RawOffset(i, j));
-        if (TileLoader.GetTile(type)?.CanKillTile(i, j, ref damaged) == false)
-            return false;
         foreach (GlobalTile g in TileLoader.Hooks.CanKillTile)
             if (!g.CanKillTile(i, j, type, ref damaged))
                 return false;
+        if (TileLoader.GetTile(type)?.CanKillTile(i, j, ref damaged) == false)
+            return false;
         return orig(i, j, out damaged);
     }
 
@@ -263,12 +263,10 @@ internal static partial class TileHooks
 
     static bool AllowDrop(int i, int j, int type)
     {
-        if (TileLoader.GetTile(type)?.CanDrop(i, j) == false)
-            return false;
+        bool allow = TileLoader.GetTile(type)?.CanDrop(i, j) ?? true;
         foreach (GlobalTile g in TileLoader.Hooks.CanDrop)
-            if (!g.CanDrop(i, j, type))
-                return false;
-        return true;
+            allow &= g.CanDrop(i, j, type);
+        return allow;
     }
 
     static void Drop(On_WorldGen.orig_KillTile_DropItems orig, int i, int j, Tile tile, bool large)
@@ -276,18 +274,20 @@ internal static partial class TileHooks
         int type = TileData.RawType(tile._tileOffset);
         if (!AllowDrop(i, j, type))
             return;
-        if (TileLoader.GetTile(type) is ModTile mod)
-        {
-            if (!large && TileLoader.Multi(type))
-                return;
-            foreach (Item item in mod.GetItemDrops(i, j))
-                if (item.type > 0 && item.stack > 0)
-                    Item.NewItem(WorldGen.GetItemSource_FromTileBreak(i, j), new Vector2(i * 16 + 8, j * 16 + 8), item.type, item.stack);
-        }
-        else
-            orig(i, j, tile, large);
+        ModTile? mod = TileLoader.GetTile(type);
+        if (mod != null && !large && TileLoader.Multi(type))
+            return;
         foreach (GlobalTile g in TileLoader.Hooks.Drop)
             g.Drop(i, j, type);
+        if (mod == null)
+        {
+            orig(i, j, tile, large);
+            return;
+        }
+
+        foreach (Item item in mod.GetItemDrops(i, j))
+            if (item.type > 0 && item.stack > 0)
+                Item.NewItem(WorldGen.GetItemSource_FromTileBreak(i, j), new Vector2(i * 16 + 8, j * 16 + 8), item.type, item.stack);
     }
 
     static void Drops(On_WorldGen.orig_KillTile_GetItemDrops orig, int i, int j, Tile tile, out int item, out int stack, out int second, out int secondStack, out bool noPrefix, bool large)
@@ -349,30 +349,28 @@ internal static partial class TileHooks
         }
 
         int kind = mod.DustType;
-        if (!mod.CreateDust(i, j, ref kind))
-            return 6000;
         foreach (GlobalTile g in TileLoader.Hooks.CreateDust)
             if (!g.CreateDust(i, j, type, ref kind))
                 return 6000;
+        if (!mod.CreateDust(i, j, ref kind))
+            return 6000;
         return Dust.NewDust(new Vector2(i * 16, j * 16), 16, 16, kind, 0, 0, 0, default, 1);
     }
 
     static void Sound(On_WorldGen.orig_KillTile_PlaySounds orig, int i, int j, bool fail, Tile tile)
     {
         int type = TileData.RawType(tile._tileOffset);
-        ModTile? mod = TileLoader.GetTile(type);
-        if (mod?.KillSound(i, j, fail) == false)
-            return;
         foreach (GlobalTile g in TileLoader.Hooks.KillSound)
             if (!g.KillSound(i, j, type, fail))
                 return;
+        ModTile? mod = TileLoader.GetTile(type);
         if (mod == null)
         {
             orig(i, j, fail, tile);
             return;
         }
 
-        if (mod.HitSound is not SoundStyle sound)
+        if (!mod.KillSound(i, j, fail) || mod.HitSound is not SoundStyle sound)
             return;
         SoundEngine.PlaySound(sound.Legacy, new Vector2(i * 16, j * 16), 0, 1);
     }
@@ -391,12 +389,10 @@ internal static partial class TileHooks
         int type = player.HeldItem.createTile, i = Player.tileTargetX, j = Player.tileTargetY;
         if (type < 0)
             return true;
-        if (TileLoader.GetTile(type)?.CanPlace(i, j) == false)
-            return false;
         foreach (GlobalTile g in TileLoader.Hooks.CanPlace)
             if (!g.CanPlace(i, j, type))
                 return false;
-        return true;
+        return TileLoader.GetTile(type)?.CanPlace(i, j) ?? true;
     }
 
     static void Placing(On_Player.orig_PlaceThing_Tiles orig, Player player, bool action)
@@ -443,9 +439,9 @@ internal static partial class TileHooks
     static void Placed(int i, int j, int type)
     {
         Item item = Main.LocalPlayer.HeldItem;
-        TileLoader.GetTile(type)?.PlaceInWorld(i, j, item);
         foreach (GlobalTile g in TileLoader.Hooks.PlaceInWorld)
             g.PlaceInWorld(i, j, type, item);
+        TileLoader.GetTile(type)?.PlaceInWorld(i, j, item);
     }
 
     [ThreadStatic]
@@ -558,12 +554,10 @@ internal static partial class TileHooks
     static bool AllowSlope(int i, int j)
     {
         int type = Main.tile[i, j].type;
-        if (TileLoader.GetTile(type)?.Slope(i, j) == false)
-            return false;
         foreach (GlobalTile g in TileLoader.Hooks.Slope)
             if (!g.Slope(i, j, type))
                 return false;
-        return true;
+        return TileLoader.GetTile(type)?.Slope(i, j) ?? true;
     }
 
     static bool Slope(On_WorldGen.orig_SlopeTile orig, int i, int j, int slope, bool effects, bool quiet)
@@ -576,11 +570,11 @@ internal static partial class TileHooks
     static bool Replace(On_WorldGen.orig_ReplaceTile orig, int i, int j, int target, int style)
     {
         int type = Main.tile[i, j].type;
-        if (TileLoader.GetTile(type)?.CanReplace(i, j, target) == false)
-            return false;
         foreach (GlobalTile g in TileLoader.Hooks.CanReplace)
             if (!g.CanReplace(i, j, type, target))
                 return false;
+        if (TileLoader.GetTile(type)?.CanReplace(i, j, target) == false)
+            return false;
         return orig(i, j, target, style);
     }
 

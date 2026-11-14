@@ -35,6 +35,8 @@ internal static unsafe class WallHooks
 
     static int exploding;
 
+    static bool globalWallFrame, globalRandomUpdate;
+
     [ThreadStatic]
     static int frameX, frameY, frameNumber;
 
@@ -140,9 +142,16 @@ internal static unsafe class WallHooks
         bool known = styles.TryGetValue((x, y, number), out int style);
         int newStyle = style, newNumber = number;
         bool keep = true;
+        if (WallLoader.GetWall(type) is ModWall wall)
+        {
+            try { keep = wall.WallFrame(i, j, resetFrame, ref newStyle, ref newNumber); }
+            catch (Exception e) { ItemHooks.Report($"{wall.FullName}.WallFrame", e); }
+        }
         foreach (GlobalWall global in WallLoader.Globals)
         {
-            try { keep &= global.WallFrame(i, j, type, resetFrame, ref newStyle, ref newNumber); }
+            if (!keep)
+                break;
+            try { keep = global.WallFrame(i, j, type, resetFrame, ref newStyle, ref newNumber); }
             catch (Exception e) { ItemHooks.Report($"{global.FullName}.WallFrame", e); }
         }
         if (!keep)
@@ -184,6 +193,11 @@ internal static unsafe class WallHooks
         int type = TileData.RawWall(TileData.RawOffset(i, j));
         if (type == 0)
             return;
+        if (WallLoader.GetWall(type) is ModWall wall)
+        {
+            try { wall.RandomUpdate(i, j, underground); }
+            catch (Exception e) { ItemHooks.Report($"{wall.FullName}.RandomUpdate", e); }
+        }
         foreach (GlobalWall global in WallLoader.Globals)
         {
             try { global.RandomUpdate(i, j, type, underground); }
@@ -240,13 +254,20 @@ internal static unsafe class WallHooks
         WantKill(wall);
         if (Overrides(wall, nameof(GlobalWall.CanBeTeleportedTo))) PlayerWorldHooks.WantTeleport();
         if (Overrides(wall, nameof(GlobalWall.OnWallConverted))) WantConverted();
-        if (Overrides(wall, nameof(GlobalWall.WallFrame))) Once("GlobalFrame", () => On_Framing.WallFrame += GlobalFrame);
+        if (Overrides(wall, nameof(GlobalWall.WallFrame)))
+        {
+            globalWallFrame = true;
+            Once("GlobalFrame", () => On_Framing.WallFrame += GlobalFrame);
+        }
         if (Overrides(wall, nameof(GlobalWall.RandomUpdate)))
+        {
+            globalRandomUpdate = true;
             Once("GlobalRandom", () =>
             {
                 On_WorldGen.UpdateWorld_OvergroundTile += GlobalRandomOver;
                 On_WorldGen.UpdateWorld_UndergroundTile += GlobalRandomUnder;
             });
+        }
         if (Overrides(wall, nameof(GlobalWall.PlaceInWorld))) WantPlace();
         if (Overrides(wall, nameof(GlobalWall.CanPlace))) WantCanPlace();
         if (Overrides(wall, nameof(GlobalWall.CanExplode))) WantCanExplode();
@@ -338,11 +359,11 @@ internal static unsafe class WallHooks
         if (type > 0)
         {
             int i = Player.tileTargetX, j = Player.tileTargetY;
-            if (WallLoader.GetWall(type)?.CanPlace(i, j) == false)
-                return;
             foreach (GlobalWall global in WallLoader.Globals)
                 if (!global.CanPlace(i, j, type))
                     return;
+            if (WallLoader.GetWall(type)?.CanPlace(i, j) == false)
+                return;
         }
         orig(self);
     }
@@ -394,12 +415,14 @@ internal static unsafe class WallHooks
             bool draw = true;
             foreach (GlobalWall global in globals)
             {
-                try { draw &= global.PreDraw(i, j, type, batch); }
+                try { draw = global.PreDraw(i, j, type, batch); }
                 catch (Exception e) { ItemHooks.Report($"{global.FullName}.PreDraw", e); }
+                if (!draw)
+                    break;
             }
-            if (WallLoader.GetWall(type) is ModWall wall)
+            if (draw && WallLoader.GetWall(type) is ModWall wall)
             {
-                try { draw &= wall.PreDraw(i, j, batch); }
+                try { draw = wall.PreDraw(i, j, batch); }
                 catch (Exception e) { ItemHooks.Report($"{wall.FullName}.PreDraw", e); }
             }
             if (!draw)
@@ -460,19 +483,19 @@ internal static unsafe class WallHooks
             return;
         }
 
+        wall?.KillWall(i, j, ref fail);
         foreach (GlobalWall global in WallLoader.Globals)
         {
             try { global.KillWall(i, j, wallType, ref fail); }
             catch (Exception e) { ItemHooks.Report($"{global.FullName}.KillWall", e); }
         }
-        wall?.KillWall(i, j, ref fail);
         int count = fail ? 1 : 3;
+        wall?.NumDust(i, j, fail, ref count);
         foreach (GlobalWall global in WallLoader.Globals)
         {
             try { global.NumDust(i, j, wallType, fail, ref count); }
             catch (Exception e) { ItemHooks.Report($"{global.FullName}.NumDust", e); }
         }
-        wall?.NumDust(i, j, fail, ref count);
         int previousBudget = dustBudget;
         bool previousFail = failing;
         dustBudget = Math.Max(0, count);
@@ -647,7 +670,8 @@ internal static unsafe class WallHooks
                 return 1;
             if (kind == 2)
             {
-                wall.RandomUpdate(i, j, *(int*)args != 0);
+                if (!globalRandomUpdate)
+                    wall.RandomUpdate(i, j, *(int*)args != 0);
                 return 1;
             }
 
@@ -660,7 +684,7 @@ internal static unsafe class WallHooks
                 return 1;
             }
 
-            if (kind != 1 || !BuildLookup())
+            if (kind != 1 || globalWallFrame || !BuildLookup())
                 return 1;
             int x = tile.WallFrameX, y = tile.WallFrameY, number = tile.WallFrameNumber;
             bool known = styles.TryGetValue((x, y, number), out int style);

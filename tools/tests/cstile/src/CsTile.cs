@@ -121,7 +121,9 @@ public static partial class Checks
                 WorldGen.KillTile(i, j, false, false, true);
         Check("place simple", WorldGen.PlaceTile(x, y, block, true, true, -1, 0) && Active(x, y, block));
         Veto = true;
+        HookOrder.Reset();
         Check("own CanKill veto", !WorldGen.CanKillTile(x, y, out _));
+        Check("CanKillTile runs the GlobalTile before the ModTile", HookOrder.InOrder("global.CanKillTile", "mod.CanKillTile"), HookOrder.Calls);
         Veto = false;
         Check("minimum pick power", player.GetPickaxeDamage(x, y, 49, 0, Main.tile[x, y]) == 0);
         int wired = Wires;
@@ -129,9 +131,11 @@ public static partial class Checks
         Check("wire callback", Wires == wired + 1);
         Statues(player, x + 12, y);
         DropVeto = true;
+        HookOrder.Reset();
         WorldGen.KillTile_GetItemDrops(x, y, Main.tile[x, y], out int suppressed, out _, out _, out _, out _, false);
         DropVeto = false;
         Check("CanDrop veto", suppressed == 0);
+        Check("a ModTile's CanDrop veto still calls the GlobalTile's", HookOrder.InOrder("mod.CanDrop", "global.CanDrop"), HookOrder.Calls);
         int random = Random;
         for (int n = 0; n < 8; n++)
             WorldGen.UpdateWorld_OvergroundTile(x, y, false, 0);
@@ -150,10 +154,15 @@ public static partial class Checks
         WorldGen.KillTile_GetItemDrops(x, y, Main.tile[x, y], out int drop, out _, out _, out _, out _, false);
         Check("automatic item drop", drop == item.type, $"drop={drop}");
         int kills = Kills;
+        HookOrder.Reset();
         WorldGen.KillTile(x, y, false, false, false);
         Check("break simple", !Active(x, y, block) && Kills > kills);
         Check("dust hooks", NumDust > 0 && Dust > 0, $"num={NumDust}, dust={Dust}");
+        Check("KillSound runs the GlobalTile before the ModTile", HookOrder.InOrder("global.KillSound", "mod.KillSound"), HookOrder.Calls);
+        Check("CreateDust runs the GlobalTile before the ModTile", HookOrder.InOrder("global.CreateDust", "mod.CreateDust"), HookOrder.Calls);
+        Check("GlobalTile.Drop runs after CanDrop and before the ModTile's drops", HookOrder.InOrder("mod.CanDrop", "global.CanDrop", "global.Drop", "mod.GetItemDrops"), HookOrder.Calls);
         WorldGen.PlaceTile(x, y, block, true, true, -1, 0);
+        PlacementHooks(player, block);
         for (int i = x + 3; i <= x + 4; i++)
             WorldGen.PlaceTile(i, y + 2, TileID.Stone, true, true, -1, 0);
         bool can = TileObject.CanPlace(x + 3, y + 1, obj, 0, 1, out TileObject objectData, false, default);
@@ -161,8 +170,10 @@ public static partial class Checks
         Check("place 2x2", placed && Active(x + 3, y, obj) && Active(x + 4, y + 1, obj), $"can={can}");
         if (placed)
         {
+            HookOrder.Reset();
             TileObjectData.CallPostPlacementPlayerHook(x + 3, y + 1, obj, 0, 1, 0, objectData);
             Check("placement callback", Placed == 1);
+            Check("PlaceInWorld runs the GlobalTile before the ModTile", HookOrder.InOrder("global.PlaceInWorld", "mod.PlaceInWorld"), HookOrder.Calls);
             Vector2 previousPosition = player.position;
             try
             {
@@ -195,10 +206,42 @@ public static partial class Checks
         Tile marker = Main.tile[64, 64];
         marker.frameX = 18;
         marker.frameY = 36;
+        HookOrder.Reset();
+    }
+
+    static void PlacementHooks(Player player, int block)
+    {
+        Item held = player.inventory[player.selectedItem];
+        int oldType = held.type, oldStack = held.stack, oldX = Player.tileTargetX, oldY = Player.tileTargetY;
+        held.SetDefaults(ModContent.ItemType<BlockItem>(), default);
+        Player.tileTargetX = x + 1;
+        Player.tileTargetY = y;
+        HookOrder.Reset();
+        try
+        {
+            player.PlaceThing_Tiles_BlockPlacementForAssortedThings(true);
+        }
+        finally
+        {
+            Player.tileTargetX = oldX;
+            Player.tileTargetY = oldY;
+            held.SetDefaults(oldType, default);
+            held.stack = oldStack;
+        }
+
+        Check("CanPlace runs the GlobalTile before the ModTile", HookOrder.InOrder("global.CanPlace", "mod.CanPlace"), HookOrder.Calls);
+        HookOrder.Reset();
+        WorldGen.SlopeTile(x, y, 1, false, true);
+        Check("Slope runs the GlobalTile before the ModTile", HookOrder.InOrder("global.Slope", "mod.Slope"), HookOrder.Calls);
+        HookOrder.Reset();
+        WorldGen.ReplaceTile(x, y, TileID.Stone, 0);
+        Check("CanReplace runs the GlobalTile before the ModTile", HookOrder.InOrder("global.CanReplace", "mod.CanReplace") && Active(x, y, block), HookOrder.Calls);
     }
 
     static void Finish()
     {
+        Check("DrawEffects runs the ModTile before the GlobalTile", HookOrder.InOrder("mod.DrawEffects", "global.DrawEffects"), HookOrder.Calls);
+        Check("EmitParticles runs the GlobalTile before the ModTile", HookOrder.InOrder("global.EmitParticles", "mod.EmitParticles"), HookOrder.Calls);
         Check("animation callback", Anim > 0, $"calls={Anim}");
         Check("light callback", Light > 0 && GlobalLight > 0 && AppliedLight > 0, $"own={Light},global={GlobalLight},applied={AppliedLight}");
         Check("draw callbacks", Pre > 0 && Effects > 0 && Post > 0 && Special > 0, $"pre={Pre},effects={Effects},post={Post},special={Special}");

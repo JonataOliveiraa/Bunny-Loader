@@ -5,9 +5,9 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "Tile registration, objects, hooks, rendering and world persistence.",
+  "summary": "Tile registration, objects, hooks and the order of their ModTile and GlobalTile parts, rendering and world persistence.",
   "description": "Use DEVICE=127.0.0.1:16416 bash tools/tests/run-cs.sh cstile. Repeat with KEEPSAVES=1 to verify world persistence.",
-  "updated": "2026-10-31",
+  "updated": "2026-11-14",
   "blVersion": 3,
   "gameVersion": [
     301720,

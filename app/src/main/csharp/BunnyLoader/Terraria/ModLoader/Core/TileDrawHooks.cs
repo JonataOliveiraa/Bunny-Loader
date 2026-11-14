@@ -249,9 +249,9 @@ internal static unsafe partial class TileHooks
                     info.glowTexture = default;
                     info.glowSourceRect = default;
                     info.glowColor = default;
+                    mod?.DrawEffects(i, j, batch, ref info);
                     foreach (GlobalTile global in TileLoader.Hooks.DrawEffects)
                         global.DrawEffects(i, j, type, batch, ref info);
-                    mod?.DrawEffects(i, j, batch, ref info);
                     if (draw && hidden && info.tileWidth > 0 && info.tileHeight > info.halfBrickHeight)
                     {
                         var source = new Rectangle(info.tileFrameX + info.addFrX, info.tileFrameY + info.addFrY, info.tileWidth, info.tileHeight - info.halfBrickHeight);

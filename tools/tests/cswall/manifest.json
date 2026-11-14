@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModWall: registration, DefaultToPlaceableWall, WallFrame, PlaceInWorld after a player places it (GlobalWall first), KillWall/NumDust/CreateDust/KillSound, Drop with the placing item and RegisterItemDrop, AnimateWall, ModifyLight, RandomUpdate, and the wall kept in the saved world.",
+  "summary": "ModWall: registration, DefaultToPlaceableWall, WallFrame, PlaceInWorld after a player places it (GlobalWall first), KillWall/NumDust/CreateDust/KillSound, Drop with the placing item and RegisterItemDrop, AnimateWall, ModifyLight, RandomUpdate, the ModWall and GlobalWall order of KillWall, NumDust, CanPlace, PreDraw, WallFrame, RandomUpdate and ModifyLight as in tModLoader, and the wall kept in the saved world.",
   "description": "Build with tools/tests/build-cs.sh cswall; run twice, the second time with KEEPSAVES=1. Logs cswall <case>: ok | FAIL and cswall END pass=N fail=M.",
   "updated": "2026-11-14",
   "blVersion": 3,

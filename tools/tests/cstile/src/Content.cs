@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -25,7 +26,17 @@ public sealed class Block : ModTile
 
     public override void KillTile(int i, int j, ref bool fail, ref bool effects, ref bool noItem) => Checks.Kills++;
 
-    public override bool CanKillTile(int i, int j, ref bool damaged) => !Checks.Veto;
+    public override bool CanKillTile(int i, int j, ref bool damaged)
+    {
+        HookOrder.Mark("mod.CanKillTile");
+        return !Checks.Veto;
+    }
+
+    public override bool KillSound(int i, int j, bool fail)
+    {
+        HookOrder.Mark("mod.KillSound");
+        return true;
+    }
 
     public override void NumDust(int i, int j, bool fail, ref int num)
     {
@@ -36,7 +47,26 @@ public sealed class Block : ModTile
     public override bool CreateDust(int i, int j, ref int type)
     {
         Checks.Dust++;
+        HookOrder.Mark("mod.CreateDust");
         return true;
+    }
+
+    public override bool CanPlace(int i, int j)
+    {
+        HookOrder.Mark("mod.CanPlace");
+        return true;
+    }
+
+    public override bool Slope(int i, int j)
+    {
+        HookOrder.Mark("mod.Slope");
+        return false;
+    }
+
+    public override bool CanReplace(int i, int j, int tileTypeBeingPlaced)
+    {
+        HookOrder.Mark("mod.CanReplace");
+        return false;
     }
 
     public override void RandomUpdate(int i, int j, bool underground) => Checks.Random++;
@@ -63,7 +93,17 @@ public sealed class Block : ModTile
         return true;
     }
 
-    public override bool CanDrop(int i, int j) => !Checks.DropVeto;
+    public override bool CanDrop(int i, int j)
+    {
+        HookOrder.Mark("mod.CanDrop");
+        return !Checks.DropVeto;
+    }
+
+    public override IEnumerable<Item> GetItemDrops(int i, int j)
+    {
+        HookOrder.Mark("mod.GetItemDrops");
+        return base.GetItemDrops(i, j);
+    }
 
     public override void SetSpriteEffects(int i, int j, ref SpriteEffects effects)
     {
@@ -104,8 +144,11 @@ public sealed class Block : ModTile
     public override void DrawEffects(int i, int j, SpriteBatch batch, ref TileDrawInfo data)
     {
         Checks.Effects++;
+        HookOrder.Mark("mod.DrawEffects");
         Main.instance.TilesRenderer.AddSpecialLegacyPoint(i, j);
     }
+
+    public override void EmitParticles(int i, int j, Tile tile, short tileFrameX, short tileFrameY, Color tileLight, bool visible) => HookOrder.Mark("mod.EmitParticles");
 
     public override void PostDraw(int i, int j, SpriteBatch batch) => Checks.Post++;
 
@@ -138,7 +181,11 @@ public sealed class ObjectTile : ModTile
         AddMapEntry(new Color(180, 90, 40));
     }
 
-    public override void PlaceInWorld(int i, int j, Item item) => Checks.Placed++;
+    public override void PlaceInWorld(int i, int j, Item item)
+    {
+        Checks.Placed++;
+        HookOrder.Mark("mod.PlaceInWorld");
+    }
 
     public override void KillMultiTile(int i, int j, int x, int y) => Checks.Multi++;
 }
@@ -152,6 +199,12 @@ public sealed class BlockItem : ModItem
 
 public sealed class TileGlobal : GlobalTile
 {
+    static void Mark(int type, string hook)
+    {
+        if (TileLoader.GetTile(type) is Block or ObjectTile)
+            HookOrder.Mark(hook);
+    }
+
     public override bool PreHitWire(int i, int j, int type)
     {
         if (type != TileID.Statues) return true;
@@ -174,6 +227,7 @@ public sealed class TileGlobal : GlobalTile
     {
         if (type == TileID.Dirt)
             Checks.GlobalCan++;
+        Mark(type, "global.CanKillTile");
         return !Checks.GlobalVeto;
     }
 
@@ -183,11 +237,54 @@ public sealed class TileGlobal : GlobalTile
             Checks.GlobalKill++;
     }
 
+    public override bool KillSound(int i, int j, int type, bool fail)
+    {
+        Mark(type, "global.KillSound");
+        return true;
+    }
+
+    public override bool CreateDust(int i, int j, int type, ref int dustType)
+    {
+        Mark(type, "global.CreateDust");
+        return true;
+    }
+
+    public override bool CanDrop(int i, int j, int type)
+    {
+        Mark(type, "global.CanDrop");
+        return true;
+    }
+
     public override void Drop(int i, int j, int type)
     {
         if (type == TileID.Dirt)
             Checks.GlobalDrop++;
+        Mark(type, "global.Drop");
     }
+
+    public override bool CanPlace(int i, int j, int type)
+    {
+        Mark(type, "global.CanPlace");
+        return true;
+    }
+
+    public override void PlaceInWorld(int i, int j, int type, Item item) => Mark(type, "global.PlaceInWorld");
+
+    public override bool Slope(int i, int j, int type)
+    {
+        Mark(type, "global.Slope");
+        return true;
+    }
+
+    public override bool CanReplace(int i, int j, int type, int tileTypeBeingPlaced)
+    {
+        Mark(type, "global.CanReplace");
+        return true;
+    }
+
+    public override void DrawEffects(int i, int j, int type, SpriteBatch spriteBatch, ref TileDrawInfo drawData) => Mark(type, "global.DrawEffects");
+
+    public override void EmitParticles(int i, int j, Tile tileCache, ushort typeCache, short tileFrameX, short tileFrameY, Color tileLight, bool visible) => Mark(typeCache, "global.EmitParticles");
 
     public override void ModifyLight(int i, int j, int type, ref float r, ref float g, ref float b)
     {

@@ -58,10 +58,10 @@ internal static unsafe partial class TileHooks
         short frameX = cell.frameX, frameY = cell.frameY;
         Color light = Lighting.GetColor(i, j);
         bool visible = TileDrawing.IsVisible(cell);
-        if (own)
-            mod!.EmitParticles(i, j, cell, frameX, frameY, light, visible);
         foreach (GlobalTile global in TileLoader.Hooks.EmitParticles)
             global.EmitParticles(i, j, cell, (ushort)type, frameX, frameY, light, visible);
+        if (own)
+            mod!.EmitParticles(i, j, cell, frameX, frameY, light, visible);
     }
 
     const uint TorchFlag = 1u << 28;

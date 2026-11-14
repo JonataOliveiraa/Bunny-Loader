@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using log4net;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -11,10 +13,41 @@ using Terraria.ModLoader;
 
 namespace CsWall;
 
+public static class HookOrder
+{
+    static readonly Dictionary<string, int> calls = new();
+
+    static int next;
+
+    public static void Mark(string hook) => calls.TryAdd(hook, ++next);
+
+    public static void Reset()
+    {
+        calls.Clear();
+        next = 0;
+    }
+
+    public static bool Seen(string hook) => calls.ContainsKey(hook);
+
+    public static bool InOrder(params string[] hooks)
+    {
+        int last = 0;
+        foreach (string hook in hooks)
+        {
+            if (!calls.TryGetValue(hook, out int at) || at <= last)
+                return false;
+            last = at;
+        }
+        return true;
+    }
+
+    public static string Calls => string.Join(" ", calls.OrderBy(c => c.Value).Select(c => c.Key));
+}
+
 public sealed class TestWall : ModWall
 {
-    public static int Frames, Kills, Dusts, Sounds, Drops, Lights, Randoms, Animations, LastDrop, Places, PlaceAt, PlaceX, PlaceY, PlaceItem;
-    public static bool LastFail;
+    public static int Frames, Kills, Dusts, Sounds, Drops, Lights, Randoms, Animations, LastDrop, Places, PlaceAt, PlaceX, PlaceY, PlaceItem, HiddenDraws;
+    public static bool LastFail, RefuseFrame;
 
     public override void SetStaticDefaults()
     {
@@ -27,9 +60,29 @@ public sealed class TestWall : ModWall
     {
         Kills++;
         LastFail = fail;
+        HookOrder.Mark("mod.KillWall");
     }
 
-    public override void NumDust(int i, int j, bool fail, ref int num) => num = fail ? 2 : 5;
+    public override void NumDust(int i, int j, bool fail, ref int num)
+    {
+        num = fail ? 2 : 5;
+        HookOrder.Mark("mod.NumDust");
+    }
+
+    public override bool CanPlace(int i, int j)
+    {
+        HookOrder.Mark("mod.CanPlace");
+        return true;
+    }
+
+    public override bool PreDraw(int i, int j, SpriteBatch spriteBatch)
+    {
+        if (i == WallProbe.HideX && j == WallProbe.HideY)
+            HiddenDraws++;
+        else
+            HookOrder.Mark("mod.PreDraw");
+        return true;
+    }
 
     public override bool CreateDust(int i, int j, ref int type)
     {
@@ -53,9 +106,10 @@ public sealed class TestWall : ModWall
     public override bool WallFrame(int i, int j, bool randomizeFrame, ref int style, ref int frameNumber)
     {
         Frames++;
+        HookOrder.Mark("mod.WallFrame");
         if (randomizeFrame)
             frameNumber = 2;
-        return true;
+        return !RefuseFrame;
     }
 
     public override void AnimateWall(ref byte frame, ref byte frameCounter)
@@ -71,10 +125,15 @@ public sealed class TestWall : ModWall
     public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b)
     {
         Lights++;
+        HookOrder.Mark("mod.ModifyLight");
         r = 0.5f;
     }
 
-    public override void RandomUpdate(int i, int j, bool underground) => Randoms++;
+    public override void RandomUpdate(int i, int j, bool underground)
+    {
+        Randoms++;
+        HookOrder.Mark("mod.RandomUpdate");
+    }
 
     public override void PlaceInWorld(int i, int j, Item item)
     {
@@ -95,6 +154,67 @@ public sealed class PlaceProbe : GlobalWall
         Calls++;
         At = ++Order;
         ItemType = item.type;
+    }
+}
+
+public sealed class WallProbe : GlobalWall
+{
+    public static int HideX = -1, HideY = -1, HiddenSeen;
+    public static float LightRed = -1;
+
+    static bool Probed(int type) => WallLoader.GetWall(type) is TestWall;
+
+    public override void KillWall(int i, int j, int type, ref bool fail)
+    {
+        if (Probed(type))
+            HookOrder.Mark("global.KillWall");
+    }
+
+    public override void NumDust(int i, int j, int type, bool fail, ref int num)
+    {
+        if (Probed(type))
+            HookOrder.Mark("global.NumDust");
+    }
+
+    public override bool CanPlace(int i, int j, int type)
+    {
+        if (Probed(type))
+            HookOrder.Mark("global.CanPlace");
+        return true;
+    }
+
+    public override bool PreDraw(int i, int j, int type, SpriteBatch spriteBatch)
+    {
+        if (!Probed(type))
+            return true;
+        if (i == HideX && j == HideY)
+        {
+            HiddenSeen++;
+            return false;
+        }
+        HookOrder.Mark("global.PreDraw");
+        return true;
+    }
+
+    public override bool WallFrame(int i, int j, int type, bool randomizeFrame, ref int style, ref int frameNumber)
+    {
+        if (Probed(type))
+            HookOrder.Mark("global.WallFrame");
+        return true;
+    }
+
+    public override void RandomUpdate(int i, int j, int type, bool underground)
+    {
+        if (Probed(type))
+            HookOrder.Mark("global.RandomUpdate");
+    }
+
+    public override void ModifyLight(int i, int j, int type, ref float r, ref float g, ref float b)
+    {
+        if (!Probed(type))
+            return;
+        HookOrder.Mark("global.ModifyLight");
+        LightRed = r;
     }
 }
 
@@ -157,11 +277,20 @@ public sealed class CsWallMod : Mod
                 PlayerPlacement();
                 lightsAt = TestWall.Lights;
                 animationsAt = TestWall.Animations;
+                WallProbe.HideX = baseX + 3;
+                WallProbe.HideY = floor - 1;
+                HookOrder.Reset();
                 break;
             case 80:
                 Report("AnimateWall runs every update and drives Main.wallFrame", TestWall.Animations > animationsAt && Main.wallFrame[Type] < 2,
                     $"calls={TestWall.Animations - animationsAt} frame={Main.wallFrame[Type]} counter={Main.wallFrameCounter[Type]}");
                 Report("ModifyLight runs for the walls on screen", TestWall.Lights > lightsAt, $"calls={TestWall.Lights - lightsAt}");
+                Report("PreDraw runs the GlobalWall first and its false skips the ModWall's",
+                    HookOrder.InOrder("global.PreDraw", "mod.PreDraw") && WallProbe.HiddenSeen > 0 && TestWall.HiddenDraws == 0,
+                    $"order={HookOrder.Calls} hidden={WallProbe.HiddenSeen},{TestWall.HiddenDraws}");
+                Report("ModifyLight runs the ModWall first and the GlobalWall gets its light",
+                    HookOrder.InOrder("mod.ModifyLight", "global.ModifyLight") && WallProbe.LightRed == 0.5f, $"order={HookOrder.Calls} red={WallProbe.LightRed}");
+                WallProbe.HideX = WallProbe.HideY = -1;
                 RandomUpdates();
                 Killing();
                 Persist();
@@ -226,9 +355,16 @@ public sealed class CsWallMod : Mod
         WorldGen.PlaceWall(baseX + 6, floor - 1, ModContent.WallType<TestWallPlain>(), true);
         Tile tile = Main.tile[baseX + 1, floor - 2];
         Report("PlaceWall puts the mod wall in the world", tile.WallType == Type && Main.tile[baseX + 6, floor - 1].WallType == ModContent.WallType<TestWallPlain>(), $"wall={tile.WallType}");
+        HookOrder.Reset();
         Framing.WallFrame(baseX + 1, floor - 2, true);
         Report("WallFrame runs and its frame number is applied", TestWall.Frames > framesAt && tile.WallFrameNumber == 2,
             $"calls={TestWall.Frames - framesAt} number={tile.WallFrameNumber} frame={tile.WallFrameX},{tile.WallFrameY}");
+        Report("WallFrame runs the ModWall before the GlobalWall", HookOrder.InOrder("mod.WallFrame", "global.WallFrame"), HookOrder.Calls);
+        TestWall.RefuseFrame = true;
+        HookOrder.Reset();
+        Framing.WallFrame(baseX + 1, floor - 2, false);
+        TestWall.RefuseFrame = false;
+        Report("a ModWall's WallFrame false skips the GlobalWall's", HookOrder.Seen("mod.WallFrame") && !HookOrder.Seen("global.WallFrame"), HookOrder.Calls);
     }
 
     static void PlayerPlacement()
@@ -250,7 +386,10 @@ public sealed class CsWallMod : Mod
         player.itemTime = 0;
         player.itemAnimation = 1;
         player.controlUseItem = true;
+        HookOrder.Reset();
         player.PlaceThing_Walls();
+        string placeOrder = HookOrder.Calls;
+        bool globalFirst = HookOrder.InOrder("global.CanPlace", "mod.CanPlace");
         int stack = held.stack;
         player.itemTime = time;
         player.itemTimeMax = timeMax;
@@ -265,14 +404,17 @@ public sealed class CsWallMod : Mod
             $"wall={Main.tile[x, y].WallType} mod={TestWall.Places} global={PlaceProbe.Calls} order={PlaceProbe.At},{TestWall.PlaceAt} at={TestWall.PlaceX},{TestWall.PlaceY} item={TestWall.PlaceItem},{PlaceProbe.ItemType} expected={item}");
         Report("the wall the game fills in next to it does not call it", Main.tile[x + 1, y].WallType == Type && stack == 4 && TestWall.Places == 1 && PlaceProbe.Calls == 1,
             $"filled={Main.tile[x + 1, y].WallType} stack={stack} mod={TestWall.Places} global={PlaceProbe.Calls}");
+        Report("CanPlace runs the GlobalWall before the ModWall", globalFirst, placeOrder);
     }
 
     static void RandomUpdates()
     {
         int at = TestWall.Randoms;
+        HookOrder.Reset();
         WorldGen.UpdateWorld_OvergroundTile(baseX + 1, floor - 2, false, 3);
         WorldGen.UpdateWorld_OvergroundTile(baseX + 7, floor - 2, false, 3);
         Report("RandomUpdate runs only on the mod wall's cell", TestWall.Randoms == at + 1, $"calls={TestWall.Randoms - at}");
+        Report("RandomUpdate runs the ModWall before the GlobalWall", HookOrder.InOrder("mod.RandomUpdate", "global.RandomUpdate"), HookOrder.Calls);
     }
 
     static int DroppedNear(int x, int y)
@@ -290,10 +432,12 @@ public sealed class CsWallMod : Mod
     {
         int x = baseX + 2, y = floor - 2;
         int kills = TestWall.Kills, dusts = TestWall.Dusts, sounds = TestWall.Sounds;
+        HookOrder.Reset();
         WorldGen.KillWall(x, y, true);
         Report("a failed hit calls KillWall, NumDust's dust count and KillSound, and keeps the wall",
             Main.tile[x, y].WallType == Type && TestWall.Kills == kills + 1 && TestWall.LastFail && TestWall.Dusts == dusts + 2 && TestWall.Sounds == sounds + 1,
             $"kills={TestWall.Kills - kills} dusts={TestWall.Dusts - dusts} sounds={TestWall.Sounds - sounds}");
+        Report("KillWall and NumDust run the ModWall before the GlobalWall", HookOrder.InOrder("mod.KillWall", "global.KillWall") && HookOrder.InOrder("mod.NumDust", "global.NumDust"), HookOrder.Calls);
         ClearItems();
         dusts = TestWall.Dusts;
         int drops = TestWall.Drops;
