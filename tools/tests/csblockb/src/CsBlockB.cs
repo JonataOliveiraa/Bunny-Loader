@@ -411,8 +411,11 @@ public sealed class CsBlockBMod : Mod
     static void Walls(Player self)
     {
         int x = (int)(self.Center.X / 16) + 12, y = (int)(self.Center.Y / 16) - 8;
-        WorldGen.PlaceWall(x, y, WallID.Stone, true);
-        Report("GlobalWall.PlaceInWorld runs", CountingWall.Place == 1, $"calls={CountingWall.Place} wall={Main.tile[x, y].wall}");
+        Tile side = Main.tile[x + 1, y];
+        side.WallType = WallID.Stone;
+        PlaceWallByHand(self, x, y);
+        side.WallType = 0;
+        Report("GlobalWall.PlaceInWorld runs when the player places a wall", CountingWall.Place == 1 && Main.tile[x, y].wall == WallID.Stone, $"calls={CountingWall.Place} wall={Main.tile[x, y].wall}");
         Framing.WallFrame(x, y, true);
         Report("GlobalWall.WallFrame runs for a vanilla wall", CountingWall.Frame > 0, $"calls={CountingWall.Frame}");
         WorldGen.Convert(x, y, BiomeConversionID.Corruption, 0);
@@ -434,6 +437,30 @@ public sealed class CsBlockBMod : Mod
         CountingWall.Block = false;
         WorldGen.KillWall(x, y);
         Report("GlobalWall.CanBeTeleportedTo can refuse", stayed && CountingWall.Teleport >= 1, $"stayed={stayed} calls={CountingWall.Teleport}");
+    }
+
+    static void PlaceWallByHand(Player self, int x, int y)
+    {
+        Item held = self.inventory[self.selectedItem];
+        int oldType = held.type, oldStack = held.stack, oldX = Player.tileTargetX, oldY = Player.tileTargetY;
+        int time = self.itemTime, timeMax = self.itemTimeMax, animation = self.itemAnimation;
+        bool use = self.controlUseItem;
+        held.SetDefaults(ItemID.StoneWall, default);
+        held.tileBoost = 40;
+        Player.tileTargetX = x;
+        Player.tileTargetY = y;
+        self.itemTime = 0;
+        self.itemAnimation = 1;
+        self.controlUseItem = true;
+        self.PlaceThing_Walls();
+        self.itemTime = time;
+        self.itemTimeMax = timeMax;
+        self.itemAnimation = animation;
+        self.controlUseItem = use;
+        Player.tileTargetX = oldX;
+        Player.tileTargetY = oldY;
+        held.SetDefaults(oldType, default);
+        held.stack = oldStack;
     }
 
     static void Replacing(Player self)

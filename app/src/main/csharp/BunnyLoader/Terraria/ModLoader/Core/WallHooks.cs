@@ -28,7 +28,7 @@ internal static unsafe class WallHooks
     static bool lookupReady;
 
     [ThreadStatic]
-    static int dustBudget, killing, dropOverride;
+    static int dustBudget, killing, dropOverride, placing;
 
     [ThreadStatic]
     static bool failing, dropping;
@@ -191,11 +191,30 @@ internal static unsafe class WallHooks
         }
     }
 
-    static void GlobalPlace(On_WorldGen.orig_PlaceWall orig, int i, int j, int type, bool mute)
+    static void Placing(On_Player.orig_PlaceThing_Walls orig, Player self)
     {
+        placing++;
+        try
+        {
+            orig(self);
+        }
+        finally
+        {
+            placing--;
+        }
+    }
+
+    static void Place(On_WorldGen.orig_PlaceWall orig, int i, int j, int type, bool mute)
+    {
+        if (placing == 0)
+        {
+            orig(i, j, type, mute);
+            return;
+        }
+
         int before = Main.tile[i, j].wall;
         orig(i, j, type, mute);
-        if (Main.tile[i, j].wall == before || Main.tile[i, j].wall != type)
+        if (Main.tile[i, j].wall == before || Main.tile[i, j].wall != type || i != Player.tileTargetX || j != Player.tileTargetY)
             return;
         Item item = Main.LocalPlayer.HeldItem;
         foreach (GlobalWall global in WallLoader.Globals)
@@ -203,6 +222,17 @@ internal static unsafe class WallHooks
             try { global.PlaceInWorld(i, j, type, item); }
             catch (Exception e) { ItemHooks.Report($"{global.FullName}.PlaceInWorld", e); }
         }
+        if (WallLoader.GetWall(type) is ModWall wall)
+        {
+            try { wall.PlaceInWorld(i, j, item); }
+            catch (Exception e) { ItemHooks.Report($"{wall.FullName}.PlaceInWorld", e); }
+        }
+    }
+
+    static void WantPlace()
+    {
+        Once("Placing", () => On_Player.PlaceThing_Walls += Placing);
+        Once("Place", () => On_WorldGen.PlaceWall += Place);
     }
 
     internal static void Register(GlobalWall wall)
@@ -217,7 +247,7 @@ internal static unsafe class WallHooks
                 On_WorldGen.UpdateWorld_OvergroundTile += GlobalRandomOver;
                 On_WorldGen.UpdateWorld_UndergroundTile += GlobalRandomUnder;
             });
-        if (Overrides(wall, nameof(GlobalWall.PlaceInWorld))) Once("GlobalPlace", () => On_WorldGen.PlaceWall += GlobalPlace);
+        if (Overrides(wall, nameof(GlobalWall.PlaceInWorld))) WantPlace();
         if (Overrides(wall, nameof(GlobalWall.CanPlace))) WantCanPlace();
         if (Overrides(wall, nameof(GlobalWall.CanExplode))) WantCanExplode();
         bool pre = Overrides(wall, nameof(GlobalWall.PreDraw)), post = Overrides(wall, nameof(GlobalWall.PostDraw));
@@ -254,6 +284,8 @@ internal static unsafe class WallHooks
             WantConverted();
         if (Overrides(wall, nameof(ModBlockType.CanPlace)))
             WantCanPlace();
+        if (Overrides(wall, nameof(ModBlockType.PlaceInWorld)))
+            WantPlace();
         if (Overrides(wall, nameof(ModBlockType.CanExplode)))
             WantCanExplode();
         if (Overrides(wall, nameof(ModBlockType.PreDraw)))

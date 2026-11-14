@@ -13,7 +13,7 @@ namespace CsWall;
 
 public sealed class TestWall : ModWall
 {
-    public static int Frames, Kills, Dusts, Sounds, Drops, Lights, Randoms, Animations, LastDrop;
+    public static int Frames, Kills, Dusts, Sounds, Drops, Lights, Randoms, Animations, LastDrop, Places, PlaceAt, PlaceX, PlaceY, PlaceItem;
     public static bool LastFail;
 
     public override void SetStaticDefaults()
@@ -75,6 +75,27 @@ public sealed class TestWall : ModWall
     }
 
     public override void RandomUpdate(int i, int j, bool underground) => Randoms++;
+
+    public override void PlaceInWorld(int i, int j, Item item)
+    {
+        Places++;
+        PlaceAt = ++PlaceProbe.Order;
+        PlaceX = i;
+        PlaceY = j;
+        PlaceItem = item.type;
+    }
+}
+
+public sealed class PlaceProbe : GlobalWall
+{
+    public static int Calls, Order, At, ItemType;
+
+    public override void PlaceInWorld(int i, int j, int type, Item item)
+    {
+        Calls++;
+        At = ++Order;
+        ItemType = item.type;
+    }
 }
 
 public sealed class TestWallPlain : ModWall
@@ -133,6 +154,7 @@ public sealed class CsWallMod : Mod
             case 20:
                 Clear();
                 Placement();
+                PlayerPlacement();
                 lightsAt = TestWall.Lights;
                 animationsAt = TestWall.Animations;
                 break;
@@ -207,6 +229,42 @@ public sealed class CsWallMod : Mod
         Framing.WallFrame(baseX + 1, floor - 2, true);
         Report("WallFrame runs and its frame number is applied", TestWall.Frames > framesAt && tile.WallFrameNumber == 2,
             $"calls={TestWall.Frames - framesAt} number={tile.WallFrameNumber} frame={tile.WallFrameX},{tile.WallFrameY}");
+    }
+
+    static void PlayerPlacement()
+    {
+        int x = baseX + 1, y = floor - 4, item = ModContent.ItemType<TestWallItem>();
+        WorldGen.PlaceWall(x + 2, y, Type, true);
+        WorldGen.PlaceWall(x + 1, y - 1, Type, true);
+        Report("WorldGen.PlaceWall alone does not call PlaceInWorld", TestWall.Places == 0 && PlaceProbe.Calls == 0, $"mod={TestWall.Places} global={PlaceProbe.Calls}");
+        Player player = Main.LocalPlayer;
+        Item held = player.inventory[player.selectedItem];
+        int oldType = held.type, oldStack = held.stack, oldX = Player.tileTargetX, oldY = Player.tileTargetY;
+        int time = player.itemTime, timeMax = player.itemTimeMax, animation = player.itemAnimation;
+        bool use = player.controlUseItem;
+        held.SetDefaults(item, default);
+        held.stack = 5;
+        held.tileBoost = 40;
+        Player.tileTargetX = x;
+        Player.tileTargetY = y;
+        player.itemTime = 0;
+        player.itemAnimation = 1;
+        player.controlUseItem = true;
+        player.PlaceThing_Walls();
+        int stack = held.stack;
+        player.itemTime = time;
+        player.itemTimeMax = timeMax;
+        player.itemAnimation = animation;
+        player.controlUseItem = use;
+        Player.tileTargetX = oldX;
+        Player.tileTargetY = oldY;
+        held.SetDefaults(oldType, default);
+        held.stack = oldStack;
+        Report("a player placing the wall calls GlobalWall.PlaceInWorld, then the ModWall's, with the item",
+            Main.tile[x, y].WallType == Type && TestWall.Places == 1 && PlaceProbe.Calls == 1 && PlaceProbe.At < TestWall.PlaceAt && TestWall.PlaceX == x && TestWall.PlaceY == y && TestWall.PlaceItem == item && PlaceProbe.ItemType == item,
+            $"wall={Main.tile[x, y].WallType} mod={TestWall.Places} global={PlaceProbe.Calls} order={PlaceProbe.At},{TestWall.PlaceAt} at={TestWall.PlaceX},{TestWall.PlaceY} item={TestWall.PlaceItem},{PlaceProbe.ItemType} expected={item}");
+        Report("the wall the game fills in next to it does not call it", Main.tile[x + 1, y].WallType == Type && stack == 4 && TestWall.Places == 1 && PlaceProbe.Calls == 1,
+            $"filled={Main.tile[x + 1, y].WallType} stack={stack} mod={TestWall.Places} global={PlaceProbe.Calls}");
     }
 
     static void RandomUpdates()
