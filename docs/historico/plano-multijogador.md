@@ -4,6 +4,10 @@ Written 2026-11-05. Goal: test in multiplayer everything that has only been
 tested alone, on the user's phone and on MuMu, without subagents. Runs after
 [plano-final-examplemod.md](plano-final-examplemod.md), over the finished content.
 
+Status: executed on 2026-11-27 and 2026-11-28 on topology A (two MuMus), as the
+user asked. Section 9 has what was built, what ran (47 runs and 2,335 checks, all
+passing in the final run), the eight loader bugs found and fixed, and what stays out.
+
 ## 1. Where we stand
 
 **Covered by a two-device pack** (last run on two MuMus):
@@ -290,3 +294,194 @@ From 2026-11-05, and built into T4:
 | # | Question | Answer |
 |---|---|---|
 | D6 | What should `Main.netMode == NetmodeID.Server` mean on a phone host? | Left to the implementer by the user (2026-11-05). Keep the raw field, as hiding it would break visuals on the host, and warn at compile time in `ModCompiler`, suggesting `(Main.netMode & NetmodeID.Server) != 0`. Revisit only if M12 shows this is not enough |
+
+## 9. Execution (2026-11-27 and 2026-11-28)
+
+The user asked for the whole plan on two MuMus, with hundreds of tests, a flat world
+and no tombstones, and allowed additions to the plan. Everything ran on topology A:
+MuMu 0 (`127.0.0.1:16384`) hosts as `BagTest` in the flat world `QA_B1_Sonda`,
+MuMu 1 (`127.0.0.1:16416`) joins as `MPCliente`. Both run the APK built from `main`
+at `ae42f450` (versionCode 637), with the runtime fixes below pushed as a new
+`BunnyLoader.dll`. Topologies B, C and D need the phone and did not run.
+
+### Tools built (part T)
+
+| Tool | Where | What it does |
+|---|---|---|
+| T1 env | `tools/tests/mp/mp.py env` | Reads `MuMuManager info`, starts stopped instances, connects adb, checks the beta package and the game, names the devices by role |
+| T2 entry without touches | `tools/tests/csauto` | `role.txt` in the pack makes csauto host (`GUIMultiplayerHost.HostServer()` after selecting the player and world) or join (the `SubworldNet.Connect` sequence) by code, with an optional password (the host's goes in `GUIMultiplayerHost._password`, which `HostServer()` reads; `Netplay.ServerPassword` alone is overwritten) and `Main.autoPass`; it hides the touch controls prompt and logs why a connection screen was left. The only tap left is JOGAR in the launcher. The spike in the plan worked on the first try, so no tap table was needed |
+| T3 relay | `tools/tests/mp/relay.py` | TCP relay on `127.0.0.1:7777` to the host's forwarded port, with delay, jitter, stalls and timed cuts, and a control port the runner drives (`at=...=>relay:cut+20`) |
+| T4 deploy | `mp.py` (`prepare`, `deploy_pack`) | Pushes a pack only when its content hash differs from the one recorded on the device, checks it landed, restores the host's player and flat world and the client's player from `/data/local/tmp`, writes `mods.xml`, `mod_order.xml` and `settings.xml`, clears `ModConfigs`. A lock file stops two runs from overlapping; `mp.py kill` stops leftovers |
+| T5 kit | `tools/tests/mp/kit` | `MpTestMod` and `MpTest`: steps on the host, the client or both, `Settle` waits, `Check`/`Skip`, shared values, barriers through `ModPacket`, one result line per check on the host. `select.txt`, `clients.txt` and `hostleave.txt` change a run without rebuilding |
+| T6 desync detector | `tools/tests/mp/csmpdiff` | Every 4 s the host asks for the client's view (NPCs near the client, world items, players' life, inventory, armor, dyes, buffs and mount, and a 70x36 tile window hashed per block) and reports what differs on two snapshots in a row (for an NPC, the same type both times, and life apart by more than 2 or 2%), with a screenshot |
+| T7 sweep | `tools/tests/mp/csmpsweep` | Walks every `ModItem`, `ModProjectile`, `ModNPC`, `ModTile`, `ModWall`, `ModBuff`, `ModMount` and `ModPrefix` of the loaded mods by reflection and runs the round trips of section 3 from both sides |
+| T8 runner | `mp.py suite`, `report.py` | Takes a suite file (one run per line, packs and options), writes `tools/tests/out/mp/<suite>-<time>/<run>/` with both logs, screenshots, tombstones and `result.json`, and a `summary.md`. A crash or timeout retries once and the retry is marked as a flake. `report.py [since]` joins the latest result of every run into one table |
+| T9 traffic | `tools/tests/mp/csnettrace` | Messages per id and bytes received every 5 s, totals on unload. Off by default |
+
+### Additions to the plan
+
+- `csmpenv`, loaded in every run: god mode for each local player, no natural spawns,
+  noon, no rain, no events and no coins lost on death (csauto already blocks
+  tombstones). Tests turn parts off with `Call("time", false)` and the like, and
+  `hostcfg.txt` sets the host's sync rules.
+- Tiles in the sweep are placed through the player's own path
+  (`Player.PlaceThing_Tiles` with the item in hand, `Player.tileTargetX/Y`,
+  `itemAnimation` and `controlUseItem`) and broken with `PickTile`. Emulating the
+  placement with messages 79 and 17 gave false failures.
+- `SKIP` results for content a check does not apply to (a buff that removes itself,
+  a projectile only the server may spawn, a worm segment spawned alone).
+- M1 also covers refusals by rule (sync off, texture packs, wrong password, a
+  vanilla server through `debug.bl.nowelcome`), the cheat rule and the accepted sync,
+  with the download of a missing mod from the store.
+- M2 gained a wired circuit (switch, lamp and a mod door), a mod music box and a mod
+  statue switched by a client, a red, a weighted and a mod pressure plate stepped on
+  by a client, vanilla and mod signs read and rewritten by a client, and a client
+  teleporting between two mod pylons. M6 gained a critter caught by a client, the
+  treasure bag of a vanilla and a mod boss in an expert world, one per player, and a
+  mod town NPC that a client moves into a house of mod blocks and walls and evicts.
+  M3 checks the traveling merchant's stock with mod items in message 72, M7 a mod
+  NPC's shop sent by `ModSystem.NetSend`, M5 the sentry limit of a client, M8 mod
+  dust staying local and M7 a Chat command typed on a client.
+- Test arenas stand on the natural ground (the first dirt, grass or stone from the
+  top, so an arena ceiling or the sand a projectile test piles on the spawn is not
+  taken for the floor), get a floor of dirt with grass on top (the game only places
+  grass over dirt), and the placing player hovers beside the target row, so objects
+  on the floor and under the ceiling are both in reach. A tile that the placer's own
+  frame check removes at once (it needs an anchor the arena lacks) is a `SKIP`.
+- M12 starts with the inventory below.
+
+### M12: every `netMode` test in the runtime
+
+| Meaning | Tests |
+|---|---|
+| pure client (`== 1`) | 25 |
+| server role (`(netMode & 2) != 0`) | 21 |
+| single player only (`== 0`) | 16 |
+| authority: single player or host (`!= 1`) | 16 |
+| in multiplayer (`!= 0`) | 9 |
+| no server role (`(netMode & 2) == 0`) | 8 |
+| plays locally (`(netMode & 1) != 0`) | 4 |
+| renders, anything but a dedicated server (`!= 2`) | 3 |
+| does not play locally (`(netMode & 1) == 0`) | 3 |
+| dedicated server only (`== 2`) | 2 |
+
+The two `== 2` tests are right on a phone host (a command from another player, and a
+grab bag that only a dedicated server skips). Two were wrong and are fixed:
+`EmoteBubble.MakePlayerEmote` used `== NetmodeID.Server`, and `TileDoorHooks` used
+`(netMode & 1) == 0` where the game uses `!= 1`. In the sample, `ExampleVine` and
+`AdvancedPylonTileEntity` synced only on `== NetmodeID.Server`; they now use the bit
+test. The other `== NetmodeID.Server` cases in the sample only skip visuals. D6 stands.
+
+### Bugs found and fixed
+
+| # | Where | What happened | Fix |
+|---|---|---|---|
+| 1 | `TileObjectHooks.CheckObject`, `PylonHooks.CanPlace` | A mod pylon broke itself on the first `TileFrame` after it was registered, in single player too: the check that keeps a placed object asks `TileObject.CanPlace`, and the pylon hook answered "one of this type already exists" about the pylon itself. The phone's `CanPlace` has no `checkStay` | `TileHooks.CheckingExisting` while the check runs; the pylon rule is skipped then |
+| 2 | `PylonHooks` | A mod pylon placed by the host never appeared on clients: the pylon list reached the client before message 79, and the client refused to place a second pylon of the type | The pylon rule is skipped while a client places an object for the server (`WorldGen.PlaceObject` from message 79) |
+| 3 | `TileEntityHooks.Place` | On the host, a mod tile entity was sent before the tiles of its object | The entity waits for the next tile message (79, 17 or 20) or the next `TileEntity.PerformUpdates` |
+| 4 | `ChestHooks.SendData` | A mod chest or dresser placed by the host showed up on clients as a vanilla dresser: the game's message 34 only knows the vanilla kinds | On the host too, message 34 for a mod chest becomes the Bunny Loader "placed" message with the tile type and chest index |
+| 5 | `EmoteBubbleHooks`, `EmoteBubble.TML` | An emote made by the host showed nowhere, through the emote wheel (`MakeLocalPlayerEmote`) or the API (`MakePlayerEmote`): both send message 120, which only a server reads. This is the phone game's own behavior | On the host both create the bubble with `NewBubble`, which the game syncs through `Main.NetHost` |
+| 6 | `TileDoorHooks` | A mod door opened by wire on the host did not mark its wires as done | `Main.netMode != 1`, as the game |
+| 7 | `samples/ExampleModCSharp` | `ExampleVine` growth and `AdvancedPylonTileEntity.isActive` never reached clients of a phone host | Bit test for the server role |
+| 8 | `TileHooks.Wire` | A wire never opened or closed a mod door, in single player too: the game's `HitWireSingle` only knows the vanilla door types | After the game's own handling, a mod tile with an `OpenDoorID` opens (a random side, then the other) and one with a `CloseDoorID` closes, with message 19, as the game does for its doors |
+
+Fixes 1, 4 and 8 also matter outside multiplayer: a mod pylon could not survive a
+block placed next to it, and no wire could move a mod door.
+
+### Behaviors found that are the game's, not the loader's
+
+- A client cannot spawn hostile or falling-block projectiles; the server drops them.
+- `lifeMax` changed on the server does not reach clients (a full-life NPC is sent as
+  "full", and the client uses its own `lifeMax`).
+- In 1.4.5 banners are not dropped: every N kills adds a claimable banner
+  (`BannerSystem.claimableBanners`), claimed through the server.
+- A client only gets a chest's contents when it is in reach of the chest.
+- An item a client drops is reserved for the nearest player, and the server only
+  looks again every 300 ticks (message 39), so another player can wait 5 s to pick
+  it up.
+- A chest entry on a client survives a tile square that removes the chest; only the
+  kill message (17) runs `KillTile` and `DestroyChest` there. The client then refuses
+  to place a new chest on that spot (`FindEmptyChest` finds the old entry) without
+  telling the server.
+- With the ExampleMod loaded it never rains: `ExampleLuckPlayer.PreModifyLuck` sets
+  `LanternNight.GenuineLanterns` on every luck update, and `Main.UpdateTime` stops
+  rain during a lantern night. The rain test runs without the sample.
+- The same `PreModifyLuck` sets `HasGardenGnomeNearby`, which the game resets from the
+  scene on the next update and marks luck for sync, so each player sends message 134
+  every tick (about 64 a second, 130 on the host that relays them). Without the
+  sample there is none.
+- On a phone host the dungeon's Old Man (NPC 37) flips his home between the dungeon
+  and (-1, -1) on every update, with or without mods, so message 60 goes out about
+  130 times a second. Nothing in the loader touches NPC homes.
+
+### Results
+
+Every suite ran again on 2026-11-28 from 03:31 with the final `BunnyLoader.dll`. Five
+runs failed on flaws of the tests, not of the loader, and ran again after the fix:
+`m3-items` (the dropped mod item stayed reserved for the client past the 10 s wait),
+`m1-sync-off-refused` (the expected log line named the mod's file instead of its
+display name), `m12` (the sample pylon flips `isActive` at random, so a fixed 0.7 s
+comparison missed one sample in five), `sweep` (a walking Guide drew a position
+desync) and `m11-latency-sweep` (loot the host picked up before the client's check
+counted as missing). The table has the latest result of each run: 47 runs, 2,335
+checks, 2,247 passed, none failed and 88 skipped for a stated reason.
+
+| Run | Suite | Status | Checks | Pass | Fail | Skip |
+|---|---|---|---|---|---|---|
+| m0-csbiomemp | m0 | pass | 13 | 13 | 0 | 0 |
+| m0-csconfigmp | m0 | pass | 12 | 12 | 0 | 0 |
+| m0-csexmp | m0 | pass | 12 | 12 | 0 | 0 |
+| m0-csextraai | m0 | pass | 2 | 2 | 0 | 0 |
+| m0-csinvasionmp | m0 | pass | 15 | 15 | 0 | 0 |
+| m0-csissuesmp | m0 | pass | 3 | 3 | 0 | 0 |
+| m0-csnet | m0 | pass | 2 | 2 | 0 | 0 |
+| m0-csnetitem | m0 | pass | 3 | 3 | 0 | 0 |
+| m0-csnetplayer | m0 | pass | 7 | 7 | 0 | 0 |
+| m0-csnpcdraw | m0 | pass | 2 | 2 | 0 | 0 |
+| m0-cspvp | m0 | pass | 5 | 5 | 0 | 0 |
+| m0-cstileentity-1 | m0 | pass | 9 | 9 | 0 | 0 |
+| m0-cstileentity-2 | m0 | pass | 10 | 10 | 0 | 0 |
+| m1-basics | m1 | pass | 4 | 4 | 0 | 0 |
+| m1-cheats-blocked | m1 | pass | 3 | 3 | 0 | 0 |
+| m1-client-drop | m1 | pass | 2 | 2 | 0 | 0 |
+| m1-client-extra-mod | m1 | pass | 1 | 1 | 0 | 0 |
+| m1-host-leaves | m1 | pass | 4 | 4 | 0 | 0 |
+| m1-late-join-boss | m1 | pass | 3 | 3 | 0 | 0 |
+| m1-password-ok | m1 | pass | 2 | 2 | 0 | 0 |
+| m1-password-wrong | m1 | pass | 1 | 1 | 0 | 0 |
+| m1-rejoin | m1 | pass | 3 | 3 | 0 | 0 |
+| m1-sync-accept | m1b | pass | 4 | 4 | 0 | 0 |
+| m1-sync-download | m1b | pass | 4 | 4 | 0 | 0 |
+| m1-sync-off-refused | m1 | pass | 1 | 1 | 0 | 0 |
+| m1-sync-offer | m1 | pass | 1 | 1 | 0 | 0 |
+| m1-textures-allowed | m1 | pass | 2 | 2 | 0 | 0 |
+| m1-textures-refused | m1 | pass | 1 | 1 | 0 | 0 |
+| m1-vanilla-server | m1 | pass | 1 | 1 | 0 | 0 |
+| m10-read | m10 | pass | 8 | 8 | 0 | 0 |
+| m10-write | m10 | pass | 3 | 3 | 0 | 0 |
+| m11-background-client | m11 | pass | 2 | 2 | 0 | 0 |
+| m11-background-host | m11 | pass | 2 | 2 | 0 | 0 |
+| m11-cut-rejoin | m11 | pass | 2 | 2 | 0 | 0 |
+| m11-latency-game | m11 | pass | 78 | 78 | 0 | 0 |
+| m11-latency-sweep | m11 | pass | 585 | 557 | 0 | 28 |
+| m11-long-play | m11 | pass | 8 | 8 | 0 | 0 |
+| m12 | m12 | pass | 17 | 17 | 0 | 0 |
+| m2-world | game | pass | 49 | 49 | 0 | 0 |
+| m3-items | game | pass | 31 | 31 | 0 | 0 |
+| m4-player | game | pass | 20 | 20 | 0 | 0 |
+| m5-projectiles | game | pass | 10 | 10 | 0 | 0 |
+| m6-npcs | game | pass | 37 | 37 | 0 | 0 |
+| m7-m9-systems | game | pass | 13 | 13 | 0 | 0 |
+| m9-weather | game | pass | 3 | 3 | 0 | 0 |
+| self | self | pass | 9 | 9 | 0 | 0 |
+| sweep | t7 | pass | 1326 | 1266 | 0 | 60 |
+| total | | | 2335 | 2247 | 0 | 88 |
+
+### What stays out
+
+- The phone in any role (topologies B, C and D) and three players.
+- Crossplay with the iOS or PC game.
+- Shop purchases (local to the client; only the inventory sync the M3 tests check
+  goes over the network), happiness, the boss bar drawing, sounds and music, gore
+  and screen effects staying local.
+- Frame time against single player (`csmpperf` is built for the phone as client).

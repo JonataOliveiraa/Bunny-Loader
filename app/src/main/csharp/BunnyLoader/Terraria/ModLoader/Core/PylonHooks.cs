@@ -37,6 +37,7 @@ internal static class PylonHooks
     static bool drawingMap;
 
     static int requests, npcChecks, mapNear = -1;
+    static int networkPlacements;
 
     internal static IReadOnlyList<ModPylon> Pylons => pylons;
 
@@ -103,6 +104,22 @@ internal static class PylonHooks
         On_TeleportPylonsSystem.DoesPositionHaveEnoughNPCs += PositionHasEnoughNPCs;
         On_TeleportPylonsMapLayer.Draw += DrawMap;
         On_TileObject.CanPlace += CanPlace;
+        On_WorldGen.PlaceObject += PlaceObject;
+    }
+
+    static bool PlaceObject(On_WorldGen.orig_PlaceObject orig, int x, int y, int type, bool mute, int style, int alternate, int random, int direction)
+    {
+        if (Main.netMode != 1 || TileLoader.GetTile(type) is not ModPylon)
+            return orig(x, y, type, mute, style, alternate, random, direction);
+        networkPlacements++;
+        try
+        {
+            return orig(x, y, type, mute, style, alternate, random, direction);
+        }
+        finally
+        {
+            networkPlacements--;
+        }
     }
 
     static GameList List(TeleportPylonsSystem system) => new(system._pylons);
@@ -369,7 +386,7 @@ internal static class PylonHooks
     {
         ModPylon? modPylon = TileLoader.GetTile(type) as ModPylon;
         TeleportPylonType? pylonType = modPylon?.PylonType ?? VanillaPylonOf(type, style);
-        if (pylonType is TeleportPylonType placing && Globals.Count > 0)
+        if (pylonType is TeleportPylonType placing && Globals.Count > 0 && networkPlacements == 0 && !TileHooks.CheckingExisting)
         {
             bool? decision = PylonLoader.PreCanPlacePylon(x, y, type, placing);
             if (decision == false)
@@ -382,7 +399,7 @@ internal static class PylonHooks
                 return orig(x, y, type, style, dir, out objectData, onlyCheck, forcedRandom);
         }
 
-        if (TileLoader.GetTile(type) is ModPylon pylon)
+        if (TileLoader.GetTile(type) is ModPylon pylon && networkPlacements == 0 && !TileHooks.CheckingExisting)
         {
             bool allowed;
             try

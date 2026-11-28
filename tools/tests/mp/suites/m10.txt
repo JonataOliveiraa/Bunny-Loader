@@ -1,0 +1,2 @@
+m10-write csmpsave sample=1 select=^m10/write$ kitfile=hostleave.txt:1 endclient=LOCAL.ok.client/back-to-menu wait=600
+m10-read csmpsave sample=1 select=^m10/read$ keepsaves=1 wait=400

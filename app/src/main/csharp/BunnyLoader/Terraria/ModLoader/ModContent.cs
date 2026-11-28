@@ -262,6 +262,7 @@ public static class ModContent
         BunnyLoader.ScreenEffectsSetting.Install();
         BunnyLoader.ScreenFxCommand.Install();
         FrameSkipSetting.Install();
+        Core.EmoteBubbleHooks.InstallHostEmotes();
         yield return 0;
         TouchControlSizes.Install();
         yield return 0;

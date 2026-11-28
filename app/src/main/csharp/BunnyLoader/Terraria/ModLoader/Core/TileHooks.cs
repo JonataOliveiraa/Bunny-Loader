@@ -530,9 +530,29 @@ internal static partial class TileHooks
         if (!scope.Allowed)
             return;
         orig(i, j);
-        int type = Main.tile[i, j].type;
+        Tile tile = Main.tile[i, j];
+        int type = tile.type;
+        if (tile.active() && TileLoader.GetTile(type) != null)
+            WireDoor(i, j, type);
+
         if (MusicLoader.IsModMusicBox(type) && TileLoader.GetTile(type) is ModTile box && !TileLoader.Has(box, 7))
             MusicBoxHooks.Toggle(i, j, true);
+    }
+
+    static void WireDoor(int i, int j, int type)
+    {
+        if (TileID.Sets.OpenDoorID[type] >= 0)
+        {
+            int direction = Main.rand.Next(2) == 0 ? -1 : 1;
+            if (WorldGen.OpenDoor(i, j, direction))
+                NetMessage.SendData(MessageID.ToggleDoorState, -1, -1, default, 0, i, j, direction);
+            else if (WorldGen.OpenDoor(i, j, -direction))
+                NetMessage.SendData(MessageID.ToggleDoorState, -1, -1, default, 0, i, j, -direction);
+            return;
+        }
+
+        if (TileID.Sets.CloseDoorID[type] >= 0 && WorldGen.CloseDoor(i, j, true))
+            NetMessage.SendData(MessageID.ToggleDoorState, -1, -1, default, 1, i, j);
     }
 
     static bool AllowSlope(int i, int j)

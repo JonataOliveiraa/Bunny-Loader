@@ -1,0 +1,17 @@
+{
+  "uid": "969c483f-9c2b-413e-8be7-8e58fdc78152",
+  "id": "CsMpExtra",
+  "name": "Test: an extra mod that only one side has (M1)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "an extra mod that only one side has (M1)",
+  "description": "Multiplayer test pack built on tools/tests/mp/kit; run by tools/tests/mp/mp.py.",
+  "updated": "2026-11-27",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

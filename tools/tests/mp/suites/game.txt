@@ -1,0 +1,7 @@
+m2-world csmpgame csmpdiff sample=1 select=^m2/ wait=900
+m3-items csmpgame csmpdiff sample=1 select=^m3/ wait=600
+m4-player csmpgame csmpdiff sample=1 select=^m4/ wait=600
+m5-projectiles csmpgame csmpdiff sample=1 select=^m5/ wait=600
+m6-npcs csmpgame csmpdiff sample=1 select=^m6/ wait=900
+m7-m9-systems csmpgame csmpdiff sample=1 select=^m(7|8|9)/(?!rain-and-night) wait=600
+m9-weather csmpgame csmpdiff select=^m9/rain-and-night$ wait=300

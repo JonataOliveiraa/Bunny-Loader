@@ -162,14 +162,23 @@ internal static class ChestHooks
     static void SendData(On_NetMessage.orig_SendData orig, int msgType, int remoteClient, int ignoreClient, NetworkText text, int number, float number2, float number3,
         float number4, int number5, int number6, int number7)
     {
-        if (msgType == ChestMessage && Main.netMode == NetmodeID.MultiplayerClient && number is 0 or 2 or 4)
+        if (msgType == ChestMessage && number is 0 or 2 or 4)
         {
             int x = (int)Math.Round(number2), y = (int)Math.Round(number3);
             Tile tile = Main.tile[x, y];
             if (tile.active() && Kind(tile.type) != 0)
             {
-                Send(Place, x, y, tile.type, (int)Math.Round(number4), 0, -1, -1);
-                return;
+                if (Main.netMode == NetmodeID.MultiplayerClient)
+                {
+                    Send(Place, x, y, tile.type, (int)Math.Round(number4), 0, -1, -1);
+                    return;
+                }
+
+                if ((Main.netMode & NetmodeID.Server) != 0)
+                {
+                    Send(Placed, x, y, tile.type, (int)Math.Round(number4), number5, remoteClient, ignoreClient);
+                    return;
+                }
             }
         }
         orig(msgType, remoteClient, ignoreClient, text, number, number2, number3, number4, number5, number6, number7);

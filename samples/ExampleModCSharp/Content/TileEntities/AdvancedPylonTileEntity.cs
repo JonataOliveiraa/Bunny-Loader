@@ -41,7 +41,7 @@ namespace ExampleMod.Content.TileEntities
 
             // Granted that the check passes, we change the active state, and if this is on the server, we sync it with the server:
             isActive = !isActive;
-            if (Main.netMode == NetmodeID.Server) {
+            if ((Main.netMode & NetmodeID.Server) != 0) {
                 NetMessage.SendData(MessageID.TileEntitySharing, number: ID);
             }
         }

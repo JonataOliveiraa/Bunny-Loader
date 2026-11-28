@@ -18,7 +18,7 @@ internal static class TileEntityHooks
 
     const int FirstId = 0x50000000;
     const string SaveKey = "#csTileEntities";
-    const int SharingMessage = 86;
+    const int SharingMessage = 86, PlaceObjectMessage = 79, TileManipulationMessage = 17, TileSquareMessage = 20;
     const byte Entity = 0, Killed = 1, PlaceRequest = 2;
 
     static readonly List<ModTileEntity> Templates = new();
@@ -27,6 +27,7 @@ internal static class TileEntityHooks
     static readonly Dictionary<int, ModTileEntity> ByPosition = new();
     static readonly List<JsonNode> Unloaded = new();
     static readonly List<ModTileEntity> Updating = new();
+    static readonly List<ModTileEntity> PendingSends = new();
     static ModTileEntity[] preGlobal = Array.Empty<ModTileEntity>(), postGlobal = Array.Empty<ModTileEntity>();
     static bool updates, busy;
     static int nextId = FirstId;
@@ -49,6 +50,7 @@ internal static class TileEntityHooks
             On_NetMessage.SendSection += SendSection;
             NetGates.OnlineSendData();
             On_NetMessage.SendData += SendData;
+            On_TileEntity.PerformUpdates += PerformUpdates;
         });
         Type type = template.GetType();
         bool update = ItemHooks.Overrides(type, typeof(ModTileEntity), nameof(ModTileEntity.Update));
@@ -57,8 +59,6 @@ internal static class TileEntityHooks
         updates |= update;
         if (pre) preGlobal = [.. preGlobal, template];
         if (post) postGlobal = [.. postGlobal, template];
-        if (update || pre || post)
-            ItemHooks.Once("TileEntityUpdates", () => On_TileEntity.PerformUpdates += PerformUpdates);
     }
 
     static string KeyOf(ModTileEntity entity) => $"{entity.Mod.Uid}/{entity.Name}";
@@ -104,8 +104,24 @@ internal static class TileEntityHooks
     internal static int Place(ModTileEntity template, int x, int y)
     {
         ModTileEntity entity = PlaceQuiet(template, x, y);
-        if ((Main.netMode & 2) != 0) SendEntity(entity, -1, -1);
+        if ((Main.netMode & 2) != 0)
+            lock (PendingSends) PendingSends.Add(entity);
         return entity.ID;
+    }
+
+    static void FlushSends()
+    {
+        ModTileEntity[] list;
+        lock (PendingSends)
+        {
+            if (PendingSends.Count == 0) return;
+            list = PendingSends.ToArray();
+            PendingSends.Clear();
+        }
+
+        foreach (ModTileEntity entity in list)
+            if (ByID.TryGetValue(entity.ID, out ModTileEntity? still) && still == entity)
+                SendEntity(entity, -1, -1);
     }
 
     internal static void Kill(ModTileEntity template, int x, int y)
@@ -234,6 +250,7 @@ internal static class TileEntityHooks
         if (msgType != SharingMessage || number < FirstId)
         {
             orig(msgType, remoteClient, ignoreClient, text, number, number2, number3, number4, number5, number6, number7);
+            if (msgType is PlaceObjectMessage or TileManipulationMessage or TileSquareMessage) FlushSends();
             return;
         }
         if ((Main.netMode & 2) != 0 && ByID.TryGetValue(number, out ModTileEntity? entity)) SendEntity(entity, remoteClient, ignoreClient);
@@ -241,6 +258,7 @@ internal static class TileEntityHooks
 
     static void PerformUpdates(On_TileEntity.orig_PerformUpdates orig)
     {
+        FlushSends();
         foreach (ModTileEntity template in preGlobal) Call(template, e => e.PreGlobalUpdate(), nameof(ModTileEntity.PreGlobalUpdate));
         orig();
         if (updates && ByID.Count > 0)

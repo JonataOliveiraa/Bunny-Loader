@@ -23,6 +23,23 @@ internal static unsafe class EmoteBubbleHooks
     static readonly int[] MenuCategories = { EmoteID.Category.General, EmoteID.Category.RockPaperScissors, EmoteID.Category.Items,
         EmoteID.Category.BiomesAndEvents, EmoteID.Category.Town, EmoteID.Category.Critters, EmoteID.Category.Bosses };
 
+    internal static void InstallHostEmotes() => ItemHooks.Once("HostEmotes", () => On_EmoteBubble.MakeLocalPlayerEmote += MakeLocalPlayerEmote);
+
+    static void MakeLocalPlayerEmote(On_EmoteBubble.orig_MakeLocalPlayerEmote orig, int emoteId)
+    {
+        if (Main.netMode != 3)
+        {
+            orig(emoteId);
+            return;
+        }
+
+        Player player = Main.LocalPlayer;
+        if (player.IsNull || player.dead)
+            return;
+        EmoteBubble.NewBubble(emoteId, WorldUIAnchor.New(player), 360);
+        EmoteBubble.CheckForNPCsToReactToEmoteBubble(emoteId, player);
+    }
+
     internal static void Install() => ItemHooks.Once("EmoteBubbles", () =>
     {
         On_EmoteBubble.Draw += Draw;

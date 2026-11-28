@@ -103,6 +103,10 @@ tools/tests/csanimbutton/Assets/TouchButtons/Penetrator.png
 
 # Saída do compilador dos mods com fontes (bin/MeuMod.dll + selo)
 tools/tests/*/bin/
+tools/tests/mp/*/src/bin/
+tools/tests/mp/*/src/obj/
+tools/tests/mp/*/*.dll
+tools/tests/mp/__pycache__/
 tools/mods/csbuild/bin/
 tools/mods/csbuild/obj/
 

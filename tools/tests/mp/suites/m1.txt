@@ -1,0 +1,14 @@
+m1-basics csmpjoin select=^m1/(names|mod-list)$ expectclient=cheats.allowed
+m1-rejoin csmpjoin select=^m1/rejoin$ wait=360
+m1-client-drop csmpjoin select=^m1/client-drop$ at=DROP-CLIENT-NOW=>kill-client endclient=DROP-CLIENT-NOW
+m1-late-join-boss csmpjoin sample=1 select=^m1/late-join-boss$ kitfile=clients.txt:0 late=LATE-JOIN-NOW wait=420
+m1-host-leaves csmpjoin select=^m1/names$ kitfile=hostleave.txt:1 endclient=LOCAL.ok.client/back-to-menu expectclient=LOCAL.ok.client/back-to-menu
+m1-sync-offer kit=0 hostonly=csmpextra refusal=offering.the.sync expecthost=has.other.mods;.sending wait=150
+m1-client-extra-mod kit=0 clientonly=csmpextra refusal=offering.the.sync expecthost=has.other.mods;.sending wait=150
+m1-sync-off-refused kit=0 hostonly=csmpextra envfile=hostcfg.txt:SyncMods=false refusal=left.the.connection.screen expecthost=refused,.other.mods.[(]missing:.[[]Test:.an.extra.mod wait=150
+m1-textures-refused kit=0 clientonly=cstexpack envfile=hostcfg.txt:AllowTextures=false refusal=left.the.connection.screen expecthost=refused.[(]1.texture.pack wait=150
+m1-textures-allowed csmpjoin clientonly=cstexpack select=^m1/names$
+m1-cheats-blocked csmpjoin envfile=hostcfg.txt:AllowCheats=false select=^m1/names$ expectclient=cheats.blocked
+m1-vanilla-server kit=0 setprop=debug.bl.nowelcome:1 refusal=left.the.connection.screen expecthost=acting.as.a.vanilla.server wait=150
+m1-password-ok csmpjoin password=secret select=^m1/names$
+m1-password-wrong kit=0 "hostrole=host BagTest QA_B1_Sonda secret" "clientrole=client MPCliente 10.0.2.2 7777 wrong" refusal=left.the.connection.screen expectclient=left.the.connection.screen:.mode.[0-9]+.->.31 wait=150

@@ -6,6 +6,8 @@ namespace Terraria.ModLoader.Core;
 
 internal static partial class TileHooks
 {
+    internal static bool CheckingExisting;
+
     internal static bool CheckObject(int i, int j, int type)
     {
         if (TileID.Sets.Torches[type] || TileID.Sets.Platforms[type])
@@ -43,6 +45,7 @@ internal static partial class TileHooks
 
         bool breakable = TileID.Sets.BreakableWhenPlacing[type], stay;
         TileID.Sets.BreakableWhenPlacing[type] = true;
+        CheckingExisting = true;
         try
         {
             stay = whole && TileObject.CanPlace(left + data.Origin.X, top + data.Origin.Y, type, style, 0, out _, false, default);
@@ -50,6 +53,7 @@ internal static partial class TileHooks
         finally
         {
             TileID.Sets.BreakableWhenPlacing[type] = breakable;
+            CheckingExisting = false;
         }
 
         if (stay)

@@ -108,7 +108,7 @@ namespace ExampleMod.Content.Tiles.Plants
                         tileBelow.HasTile = true;
                         tileBelow.CopyPaintAndCoating(tile);
                         WorldGen.SquareTileFrame(i, below);
-                        if (Main.netMode == NetmodeID.Server) {
+                        if ((Main.netMode & NetmodeID.Server) != 0) {
                             NetMessage.SendTileSquare(-1, i, below);
                         }
                     }

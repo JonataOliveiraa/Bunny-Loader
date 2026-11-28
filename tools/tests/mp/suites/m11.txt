@@ -1,0 +1,6 @@
+m11-latency-game csmpgame csmpdiff sample=1 select=^m(3|5|6)/ relay=delay:150,jitter:40,stall:0.01,stallms:300 wait=1200
+m11-latency-sweep csmpsweep csmpdiff sample=1 select=^sweep/(items-drop|npcs|tiles-client) relay=delay:120,jitter:30 wait=2400
+m11-cut-rejoin csmpjoin select=^m11/rejoin-after-cut$ relay=delay:20 at=CUT-NOW=>relay:cut+20 wait=420
+m11-background-client csmpjoin select=^m11/background-client$ at=BG-CLIENT-NOW=>bg-client:15 wait=300
+m11-background-host csmpjoin select=^m11/background-host$ at=BG-HOST-NOW=>bg-host:15 wait=300
+m11-long-play csmpplay csmpdiff csnettrace sample=1 wait=1200

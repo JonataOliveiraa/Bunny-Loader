@@ -9,7 +9,7 @@ public readonly partial struct EmoteBubble
 
     public static void MakePlayerEmote(Player player, int emoteId, bool syncBetweenClients = true)
     {
-        if (Main.netMode == NetmodeID.Server || Main.netMode == NetmodeID.SinglePlayer || !syncBetweenClients || emoteId >= EmoteID.Count)
+        if ((Main.netMode & NetmodeID.Server) != 0 || Main.netMode == NetmodeID.SinglePlayer || !syncBetweenClients || emoteId >= EmoteID.Count)
         {
             NewBubble(emoteId, WorldUIAnchor.New(player), 360);
             CheckForNPCsToReactToEmoteBubble(emoteId, player);

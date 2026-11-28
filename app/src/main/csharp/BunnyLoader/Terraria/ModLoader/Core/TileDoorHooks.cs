@@ -115,7 +115,7 @@ internal static unsafe partial class TileHooks
                 WorldGen.KillTile(swing, y);
         }
 
-        if ((Main.netMode & NetmodeID.MultiplayerClient) == 0 && Wiring.running)
+        if (Main.netMode != NetmodeID.MultiplayerClient && Wiring.running)
         {
             for (int k = 0; k < 3; k++)
             {
@@ -211,7 +211,7 @@ internal static unsafe partial class TileHooks
             }
         }
 
-        if ((Main.netMode & NetmodeID.MultiplayerClient) == 0 && Wiring.running)
+        if (Main.netMode != NetmodeID.MultiplayerClient && Wiring.running)
         {
             for (int k = 0; k < 3; k++)
                 Wiring.SkipWire(hinge, top + k);
