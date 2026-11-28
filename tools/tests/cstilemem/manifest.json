@@ -1,0 +1,14 @@
+{
+  "uid": "c7d59d83-8961-4b63-b537-9a2c9e555e08",
+  "id": "CsTileMem",
+  "name": "Test: direct tile reads (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Checks every Tile getter read straight from the TileData arrays against the game's own getter (natural world tiles, forced bit patterns, the null tile) and times both, plus a whole-world scan.",
+  "description": "Build with tools/tests/build-cs.sh cstilemem. In the world, one stage per frame; logs 'cstilemem <case> ...' and 'cstilemem END fail=N'.",
+  "updated": "2026-11-28",
+  "blVersion": 3,
+  "gameVersion": [301720, 301720],
+  "dependencies": []
+}

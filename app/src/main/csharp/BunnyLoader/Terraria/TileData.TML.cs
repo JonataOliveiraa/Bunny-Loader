@@ -2,26 +2,28 @@ namespace Terraria;
 
 public readonly unsafe partial struct TileData
 {
-    [System.ThreadStatic]
-    static Tile[]? slots;
-
-    [System.ThreadStatic]
-    static int nextSlot;
-
     public ref Tile this[Microsoft.Xna.Framework.Point position] => ref this[position.X, position.Y];
 
     public ref Tile this[int x, int y]
     {
         get
         {
-            Tile[] ring = slots ??= new Tile[32];
-            ref Tile tile = ref ring[++nextSlot & 31];
-            if (x < 0 || y < 0 || x >= _width || y >= _height)
-                tile = Tile.s_Null;
-            else
-                tile._tileOffset = _width * y + x;
+            ref Tile tile = ref TileRing.Next();
+            tile = At(x, y);
             return ref tile;
         }
+    }
+
+    internal Tile At(int x, int y)
+    {
+        nint world = Pointer;
+        int width = *(int*)(world + TileMemory.Width);
+        if (x < 0 || y < 0 || x >= width || y >= *(int*)(world + TileMemory.Height))
+            return Tile.s_Null;
+
+        Tile tile;
+        tile._tileOffset = width * y + x;
+        return tile;
     }
 
     internal static int RawOffset(int x, int y)

@@ -14,7 +14,7 @@ bak="$data/phonebak"
 
 restore() {
     adb -s "$dev" shell am force-stop $pkg
-    adb -s "$dev" shell "[ -d $bak ] || exit 0; cp $bak/$player.plr* $data/Players/; cp $bak/$world.wld* $data/Worlds/; for f in mods mod_order settings; do [ -s $bak/\$f.xml ] || { echo empty backup \$f; exit 1; }; cp $bak/\$f.xml /data/local/tmp/\$f.xml; chmod 644 /data/local/tmp/\$f.xml; run-as $pkg cp /data/local/tmp/\$f.xml shared_prefs/\$f.xml; rm -f /data/local/tmp/\$f.xml; [ -n \"\$(run-as $pkg cat shared_prefs/\$f.xml)\" ] || { echo restore failed \$f; exit 1; }; done; rm -rf $bak" || { echo "!! restore failed, backup kept in $bak" >&2; return 1; }
+    adb -s "$dev" shell "[ -d $bak ] || exit 0; cp $bak/$player.plr* $data/Players/ || exit 1; cp $bak/$world.wld* $data/Worlds/ || exit 1; for f in mods mod_order settings; do [ -s $bak/\$f.xml ] || { echo empty backup \$f; exit 1; }; cp $bak/\$f.xml /data/local/tmp/\$f.xml; chmod 644 /data/local/tmp/\$f.xml; run-as $pkg cp /data/local/tmp/\$f.xml shared_prefs/\$f.xml; rm -f /data/local/tmp/\$f.xml; [ -n \"\$(run-as $pkg cat shared_prefs/\$f.xml)\" ] || { echo restore failed \$f; exit 1; }; done; rm -rf $bak" || { echo "!! restore failed, backup kept in $bak" >&2; return 1; }
     adb -s "$dev" shell "run-as $pkg rm -f files/dotnet/.stamp; run-as $pkg sed -i '/appUpdateTime/d' shared_prefs/catalog.xml"
     for pack in "${@:-}"; do
         [ -n "$pack" ] || continue
