@@ -120,13 +120,19 @@ class Shell(context: Context) {
         basicSword: String = "",
         language: String = UiLocalization.language,
         location: String = "",
-        onCreated: (String) -> Unit,
+        onCreated: (dev.bunnyloader.mods.ModSources.Project) -> Unit,
     ) {
         sourceTask {
             val project = sourceLocations.create(id.trim(), name.trim(), author.trim(), basicSword.trim(), language, location)
-            scope.launch { onCreated(project.key) }
+            scope.launch { onCreated(project) }
             tr("ProjectCreated")
         }
+    }
+
+    fun openInEditor(project: dev.bunnyloader.mods.ModSources.Project): Boolean {
+        if (project.folder.isEmpty()) return false
+        val tree = runCatching { sourceLocations.editorTree(project.sourceRoot) }.getOrNull() ?: return false
+        return dev.bunnyloader.mods.EditorLauncher.open(sourceContext, tree, project.folder)
     }
 
     fun buildSource(key: String, install: Boolean, destination: Uri? = null) {

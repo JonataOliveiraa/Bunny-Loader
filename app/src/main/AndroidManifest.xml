@@ -33,6 +33,9 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="vnd.android.document/directory" />
         </intent>
+        <intent>
+            <action android:name="com.bunnyloader.editor.action.OPEN_PROJECT" />
+        </intent>
     </queries>
 
     <!-- Jogo, como o manifest do Terraria: o modo de jogo do Android conta por

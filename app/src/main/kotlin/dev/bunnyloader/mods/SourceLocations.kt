@@ -88,7 +88,7 @@ class SourceLocations(private val context: Context, val local: ModSources) {
                             "Missing entry file"
                         }
                     }.exceptionOrNull()?.message
-                    result += ModSources.Project(key, manifest?.name ?: directory.name, manifest, failure, value)
+                    result += ModSources.Project(key, manifest?.name ?: directory.name, manifest, failure, value, directory.name)
                 }
             } catch (e: Exception) {
                 result += ModSources.Project("unavailable:$value", value, null, e.message ?: "Folder unavailable", value)
@@ -118,11 +118,42 @@ class SourceLocations(private val context: Context, val local: ModSources) {
             return local.build(key, output)
         }
         check(external.first.toString() in trees) { "Source location was removed" }
+        return snapshot(external.second.uri, output)
+    }
+
+    fun editorTree(location: String): Uri {
+        if (location.isEmpty()) {
+            return Docs.buildTreeDocumentUri(ModSourcesDocumentsProvider.AUTHORITY, ModSourcesDocumentsProvider.ROOT_ID)
+        }
+        check(location in trees) { "Source location was removed" }
+        return Uri.parse(location)
+    }
+
+    fun editorLocations(): List<Pair<Uri, String>> {
+        val granted = resolver.persistedUriPermissions
+            .filter { it.isReadPermission && it.isWritePermission }
+            .map { it.uri.toString() }
+            .toSet()
+        return listOf(editorTree("") to local.root.name) + trees.sorted().filter { it in granted }.map { tree ->
+            Uri.parse(tree) to runCatching { node(root(Uri.parse(tree))).name }.getOrDefault(tree)
+        }
+    }
+
+    fun buildFolder(location: String, folder: String, output: File): ModManifest {
+        val place = if (location == editorTree("").toString()) "" else location
+        if (place.isEmpty()) return local.build(folder, output)
+        check(place in trees) { "Source location was removed" }
+        val directory = children(root(Uri.parse(place))).singleOrNull { it.directory && it.name == folder }
+            ?: error("Project not found: $folder")
+        return snapshot(directory.uri, output)
+    }
+
+    private fun snapshot(folder: Uri, output: File): ModManifest {
         val scratch = File(context.cacheDir, "source-snapshots").apply { check(isDirectory || mkdirs()) }
         val staging = File(scratch, java.util.UUID.randomUUID().toString()).apply { check(mkdir()) }
         try {
             val target = File(staging, "Project").apply { check(mkdir()) }
-            copyFromTree(external.second.uri, target, mutableSetOf(), 0)
+            copyFromTree(folder, target, mutableSetOf(), 0)
             return ModSources(staging).build("Project", output)
         } finally {
             // staging is a freshly generated UUID directory under our private cache.

@@ -18,6 +18,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         val manifest: ModManifest?,
         val error: String? = null,
         val sourceRoot: String = "",
+        val folder: String = "",
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -31,10 +32,10 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
                 val project = projectDirectory(directory.name)
                 manifest = loadManifest(project)
                 validate(project, manifest)
-                Project(directory.name, manifest.name, manifest)
+                Project(directory.name, manifest.name, manifest, folder = directory.name)
             } catch (e: Exception) {
                 Project(directory.name, manifest?.name?.takeIf { it.isNotBlank() } ?: directory.name,
-                    manifest, (e as? SourceException)?.message ?: "Não foi possível ler o projeto")
+                    manifest, (e as? SourceException)?.message ?: "Não foi possível ler o projeto", folder = directory.name)
             }
         }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
     }
@@ -148,7 +149,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
             val localizedDescription = "# ${manifest.name}\n\n${descriptionPrompt(culture, manifest.name)}\n"
             File(directory, "description_$culture.md").writeText(localizedDescription, Charsets.UTF_8)
         }
-        Project(id, manifest.name, manifest)
+        Project(id, manifest.name, manifest, folder = id)
     }
 
     /** Somente arquivos que o editor pode abrir; recursos binários ainda entram no pacote. */
