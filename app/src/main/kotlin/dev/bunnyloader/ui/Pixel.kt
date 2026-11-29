@@ -159,6 +159,7 @@ fun PixelText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
     align: TextAlign? = null,
+    minLines: Int = 1,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
@@ -170,7 +171,7 @@ fun PixelText(
             }
         },
         fontFamily = PixelFont, fontSize = size.sp,
-        maxLines = maxLines, overflow = overflow, textAlign = align,
+        maxLines = maxLines, minLines = minLines, overflow = overflow, textAlign = align,
         onTextLayout = { layout = it },
     )
 }

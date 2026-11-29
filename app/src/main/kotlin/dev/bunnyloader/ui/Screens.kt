@@ -224,6 +224,8 @@ private fun FeaturedCarousel(entries: List<Catalog.Entry>, shell: Shell, onOpen:
 
 private const val FEATURED_TURN_MS = 7_000L
 
+private const val FEATURED_SUMMARY_LINES = 3
+
 /**
  * O destaque reserva espaço para o ícone e separa autoria, resumo e ação.
  * A descrição completa continua na ficha do pacote.
@@ -255,16 +257,17 @@ private fun FeaturedCard(
             ) {
                 PixelText(
                     entry.manifest.nameFor(UiLocalization.language), size = Ts.Head, color = Bl.Text,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                AuthorStrip(entry, shell.catalog)
+                AuthorStrip(entry, shell.catalog, Modifier.height(22.dp), maxLines = 1)
             }
 
             PixelText(
                 entry.manifest.summaryFor(UiLocalization.language),
                 size = Ts.Body, color = Bl.TextDim,
-                maxLines = 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                maxLines = FEATURED_SUMMARY_LINES, minLines = FEATURED_SUMMARY_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             )
 
             Row(

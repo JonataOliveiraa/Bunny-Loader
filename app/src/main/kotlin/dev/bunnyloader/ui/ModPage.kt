@@ -655,7 +655,12 @@ private fun CreditsView(entry: Catalog.Entry, catalog: Catalog, ctx: MdContext) 
 
 /** "por A e B" com as fotos uma por cima da outra, como numa loja de app. */
 @Composable
-internal fun AuthorStrip(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Modifier) {
+internal fun AuthorStrip(
+    entry: Catalog.Entry,
+    catalog: Catalog,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 2,
+) {
     val credits = entry.manifest.credits
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val shown = credits.take(4)
@@ -667,7 +672,7 @@ internal fun AuthorStrip(entry: Catalog.Entry, catalog: Catalog, modifier: Modif
             }
         }
         PixelText(tr("ByAuthor", entry.manifest.authorLine), size = Ts.Small, color = Bl.TextFaint,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = if (shown.isEmpty()) 0.dp else 6.dp))
     }
 }
