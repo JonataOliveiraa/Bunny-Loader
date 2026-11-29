@@ -4,7 +4,7 @@
 #   tools/tests/run-phone.sh <pacote> [outro pacote ligado junto]
 #   tools/tests/run-phone.sh restore
 set -u
-export BL_PKG="${BL_PKG:-com.bunnyloader.beta}"
+export BL_PKG="${BL_PKG:-com.bunnyloader.potatolabs}"
 source "$(dirname "$0")/lib.sh"
 dev="${DEVICE:-RXCX405QXCA}"
 player="${PLAYER:-abc}"

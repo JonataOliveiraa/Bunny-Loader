@@ -21,6 +21,7 @@ val csharpEnabled = (project.findProperty("bl.csharp") as String?)?.toBoolean() 
 val benchBuild = (project.findProperty("bl.bench") as String?)?.toBoolean() ?: false
 val betaBuild = (project.findProperty("bl.beta") as String?)?.toBoolean() ?: false
 val playBuild = (project.findProperty("bl.play") as String?)?.toBoolean() ?: false
+val potatoLabsPackage = playBuild || betaBuild
 val baseAssets = layout.buildDirectory.dir(if (playBuild) "generated/blAssetsPlay" else "generated/blAssets")
 val movableAssets: Provider<Directory> =
     if (playBuild) layout.dir(provider { rootProject.file("play_assets/src/main/assets") }) else baseAssets
@@ -85,7 +86,7 @@ android {
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = if (playBuild) "com.bunnyloader.potatolabs" else "com.bunnyloader"
+        applicationId = if (potatoLabsPackage) "com.bunnyloader.potatolabs" else "com.bunnyloader"
         minSdk = 24
         targetSdk = if (playBuild) 36 else 34
         versionCode = commitCount
@@ -100,14 +101,13 @@ android {
             // versionCode igual) e o personagem e o mundo criados la ficam.
             versionCode = (System.currentTimeMillis() / 60_000).toInt()
         }
-        if (betaBuild && !playBuild) applicationIdSuffix = ".beta"
         manifestPlaceholders["appLabel"] = when {
             benchBuild -> "Bunny Loader Bench"
             betaBuild -> "Bunny Loader Beta"
             else -> "@string/app_name"
         }
         manifestPlaceholders["editorPermission"] =
-            if (playBuild) "com.bunnyloader.potatolabs.permission.EDITOR" else "com.bunnyloader.permission.EDITOR"
+            if (potatoLabsPackage) "com.bunnyloader.potatolabs.permission.EDITOR" else "com.bunnyloader.permission.EDITOR"
         buildConfigField("boolean", "BENCH", benchBuild.toString())
         buildConfigField("long", "DISCORD_APP_ID", "${if (discordSdk.isFile) discordAppId else 0L}L")
 
