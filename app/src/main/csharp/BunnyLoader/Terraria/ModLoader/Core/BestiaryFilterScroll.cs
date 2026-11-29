@@ -9,18 +9,11 @@ namespace Terraria.ModLoader.Core;
 
 internal static unsafe class BestiaryFilterScroll
 {
-    const float DragThreshold = 10f;
-    const float Dampen = 0.92f;
-    const float Elastic = 0.25f;
-    const float Overscroll = 0.4f;
-
     static readonly int* Drawing = Awake();
+    static readonly TouchScroll Scroll = new();
 
     static GUIBestiary bestiary;
-    static float scroll, glide;
-    static bool wasDown, dragging, moved, tapping;
-    static float dragStart, scrollAtStart, lastPointer, velocity;
-    static int pressedFilter = -1;
+    static bool tapping;
 
     static int* Awake()
     {
@@ -49,10 +42,7 @@ internal static unsafe class BestiaryFilterScroll
 
     static void Open(On_GUIBestiary.orig_Open orig, GUIBestiary self)
     {
-        scroll = 0f;
-        glide = 0f;
-        dragging = false;
-        pressedFilter = -1;
+        Scroll.Reset();
         orig(self);
     }
 
@@ -71,11 +61,7 @@ internal static unsafe class BestiaryFilterScroll
                     DrawList(gridLayout, itemSize, overloadedItemCount);
                     handled = true;
                 }
-                else
-                {
-                    scroll = 0f;
-                    glide = 0f;
-                }
+                else Scroll.Reset();
             }
         }
         catch (Exception e) { ItemHooks.Report("bestiary filter scroll", e); }
@@ -101,9 +87,9 @@ internal static unsafe class BestiaryFilterScroll
         int lines = (total + columns - 1) / columns;
         float max = Math.Max(0, lines - rows) * rowStep;
 
-        bool down = Main.mouseLeft;
-        bool pressed = down && !wasDown;
-        UpdateTouch(window, max, down, pressed);
+        int tapped = Scroll.Update(window, max, Main.mouseY);
+        if (tapped >= 0) Tap(tapped);
+        float scroll = Scroll.Offset;
 
         Vector2 border = grid.PickingBorder, offset = grid.PickingOffset;
         GUIInputRegionManager regions = GUIInputRegionManager.Instance;
@@ -126,7 +112,7 @@ internal static unsafe class BestiaryFilterScroll
                 if (pick.Width > 0 && pick.Height > 0 && regions.RegisterInputRegion(pick))
                 {
                     bestiary.filterOver = index;
-                    if (pressed && dragging && pressedFilter < 0) pressedFilter = index;
+                    Scroll.Touch(index);
                 }
 
                 bool inside = window.Contains(cell);
@@ -135,66 +121,6 @@ internal static unsafe class BestiaryFilterScroll
                 if (!inside) SpriteBatchItem.DisabledClipping();
             }
         }
-    }
-
-    static void UpdateTouch(Rectangle window, float max, bool down, bool pressed)
-    {
-        float pointer = Main.mouseY;
-        if (pressed)
-        {
-            dragging = window.Contains(Main.mouseX, Main.mouseY);
-            moved = false;
-            dragStart = pointer;
-            lastPointer = pointer;
-            scrollAtStart = scroll;
-            velocity = 0f;
-            pressedFilter = -1;
-            if (dragging) glide = 0f;
-        }
-        else if (down && dragging)
-        {
-            float delta = pointer - dragStart;
-            if (!moved && Math.Abs(delta) > DragThreshold)
-            {
-                moved = true;
-                dragStart = pointer;
-                scrollAtStart = scroll;
-                delta = 0f;
-            }
-            if (moved)
-            {
-                float target = scrollAtStart - delta;
-                if (target < 0f) target *= Overscroll;
-                else if (target > max) target = max + (target - max) * Overscroll;
-                scroll = target;
-                velocity = velocity * 0.5f + (lastPointer - pointer) * 0.5f;
-            }
-            lastPointer = pointer;
-        }
-        else if (!down && wasDown)
-        {
-            if (dragging && moved) glide = velocity;
-            else if (dragging && pressedFilter >= 0) Tap(pressedFilter);
-            dragging = false;
-            pressedFilter = -1;
-        }
-
-        if (!down || !dragging) Glide(max);
-        wasDown = down;
-    }
-
-    static void Glide(float max)
-    {
-        scroll += glide;
-        glide *= Dampen;
-        float edge = Math.Clamp(scroll, 0f, max);
-        if (scroll != edge)
-        {
-            glide *= 0.5f;
-            scroll += (edge - scroll) * Elastic;
-            if (Math.Abs(scroll - edge) < 0.5f) scroll = edge;
-        }
-        if (Math.Abs(glide) < 0.05f) glide = 0f;
     }
 
     static void Tap(int filter)

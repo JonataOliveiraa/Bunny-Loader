@@ -33,6 +33,7 @@ internal static class InfoDisplayHooks
             On_GUIAccessoryInfoToggles.InfoAccOver += InfoAccOver;
             On_Player.InternalSavePlayerFile += InternalSavePlayerFile;
             On_Player.LoadPlayer += LoadPlayer;
+            InfoToggleScroll.Install();
         });
     }
 
