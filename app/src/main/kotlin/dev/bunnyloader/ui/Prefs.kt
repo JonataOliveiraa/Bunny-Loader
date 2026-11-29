@@ -62,7 +62,7 @@ class Prefs(context: Context) {
 
     /**
      * Lidas pelo Mod Menu dentro do jogo (CheatBridge.readDevSettings), pelo
-     * nome da chave: o botão do coelho, o Editor de JS e o Reiniciar.
+     * nome da chave: o botão do coelho, o Editor de C# e o Reiniciar.
      */
     var devModMenu: Boolean
         get() = p.getBoolean(DEV_MOD_MENU, true)

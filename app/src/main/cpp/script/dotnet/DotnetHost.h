@@ -13,6 +13,8 @@ public:
 
     bool consoleSubmit(const std::string& code);
 
+    bool consoleComplete(const std::string& code, int cursor, int serial);
+
     void consoleTick();
 
 private:
@@ -22,6 +24,7 @@ private:
     bool failed_ = false;
     int (*loadModFn_)(const char* id, const char* path) = nullptr;
     void (*consoleSubmitFn_)(const char* code) = nullptr;
+    void (*consoleCompleteFn_)(const char* code, int cursor, int serial) = nullptr;
     void (*consoleTickFn_)() = nullptr;
 };
 

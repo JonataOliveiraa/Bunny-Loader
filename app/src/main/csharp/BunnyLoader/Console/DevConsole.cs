@@ -15,9 +15,25 @@ namespace BunnyLoader;
 
 internal static unsafe class DevConsole
 {
-    static readonly ConcurrentQueue<SnippetResult> Ready = new();
-    static int serial;
+    const string ResetCommand = "#reset";
+
+    static readonly ConcurrentQueue<object> Ready = new();
+    static readonly object ResetMarker = new();
+    static readonly object Gate = new();
+    static readonly object Roslyn = new();
+    static readonly Dictionary<string, Assembly> Loaded = new();
+    static readonly List<Running> Pending = new();
+    static readonly ConsoleGlobals Globals = new();
+
+    static Task worker = Task.CompletedTask;
+    static ScriptSession? session;
+    static object?[] states = NewStates();
+    static int executed;
+    static List<string>? references;
     static string[]? usings;
+    static bool resolving;
+    static CompletionRequest? wanted;
+    static int completing;
 
     static readonly string[] Candidates =
     {
@@ -27,49 +43,138 @@ internal static unsafe class DevConsole
 
     public static void Submit(string code)
     {
-        int n = Interlocked.Increment(ref serial);
-        List<string> references = References();
-        string[] open = Usings();
-        Task.Run(() =>
+        if (code.Trim() == ResetCommand)
         {
-            SnippetResult result;
-            try
+            Enqueue(() =>
             {
-                result = Compile(code, references, open, n);
-            }
-            catch (Exception e)
-            {
-                result = new SnippetResult();
-                result.Errors.Add(e.Message);
-            }
-            Ready.Enqueue(result);
-        });
+                lock (Gate) session = null;
+                return ResetMarker;
+            });
+            return;
+        }
+
+        List<string> refs = References();
+        string[] open = Usings();
+        Enqueue(() => Compile(code, refs, open));
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    static SnippetResult Compile(string code, List<string> references, string[] open, int n) =>
-        SnippetCompiler.Compile(code, references, open, typeof(ConsoleGlobals).FullName!, n);
+    public static void Complete(string code, int cursor, int serial)
+    {
+        Interlocked.Exchange(ref wanted, new CompletionRequest(code, cursor, serial, References(), Usings()));
+        if (Interlocked.CompareExchange(ref completing, 1, 0) == 0) Task.Run(CompleteLoop);
+    }
 
     public static void Tick()
     {
-        while (Ready.TryDequeue(out SnippetResult? result)) Run(result);
+        while (Ready.TryDequeue(out object? item))
+        {
+            if (ReferenceEquals(item, ResetMarker)) Reset();
+            else Run((ScriptSubmission)item);
+        }
+
+        if (Pending.Count > 0) Pending.RemoveAll(running => running.Task.IsCompleted && Report(running.Task, running.HasResult));
     }
 
-    static void Run(SnippetResult result)
+    static void Enqueue(Func<object> work)
     {
-        if (result.Assembly == null)
+        lock (Gate)
         {
-            if (result.Errors.Count == 0) Print('x', "C#: did not compile");
-            foreach (string error in result.Errors) Print('x', "C# " + error);
+            worker = worker.ContinueWith(_ =>
+            {
+                object result;
+                try
+                {
+                    result = work();
+                }
+                catch (Exception e)
+                {
+                    var failed = new ScriptSubmission();
+                    failed.Errors.Add(e.Message);
+                    result = failed;
+                }
+                Ready.Enqueue(result);
+            }, TaskScheduler.Default);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static object Compile(string code, List<string> refs, string[] open)
+    {
+        lock (Roslyn) return Session(refs, open).Compile(code);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static IReadOnlyList<string> Suggest(CompletionRequest request)
+    {
+        lock (Roslyn) return Session(request.References, request.Usings).Complete(request.Code, request.Cursor);
+    }
+
+    static ScriptSession Session(List<string> refs, string[] open)
+    {
+        lock (Gate) return session ??= new ScriptSession(refs, open, typeof(ConsoleGlobals));
+    }
+
+    static void CompleteLoop()
+    {
+        while (true)
+        {
+            CompletionRequest? request = Interlocked.Exchange(ref wanted, null);
+            if (request == null)
+            {
+                Volatile.Write(ref completing, 0);
+                if (Volatile.Read(ref wanted) == null || Interlocked.CompareExchange(ref completing, 1, 0) != 0) return;
+                continue;
+            }
+
+            IReadOnlyList<string> items;
+            try
+            {
+                items = Suggest(request);
+            }
+            catch (Exception)
+            {
+                items = Array.Empty<string>();
+            }
+            Print('c', request.Serial + "\n" + string.Join("\n", items));
+        }
+    }
+
+    static void Reset()
+    {
+        states = NewStates();
+        executed = 0;
+        Pending.Clear();
+        Print('h', "C#: new session");
+    }
+
+    static object?[] NewStates()
+    {
+        var array = new object?[16];
+        array[0] = Globals;
+        return array;
+    }
+
+    static void Run(ScriptSubmission submission)
+    {
+        if (submission.Errors.Count > 0)
+        {
+            foreach (string error in submission.Errors) Print('x', "C# " + error);
             return;
         }
+        if (submission.Assembly == null) return;
+
         try
         {
-            using var stream = new MemoryStream(result.Assembly);
-            Assembly assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
-            MethodInfo run = assembly.GetType(SnippetCompiler.TypeName)!.GetMethod(SnippetCompiler.MethodName)!;
-            object? value = run.Invoke(null, null);
-            if (!ReferenceEquals(value, ConsoleGlobals.NoValue)) Print('r', Format(value));
+            Assembly assembly = Load(submission);
+            MethodInfo factory = assembly.GetType(submission.EntryType, true)!
+                .GetMethod(submission.EntryMethod, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;
+
+            executed++;
+            if (states.Length <= executed + 1) Array.Resize(ref states, states.Length * 2);
+
+            var task = (Task<object>)factory.Invoke(null, new object?[] { states })!;
+            if (task.IsCompleted) Report(task, submission.HasResult);
+            else Pending.Add(new Running(task, submission.HasResult));
         }
         catch (TargetInvocationException e) when (e.InnerException != null)
         {
@@ -79,6 +184,33 @@ internal static unsafe class DevConsole
         {
             Print('x', e.ToString());
         }
+    }
+
+    static bool Report(Task<object> task, bool hasResult)
+    {
+        if (task.IsFaulted) Print('x', (task.Exception!.InnerException ?? task.Exception).ToString());
+        else if (task.IsCanceled) Print('x', "C#: the code was canceled");
+        else if (hasResult) Print('r', Format(task.Result));
+        return true;
+    }
+
+    static Assembly Load(ScriptSubmission submission)
+    {
+        if (!resolving)
+        {
+            AssemblyLoadContext.Default.Resolving += Resolve;
+            resolving = true;
+        }
+
+        using var stream = new MemoryStream(submission.Assembly!);
+        Assembly assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
+        lock (Loaded) Loaded[submission.AssemblyName] = assembly;
+        return assembly;
+    }
+
+    static Assembly? Resolve(AssemblyLoadContext context, AssemblyName name)
+    {
+        lock (Loaded) return name.Name != null && Loaded.TryGetValue(name.Name, out Assembly? found) ? found : null;
     }
 
     internal static string Format(object? value) => value switch
@@ -104,13 +236,14 @@ internal static unsafe class DevConsole
 
     static List<string> References()
     {
+        if (references != null) return references;
         List<string> list = ModBuild.References(AppContext.BaseDirectory);
         foreach (Mod mod in Host.Mods)
         {
             string path = mod.GetType().Assembly.Location;
             if (path.Length > 0 && !list.Contains(path)) list.Add(path);
         }
-        return list;
+        return references = list;
     }
 
     static string[] Usings()
@@ -119,4 +252,8 @@ internal static unsafe class DevConsole
         var present = new HashSet<string>(typeof(Host).Assembly.GetTypes().Select(t => t.Namespace ?? ""));
         return usings = Candidates.Where(ns => ns.StartsWith("System", StringComparison.Ordinal) || present.Contains(ns)).ToArray();
     }
+
+    sealed record Running(Task<object> Task, bool HasResult);
+
+    sealed record CompletionRequest(string Code, int Cursor, int Serial, List<string> References, string[] Usings);
 }

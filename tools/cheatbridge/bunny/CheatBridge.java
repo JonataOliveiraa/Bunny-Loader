@@ -134,10 +134,11 @@ public class CheatBridge {
     public static native int nVanillaBuffCount();
     /** PNG de cada buff de mod, indice = tipo - nVanillaBuffCount(). */
     public static native String[] nModBuffTextures();
-    /** Console JS: o codigo roda no proximo quadro, na thread do jogo (script/api/Console.h). */
+    /** Editor de C#: o codigo roda no proximo quadro, na thread do jogo (script/api/Console.h). */
     public static native void nConsoleRun(String code);
     /** A saida do console desde a ultima vez; a especie no primeiro caractere (Console.h). */
     public static native String[] nConsoleTake();
+    public static native void nConsoleComplete(String code, int cursor, int serial);
     /** Reiniciar o jogo: pede (salvando antes, se `save`) e pergunta se ja pode fechar. */
     public static native void nRequestRestart(boolean save);
     /** Editor em tela cheia: o mundo para (Main.CanPauseGame, menu/DevTools.h). */

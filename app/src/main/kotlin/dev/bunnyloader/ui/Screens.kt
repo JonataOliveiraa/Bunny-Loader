@@ -852,8 +852,8 @@ fun ConfigTab(shell: Shell) {
                 },
                 {
                     Setting(
-                        tr("JsEditor"),
-                        tr("JsEditorDescription"),
+                        tr("CSharpEditor"),
+                        tr("CSharpEditorDescription"),
                         editor,
                     ) { editor = it; prefs.devEditor = it }
                 },

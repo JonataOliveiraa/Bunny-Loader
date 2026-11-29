@@ -32,6 +32,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
@@ -111,7 +112,7 @@ final class DevTools {
         if (CheatBridge.sEditorOn) {
             FrameLayout console = new FrameLayout(act);
             console.setBackground(CheatBridge.actionBackground(act, false));
-            console.setContentDescription(tr("Editor"));
+            console.setContentDescription(tr("CSharpEditor"));
             console.addView(consoleBadge(act, 10), new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             console.setOnClickListener(new View.OnClickListener() {
@@ -314,6 +315,7 @@ final class DevTools {
     /** Linhas da saida guardadas; passando disso, a saida recomeca das ultimas. */
     private static final int MAX_LINES = 700, KEEP_LINES = 450;
     private static final long POLL_MS = 120;
+    private static final long SUGGEST_DELAY_MS = 250;
 
     // Cores da saida, por especie (Console.h no nativo).
     private static final int C_INPUT = 0xFFE8ECFF, C_PROMPT = 0xFF8A95C8, C_RESULT = 0xFFFFFFFF,
@@ -425,8 +427,12 @@ final class DevTools {
         final TextView output;
         final ScrollView outputScroll;
         final EditText editor;
+        final HorizontalScrollView suggestScroll;
+        final LinearLayout suggestRow;
         final TextView fullButton;
         final Handler handler = new Handler(Looper.getMainLooper());
+        int suggestSerial;
+        boolean skipSuggest;
         KeyboardWatcher keyboard;
         int keyboardHeight;
         int savedSoftInput = -1;
@@ -442,6 +448,14 @@ final class DevTools {
                 pullOutput();
                 if (showing) handler.postDelayed(this, POLL_MS);
             }
+        };
+
+        private final Runnable suggest = new Runnable() {
+            @Override public void run() { requestSuggestions(); }
+        };
+
+        private final Runnable edited = new Runnable() {
+            @Override public void run() { scheduleSuggestions(); }
         };
 
         Console(final Activity a) {
@@ -463,7 +477,7 @@ final class DevTools {
             badge.setPadding(px(a, 6), 0, px(a, 6), 0);
             head.addView(badge, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, px(a, 26)));
-            TextView title = text(a, tr("Editor"), 13, INK);
+            TextView title = text(a, tr("CSharpEditor"), 13, INK);
             title.setSingleLine(true);
             title.setPadding(px(a, 8), 0, px(a, 6), 0);
             head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -514,6 +528,27 @@ final class DevTools {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
             ol.topMargin = px(a, 5);
             inner.addView(outputScroll, ol);
+            outputScroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    int oldHeight = oldBottom - oldTop;
+                    if (oldHeight == 0 || bottom - top == oldHeight) return;
+                    if (outputScroll.getScrollY() + oldHeight >= output.getHeight() - px(act, 8)) scrollToEnd();
+                }
+            });
+
+            suggestRow = new LinearLayout(a);
+            suggestRow.setOrientation(LinearLayout.HORIZONTAL);
+            suggestRow.setGravity(Gravity.CENTER_VERTICAL);
+            suggestScroll = new HorizontalScrollView(a);
+            suggestScroll.setHorizontalScrollBarEnabled(false);
+            suggestScroll.addView(suggestRow, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            suggestScroll.setVisibility(View.GONE);
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, px(a, 24));
+            sl.topMargin = px(a, 5);
+            inner.addView(suggestScroll, sl);
 
             // ---- editor + rodar ----
             LinearLayout editRow = new LinearLayout(a);
@@ -540,7 +575,7 @@ final class DevTools {
             editor.setVerticalScrollBarEnabled(true);
             editor.setText(prefs(a).getString("draft", ""));
             editor.setSelection(editor.getText().length());
-            editor.addTextChangedListener(new CodeWatcher(editor));
+            editor.addTextChangedListener(new CodeWatcher(editor, edited));
             editor.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int keyCode, KeyEvent e) {
                     if (e.getAction() != KeyEvent.ACTION_DOWN) {
@@ -715,6 +750,8 @@ final class DevTools {
         void run() {
             String code = editor.getText().toString();
             if (code.trim().length() == 0) return;
+            handler.removeCallbacks(suggest);
+            hideSuggestions();
             appendEntry('i', code);
             refreshOutput();
             if (sHistory.isEmpty() || !sHistory.get(sHistory.size() - 1).equals(code)) {
@@ -754,11 +791,111 @@ final class DevTools {
             String[] entries;
             try { entries = CheatBridge.nConsoleTake(); } catch (Throwable t) { return; }
             if (entries == null || entries.length == 0) return;
+            boolean printed = false;
             for (String e : entries) {
                 if (e == null || e.length() == 0) continue;
+                if (e.charAt(0) == 'c') {
+                    showSuggestions(e.substring(1));
+                    continue;
+                }
                 appendEntry(e.charAt(0), e.substring(1));
+                printed = true;
             }
-            refreshOutput();
+            if (printed) refreshOutput();
+        }
+
+        void scheduleSuggestions() {
+            handler.removeCallbacks(suggest);
+            if (skipSuggest) {
+                skipSuggest = false;
+                hideSuggestions();
+                return;
+            }
+            handler.postDelayed(suggest, SUGGEST_DELAY_MS);
+        }
+
+        void requestSuggestions() {
+            Editable text = editor.getText();
+            int cursor = editor.getSelectionEnd();
+            if (cursor <= 0 || cursor != editor.getSelectionStart() || cursor > text.length()) {
+                hideSuggestions();
+                return;
+            }
+
+            char before = text.charAt(cursor - 1);
+            if (!isIdentifier(before) && before != '.') {
+                hideSuggestions();
+                return;
+            }
+
+            suggestSerial++;
+            try {
+                CheatBridge.nConsoleComplete(text.toString(), cursor, suggestSerial);
+            } catch (Throwable t) {
+                hideSuggestions();
+            }
+        }
+
+        void showSuggestions(String payload) {
+            String[] lines = payload.split("\n", -1);
+            int serial;
+            try {
+                serial = Integer.parseInt(lines[0]);
+            } catch (NumberFormatException e) {
+                return;
+            }
+            if (serial != suggestSerial) return;
+
+            suggestRow.removeAllViews();
+            for (int i = 1; i < lines.length; i++) {
+                if (lines[i].length() < 2) continue;
+                suggestRow.addView(suggestionChip(lines[i].charAt(0), lines[i].substring(1)));
+            }
+
+            boolean any = suggestRow.getChildCount() > 0;
+            suggestScroll.setVisibility(any ? View.VISIBLE : View.GONE);
+            if (any) suggestScroll.scrollTo(0, 0);
+        }
+
+        void hideSuggestions() {
+            suggestSerial++;
+            suggestRow.removeAllViews();
+            suggestScroll.setVisibility(View.GONE);
+        }
+
+        void acceptSuggestion(char kind, String name) {
+            Editable text = editor.getText();
+            int cursor = Math.max(0, Math.min(editor.getSelectionEnd(), text.length()));
+            int start = cursor;
+            while (start > 0 && isIdentifier(text.charAt(start - 1))) start--;
+            int end = cursor;
+            while (end < text.length() && isIdentifier(text.charAt(end))) end++;
+
+            String insert = kind == 'm' ? name + "(" : name;
+            skipSuggest = true;
+            text.replace(start, end, insert);
+            editor.setSelection(start + insert.length());
+            hideSuggestions();
+        }
+
+        private View suggestionChip(final char kind, final String name) {
+            TextView chip = new TextView(act);
+            chip.setTypeface(Typeface.MONOSPACE);
+            applyTextSize(act, chip, 8f);
+            chip.setText(kind == 'm' ? name + "()" : name);
+            chip.setTextColor(suggestionColor(kind));
+            chip.setSingleLine(true);
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setBackground(panel(act, PANEL_DARK, OUTLINE));
+            chip.setPadding(px(act, 8), 0, px(act, 8), 0);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { acceptSuggestion(kind, name); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+            lp.rightMargin = px(act, 4);
+            chip.setLayoutParams(lp);
+            return chip;
         }
 
         void refreshOutput() {
@@ -820,6 +957,20 @@ final class DevTools {
         }
     }
 
+    private static boolean isIdentifier(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
+    }
+
+    private static int suggestionColor(char kind) {
+        switch (kind) {
+            case 'k': return 0xFFFFD24A;
+            case 't':
+            case 'n': return 0xFFFF9EDB;
+            case 'm': return 0xFF7FD1FF;
+            default: return INK;
+        }
+    }
+
     /** Lado do icone flutuante do Editor, o mesmo do coelho do Mod Menu. */
     private static final float FLOAT_SIZE = 40;
 
@@ -828,7 +979,7 @@ final class DevTools {
         if (!CheatBridge.sEditorOn || sFloatIcon != null || (sConsole != null && sConsole.showing)) return;
         TextView b = consoleBadge(act, 16);
         b.setBackground(panel(act, PANEL, OUTLINE));
-        b.setContentDescription(tr("Editor"));
+        b.setContentDescription(tr("CSharpEditor"));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(act, FLOAT_SIZE), px(act, FLOAT_SIZE));
         lp.gravity = Gravity.TOP | Gravity.START;
         DisplayMetrics m = act.getResources().getDisplayMetrics();
@@ -997,14 +1148,25 @@ final class DevTools {
     private static final class CodeWatcher implements TextWatcher {
         private static final Pattern TOKENS = Pattern.compile(
             "(//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))"
-            + "|(\"(?:\\\\.|[^\"\\\\\\n])*\"?|'(?:\\\\.|[^'\\\\\\n])*'?|`(?:\\\\.|[^`\\\\])*`?)"
-            + "|\\b(\\d+(?:\\.\\d+)?)\\b"
-            + "|\\b(const|let|var|function|return|if|else|for|while|do|break|continue|new|class|"
-            + "extends|this|super|typeof|instanceof|of|in|try|catch|finally|throw|switch|case|"
-            + "default|null|undefined|true|false|async|await|delete|void)\\b"
-            + "|\\b(Terraria|Microsoft|System|bl|print|Main|ModItem|ModNPC|ModProjectile|ModPlayer|"
-            + "ModBuff|ModTile|ModSystem|ModContent|ModLoader|Vector2|Color|Rectangle|Rand|Ref|"
-            + "MathHelper|SoundEngine|SoundStyle)\\b");
+            + "|(\\$*\"\"\"[\\s\\S]*?(?:\"\"\"|$)"
+            + "|(?:\\$@|@\\$|@)\"(?:\"\"|[^\"])*\"?"
+            + "|\\$?\"(?:\\\\.|[^\"\\\\\\n])*\"?"
+            + "|'(?:\\\\.|[^'\\\\\\n])*'?)"
+            + "|\\b(0[xX][0-9a-fA-F_]+[uUlL]*|0[bB][01_]+[uUlL]*"
+            + "|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?[fFdDmMuUlL]*)\\b"
+            + "|\\b(abstract|as|base|bool|break|byte|case|catch|char|checked|class|const|continue|"
+            + "decimal|default|delegate|do|double|else|enum|event|explicit|extern|false|finally|fixed|"
+            + "float|for|foreach|goto|if|implicit|in|int|interface|internal|is|lock|long|namespace|new|"
+            + "null|object|operator|out|override|params|private|protected|public|readonly|ref|return|"
+            + "sbyte|sealed|short|sizeof|stackalloc|static|string|struct|switch|this|throw|true|try|"
+            + "typeof|uint|ulong|unchecked|unsafe|ushort|using|virtual|void|volatile|while|var|dynamic|"
+            + "async|await|nameof|when|where|yield|record|with|and|or|not|get|set|init|nint|nuint)\\b"
+            + "|\\b(player|print|Main|Player|Item|NPC|Projectile|Dust|Gore|Tile|WorldGen|Lighting|"
+            + "Collision|Utils|Recipe|Chest|ItemID|NPCID|ProjectileID|BuffID|TileID|WallID|DustID|"
+            + "SoundID|AmmoID|PrefixID|ModContent|ModLoader|Mod|ModItem|ModNPC|ModProjectile|ModPlayer|"
+            + "ModBuff|ModTile|ModWall|ModSystem|ModDust|GlobalItem|GlobalNPC|GlobalProjectile|Vector2|"
+            + "Vector3|Color|Rectangle|Point|MathHelper|SoundEngine|SoundStyle|Terraria|Microsoft|"
+            + "System|Math)\\b");
         private static final int[] COLORS = {
             0,
             0xFF7F8AB8,   // comentario
@@ -1021,6 +1183,7 @@ final class DevTools {
         }
 
         private final EditText editor;
+        private final Runnable onEdit;
         private int indentAt = -1;
         private String indent;
         private boolean busy;
@@ -1028,8 +1191,9 @@ final class DevTools {
             @Override public void run() { colorize(); }
         };
 
-        CodeWatcher(EditText e) {
+        CodeWatcher(EditText e, Runnable edited) {
             editor = e;
+            onEdit = edited;
             e.post(paint);
         }
 
@@ -1065,6 +1229,7 @@ final class DevTools {
             indentAt = -1;
             editor.removeCallbacks(paint);
             editor.postDelayed(paint, DELAY_MS);
+            if (onEdit != null) onEdit.run();
         }
 
         private void colorize() {

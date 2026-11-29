@@ -138,6 +138,11 @@ void JNICALL jni_consoleRun(JNIEnv* env, jclass, jstring code) {
     bl::script::consoleSubmit(fromJava(env, code));
 }
 
+void JNICALL jni_consoleComplete(JNIEnv* env, jclass, jstring code, jint cursor, jint serial) {
+    if (bl::runtime::cheatsBlocked()) return;
+    bl::script::consoleComplete(fromJava(env, code), static_cast<int>(cursor), static_cast<int>(serial));
+}
+
 jobjectArray JNICALL jni_consoleTake(JNIEnv* env, jclass) {
     const std::vector<std::string> entries = bl::script::consoleTake();
     jclass sc = env->FindClass("java/lang/String");
@@ -498,6 +503,7 @@ void installCheatButton() {
         {"nModBuffTextures", "()[Ljava/lang/String;", reinterpret_cast<void*>(&jni_modBuffTextures)},
         {"nConsoleRun", "(Ljava/lang/String;)V", reinterpret_cast<void*>(&jni_consoleRun)},
         {"nConsoleTake", "()[Ljava/lang/String;", reinterpret_cast<void*>(&jni_consoleTake)},
+        {"nConsoleComplete", "(Ljava/lang/String;II)V", reinterpret_cast<void*>(&jni_consoleComplete)},
         {"nRequestRestart", "(Z)V", reinterpret_cast<void*>(&jni_requestRestart)},
         {"nRestartReady", "()Z", reinterpret_cast<void*>(&jni_restartReady)},
         {"nSetGameFrozen", "(Z)V", reinterpret_cast<void*>(&jni_setGameFrozen)},

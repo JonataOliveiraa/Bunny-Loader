@@ -169,6 +169,19 @@ internal static unsafe class Host
     }
 
     [UnmanagedCallersOnly]
+    static void ConsoleComplete(byte* code, int cursor, int serial)
+    {
+        try
+        {
+            DevConsole.Complete(Marshal.PtrToStringUTF8((IntPtr)code) ?? "", cursor, serial);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"console: {e}");
+        }
+    }
+
+    [UnmanagedCallersOnly]
     static void ConsoleTick()
     {
         try

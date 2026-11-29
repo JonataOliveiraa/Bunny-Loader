@@ -5,6 +5,7 @@
 namespace bl::script {
 
 void consoleSubmit(std::string code);
+void consoleComplete(std::string code, int cursor, int serial);
 std::vector<std::string> consoleTake();
 
 void tickConsole();

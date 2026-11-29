@@ -256,6 +256,7 @@ bool DotnetHost::start() {
     if (!initialize || !loadModFn_) return false;
     consoleSubmitFn_ = reinterpret_cast<void (*)(const char*)>(entryPoint("ConsoleSubmit", 1));
     consoleTickFn_ = reinterpret_cast<void (*)()>(entryPoint("ConsoleTick", 0));
+    consoleCompleteFn_ = reinterpret_cast<void (*)(const char*, int, int)>(entryPoint("ConsoleComplete", 3));
     if (!initialize(nativeApiTable())) {
         BL_ERROR("dotnet: BunnyLoader.Host.Initialize refused the native table");
         return false;
@@ -279,6 +280,12 @@ bool DotnetHost::loadMod(const std::string& id, const std::string& path) {
 bool DotnetHost::consoleSubmit(const std::string& code) {
     if (!started_ || !consoleSubmitFn_) return false;
     consoleSubmitFn_(code.c_str());
+    return true;
+}
+
+bool DotnetHost::consoleComplete(const std::string& code, int cursor, int serial) {
+    if (!started_ || !consoleCompleteFn_) return false;
+    consoleCompleteFn_(code.c_str(), cursor, serial);
     return true;
 }
 
