@@ -5,14 +5,14 @@ MIN_TARGET_SDK=36
 MAX_DOWNLOAD_BYTES=200000000
 PAGE_ALIGN=16384
 
-[[ -f "$AAB" ]] || { echo "$AAB not found: run tools/play/build-aab.sh $CHANNEL" >&2; exit 1; }
+[[ -f "$AAB" ]] || { echo "$AAB not found: run tools/play/build-aab.sh" >&2; exit 1; }
 fetch_bundletool
 
 FAILURES=0
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; FAILURES=$((FAILURES + 1)); }
 
-TEMP="$WORK_DIR/check-$CHANNEL"
+TEMP="$WORK_DIR/check"
 rm -rf "$TEMP"
 mkdir -p "$TEMP"
 

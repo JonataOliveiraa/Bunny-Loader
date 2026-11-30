@@ -53,28 +53,27 @@ python tools/wiki/gameshot.py adb:127.0.0.1:16384 wiki/images/app/packages.webp 
 
 ## Play Store bundle
 
-`tools/play/` builds and checks the `.aab` for Google Play. Each script takes
-the channel, `beta` (default) or `stable`.
+`tools/play/` builds and checks the `.aab` for Google Play.
 
 | Script | What it does |
 |---|---|
 | [`init-upload-key.sh`](play/init-upload-key.sh) | Creates the upload key once: `bunny-upload.keystore` and `keystore-play.properties`, both out of Git. Back them up outside the PC. |
-| [`build-aab.sh`](play/build-aab.sh) | Runs `:app:bundleRelease -Pbl.play=true`, writes `out/bunny-loader-beta.aab` (+ `.sha256`) and runs the checks. |
+| [`build-aab.sh`](play/build-aab.sh) | Runs `:app:bundleRelease -Pbl.play=true`, writes `out/bunny-loader.aab` (+ `.sha256`) and runs the checks. |
 | [`check-aab.sh`](play/check-aab.sh) | Checks what Play enforces: `bundletool validate`, target SDK, not debuggable, no debug certificate, 16 KB pages, base module download size. Also checks that Unity's files are stored in the base APK. |
-| [`install-aab.sh`](play/install-aab.sh) | Installs the bundle on a connected device as Play would (splits and asset pack), signed with the official key. It installs `com.bunnyloader.potatolabs`, next to the APKs, and keeps its data between installs. |
+| [`install-aab.sh`](play/install-aab.sh) | Installs the bundle on a connected device as Play would (splits and asset pack), signed with the official key. It installs `com.bunnyloader.potatolabs` signed with the official key, the same package and key as the APK, so it replaces the APK on that device and keeps the data. |
 
 ```bash
 tools/play/build-aab.sh
 tools/play/install-aab.sh
 ```
 
-What `-Pbl.play=true` changes, compared with the normal APK:
+The bundle has the package of the APK, `com.bunnyloader.potatolabs`, the app
+on the Play Console. What `-Pbl.play=true` changes, compared with the APK:
 
-- **Package:** `com.bunnyloader.potatolabs` in both channels, the package of the app on the Play Console. Beta and stable are tracks of that one app there, so the bundle never gets the `.beta` suffix.
-- **Key:** Play refuses a debug certificate, and the official key is one
-  (`CN=Android Debug`), so the bundle is signed with the upload key.
-- **Target SDK:** 36, which Play requires. The normal APK stays on 34.
-- **Asset pack:** `dotnet/`, `mods/` and `sprites/` go to the install-time pack
+- The bundle is signed with the **upload key**, because Play refuses a debug
+  certificate and the official key is one (`CN=Android Debug`).
+- The **target SDK** is 36, which Play requires. The APK stays on 34.
+- `dotnet/`, `mods/` and `sprites/` go to the install-time **asset pack**
   `play_assets`, because the base module has a 200 MB limit. The app reads them
   through `AssetManager`, which sees the pack. Unity's `bin/Data` has to stay in
   the base APK.

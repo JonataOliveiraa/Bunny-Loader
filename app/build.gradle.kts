@@ -19,9 +19,7 @@ val csharpEnabled = (project.findProperty("bl.csharp") as String?)?.toBoolean() 
 
 // O app de medicao dos hooks C# (ver BENCH_TESTS).
 val benchBuild = (project.findProperty("bl.bench") as String?)?.toBoolean() ?: false
-val betaBuild = (project.findProperty("bl.beta") as String?)?.toBoolean() ?: false
 val playBuild = (project.findProperty("bl.play") as String?)?.toBoolean() ?: false
-val potatoLabsPackage = playBuild || betaBuild
 val baseAssets = layout.buildDirectory.dir(if (playBuild) "generated/blAssetsPlay" else "generated/blAssets")
 val movableAssets: Provider<Directory> =
     if (playBuild) layout.dir(provider { rootProject.file("play_assets/src/main/assets") }) else baseAssets
@@ -86,28 +84,22 @@ android {
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = if (potatoLabsPackage) "com.bunnyloader.potatolabs" else "com.bunnyloader"
+        applicationId = if (benchBuild) "com.bunnyloader.bench" else "com.bunnyloader.potatolabs"
         minSdk = 24
         targetSdk = if (playBuild) 36 else 34
         versionCode = commitCount
-        versionName = "0.5.14-beta"
+        versionName = "0.5.14"
 
         // -Pbl.bench=true: o app de medicao (com.bunnyloader.bench), ao lado
         // do Bunny Loader de verdade. Traz os testes de BENCH_TESTS ligados e
         // nenhum outro mod; o resultado sai no relatorio de Diagnostico.
         if (benchBuild) {
-            applicationIdSuffix = ".bench"
             // Cada APK de medicao instala por cima do anterior (a One UI recusa
             // versionCode igual) e o personagem e o mundo criados la ficam.
             versionCode = (System.currentTimeMillis() / 60_000).toInt()
         }
-        manifestPlaceholders["appLabel"] = when {
-            benchBuild -> "Bunny Loader Bench"
-            betaBuild -> "Bunny Loader Beta"
-            else -> "@string/app_name"
-        }
-        manifestPlaceholders["editorPermission"] =
-            if (potatoLabsPackage) "com.bunnyloader.potatolabs.permission.EDITOR" else "com.bunnyloader.permission.EDITOR"
+        manifestPlaceholders["appLabel"] = if (benchBuild) "Bunny Loader Bench" else "@string/app_name"
+        manifestPlaceholders["editorPermission"] = "com.bunnyloader.potatolabs.permission.EDITOR"
         buildConfigField("boolean", "BENCH", benchBuild.toString())
         buildConfigField("long", "DISCORD_APP_ID", "${if (discordSdk.isFile) discordAppId else 0L}L")
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/lib.sh"
 
-[[ -f "$AAB" ]] || { echo "$AAB not found: run tools/play/build-aab.sh $CHANNEL" >&2; exit 1; }
+[[ -f "$AAB" ]] || { echo "$AAB not found: run tools/play/build-aab.sh" >&2; exit 1; }
 fetch_bundletool
 
 DEVICE="${BL_DEVICE:-}"
@@ -13,7 +13,7 @@ fi
 property() { sed -n "s/^$1=//p" keystore.properties | tr -d '\r'; }
 
 ADB=$(cygpath -w "$(command -v adb)")
-APKS="$WORK_DIR/install-$CHANNEL.apks"
+APKS="$WORK_DIR/install.apks"
 mkdir -p "$WORK_DIR"
 
 bundletool build-apks --bundle="$AAB" --output="$APKS" --overwrite \

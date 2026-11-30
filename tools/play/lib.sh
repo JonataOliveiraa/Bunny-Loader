@@ -14,12 +14,7 @@ SDK_DIR=$(sed -n 's/^sdk.dir=//p' local.properties | tr -d '\r')
 NDK_VERSION=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' app/build.gradle.kts | tr -d '\r')
 READELF="$SDK_DIR/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-readelf.exe"
 
-CHANNEL="${1:-beta}"
-case "$CHANNEL" in
-    beta) BETA_PROPERTY=true; AAB_NAME=bunny-loader-beta.aab ;;
-    stable) BETA_PROPERTY=false; AAB_NAME=bunny-loader.aab ;;
-    *) echo "unknown channel: $CHANNEL (use beta or stable)" >&2; exit 2 ;;
-esac
+AAB_NAME=bunny-loader.aab
 AAB="out/$AAB_NAME"
 PACKAGE=com.bunnyloader.potatolabs
 
