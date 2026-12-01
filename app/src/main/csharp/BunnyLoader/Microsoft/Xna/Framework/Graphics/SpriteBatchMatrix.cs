@@ -57,7 +57,7 @@ internal static unsafe class SpriteBatchMatrix
 
     static bool FromGame(in Matrix matrix)
     {
-        if (matrix == Matrix.Identity) return true;
+        if (matrix == Matrix.Identity || matrix == default) return true;
 
         uint update = Main._gameUpdateCount;
         if (!cached || update != cachedUpdate)

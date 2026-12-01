@@ -25,6 +25,7 @@ public sealed class MatrixDraw : ModSystem
     static readonly Color Red = new(255, 0, 0), Green = new(0, 255, 0), Blue = new(0, 0, 255);
     static readonly Color Yellow = new(255, 255, 0), Magenta = new(255, 0, 255), Cyan = new(0, 255, 255), Orange = new(255, 128, 0);
     static readonly Color Azure = new(0, 128, 255), Teal = new(0, 128, 128), Purple = new(128, 0, 128), Olive = new(128, 128, 0);
+    static readonly Color Maroon = new(128, 0, 0);
 
     static readonly Func<SpriteBatch, bool> Restart = typeof(Mod).Assembly.GetType("Terraria.ModLoader.Core.DrawBatches")!
         .GetMethod("Restart", BindingFlags.NonPublic | BindingFlags.Static)!.CreateDelegate<Func<SpriteBatch, bool>>();
@@ -123,6 +124,10 @@ public sealed class MatrixDraw : ModSystem
         Restart(batch);
         Square(batch, 790, 30, Olive);
         batch.End();
+
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, new Matrix());
+        Square(batch, 850, 400, Maroon);
+        batch.End();
     }
 
     static void LogCells()
@@ -152,6 +157,7 @@ public sealed class MatrixDraw : ModSystem
         log.Info(Cell("cell", "restart_inside_before", 760, 290, Purple));
         log.Info(Cell("cell", "restart_inside_after", 800, 290, Olive));
         log.Info(Cell("absent", "restart_inside_after_origin", 800, 40, Olive));
+        log.Info(Cell("cell", "zero_matrix_in_place", 860, 410, Maroon));
     }
 
     static string Cell(string kind, string name, int x, int y, Color c) => $"csbatchmatrix {kind} {name} {x},{y} {c.R},{c.G},{c.B}";

@@ -34,6 +34,18 @@ public static class ModLoader
             found = mod;
             count++;
         }
+
+        if (count == 0)
+        {
+            foreach (Mod mod in Host.CreatedMods)
+            {
+                if (!string.Equals(mod.Name, name, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(mod.ManifestId, name, StringComparison.OrdinalIgnoreCase)) continue;
+                found = mod;
+                count++;
+            }
+        }
+
         if (count < 2) return found;
         bool first;
         lock (Ambiguous) first = Ambiguous.Add(name);
