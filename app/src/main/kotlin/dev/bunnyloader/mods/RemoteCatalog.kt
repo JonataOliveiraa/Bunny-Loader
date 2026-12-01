@@ -351,7 +351,7 @@ class RemoteCatalog(private val context: Context, private val catalog: Catalog) 
         /** Um uid e um número por mod: ~60 bytes cada. */
         private const val MAX_SIDE_BYTES = 1L shl 20
         private const val MAX_STORE_FILE_BYTES = 4L shl 20
-        private const val MAX_PACKAGE_BYTES = 200L shl 20
+        private const val MAX_PACKAGE_BYTES = 512L shl 20
 
         private val SHA256 = Regex("^[0-9a-f]{64}$")
         private val SAFE_PATH = Regex("^[A-Za-z0-9._ -]+(/[A-Za-z0-9._ -]+)*$")
