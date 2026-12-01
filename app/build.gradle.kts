@@ -88,7 +88,7 @@ android {
         minSdk = 24
         targetSdk = if (playBuild) 36 else 34
         versionCode = commitCount
-        versionName = "0.5.14"
+        versionName = "0.5.15"
 
         // -Pbl.bench=true: o app de medicao (com.bunnyloader.bench), ao lado
         // do Bunny Loader de verdade. Traz os testes de BENCH_TESTS ligados e
