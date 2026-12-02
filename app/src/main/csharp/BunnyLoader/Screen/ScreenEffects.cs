@@ -25,6 +25,7 @@ public static class ScreenEffects
     }
 
     static readonly Dictionary<Type, Registration> registered = new();
+    static readonly ScreenFrame frame = new();
     static List<ModScreenEffect> active = new();
     static bool submitted;
     static long lastTicks;
@@ -237,7 +238,7 @@ public static class ScreenEffects
             return;
         }
 
-        var frame = new ScreenFrame();
+        frame.Begin();
         var distortion = new DistortionMap();
         int distortionAt = -1;
         foreach (ModScreenEffect fx in active.ToArray())

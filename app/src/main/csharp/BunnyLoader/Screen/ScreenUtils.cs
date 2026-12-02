@@ -195,68 +195,104 @@ public static class ScreenUtils
 
         public ScreenGraphics.Target? TextureSource => type == 6 ? texture : null;
 
+        internal float Kind => type;
+
         public Dictionary<string, object> ToUniforms()
         {
-            float[] a = { 0, 0, 0, 0 };
-            float[] b = { (int)falloff, inverted ? 1 : 0, 0, 0 };
+            float[] a = new float[4], b = new float[4];
+            WriteUniforms(a, b);
+            return new Dictionary<string, object> { ["uMaskType"] = (float)type, ["uMaskA"] = a, ["uMaskB"] = b };
+        }
+
+        internal void WriteUniforms(Span<float> a, Span<float> b)
+        {
+            a.Clear();
+            b[0] = (int)falloff;
+            b[1] = inverted ? 1 : 0;
+            b[2] = 0;
+            b[3] = 0;
             if (type == 1 || type == 2)
             {
                 Vector2 uv = Space.WorldToUV(center);
                 float r = Space.PixelsToUV(radius);
+                a[0] = uv.X;
+                a[1] = uv.Y;
+                a[2] = r;
                 if (type == 1)
                 {
-                    a = new[] { uv.X, uv.Y, r, MathF.Min(Space.PixelsToUV(feather), r) };
+                    a[3] = MathF.Min(Space.PixelsToUV(feather), r);
                 }
                 else
                 {
-                    a = new[] { uv.X, uv.Y, r, Space.PixelsToUV(width) };
+                    a[3] = Space.PixelsToUV(width);
                     b[2] = Space.PixelsToUV(feather);
                 }
             }
             else if (type == 3)
             {
-                a = RectUV();
+                RectUV(a);
                 b[2] = Space.PixelsToUV(feather);
             }
             else if (type == 4)
             {
-                a = new[] { direction.X, direction.Y, start, end };
+                a[0] = direction.X;
+                a[1] = direction.Y;
+                a[2] = start;
+                a[3] = end;
             }
             else if (type == 5)
             {
-                a = new[] { start, roundness, softness, 0f };
+                a[0] = start;
+                a[1] = roundness;
+                a[2] = softness;
             }
             else if (type == 6)
             {
                 b[2] = luma ? 1 : 0;
             }
-            return new Dictionary<string, object> { ["uMaskType"] = (float)type, ["uMaskA"] = a, ["uMaskB"] = b };
         }
 
         public float[]? Bounds()
         {
-            if (inverted) return null;
+            float[] box = new float[4];
+            return WriteBounds(box) ? box : null;
+        }
+
+        internal bool WriteBounds(Span<float> box)
+        {
+            if (inverted) return false;
             if (type == 1 || type == 2)
             {
                 Vector2 uv = Space.WorldToUV(center);
                 float r = Space.PixelsToUV(radius + (type == 2 ? width / 2 + feather : 0));
                 float rx = r / Space.Aspect;
-                return new[] { uv.X - rx, uv.Y - r, uv.X + rx, uv.Y + r };
+                box[0] = uv.X - rx;
+                box[1] = uv.Y - r;
+                box[2] = uv.X + rx;
+                box[3] = uv.Y + r;
+                return true;
             }
             if (type == 3)
             {
                 float f = Space.PixelsToUV(feather);
-                float[] u = RectUV();
-                return new[] { u[0] - f, u[1] - f, u[2] + f, u[3] + f };
+                RectUV(box);
+                box[0] -= f;
+                box[1] -= f;
+                box[2] += f;
+                box[3] += f;
+                return true;
             }
-            return null;
+            return false;
         }
 
-        float[] RectUV()
+        void RectUV(Span<float> into)
         {
             Vector2 lo = Space.WorldToUV(new Vector2(rect.X, rect.Y + rect.Height));
             Vector2 hi = Space.WorldToUV(new Vector2(rect.X + rect.Width, rect.Y));
-            return new[] { lo.X, lo.Y, hi.X, hi.Y };
+            into[0] = lo.X;
+            into[1] = lo.Y;
+            into[2] = hi.X;
+            into[3] = hi.Y;
         }
     }
 
