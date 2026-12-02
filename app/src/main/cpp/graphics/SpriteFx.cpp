@@ -71,6 +71,7 @@ struct Slot {
     int32_t fxc = 0, technique = 0, passIndex = 0;
     int32_t registers = 0;
     int32_t images = 0;
+    bool vpos = false;
     std::string body;
     std::vector<int32_t> paramFloats;
 };
@@ -82,6 +83,7 @@ struct Record {
     Il2CppObject* learn = nullptr;
     Il2CppObject* textures[4] = {};
     uint32_t blend = 0;
+    float screen[2] = {};
     float values[kMaxFloats] = {};
 };
 
@@ -134,6 +136,8 @@ struct Offsets {
     int32_t deviceTextures = -1;
     FieldInfo* boundEffect = nullptr;
     FieldInfo* mainSpriteBatch = nullptr;
+    const MethodInfo* screenWidth = nullptr;
+    const MethodInfo* screenHeight = nullptr;
 };
 Offsets g_off;
 
@@ -216,6 +220,12 @@ void hkApply(Il2CppObject* self, Il2CppObject* material, const MethodInfo* metho
     const int64_t started = profiling() ? nowNs() : 0;
     float values[kMaxFloats];
     const int32_t count = commitFromGame(g_slots[index], values);
+    int32_t screen[2] = {};
+    if (g_slots[index].vpos && g_off.screenWidth && g_off.screenHeight) {
+        using GetFn = int32_t (*)(const MethodInfo*);
+        screen[0] = reinterpret_cast<GetFn>(il2cpp::methodPointer(g_off.screenWidth))(g_off.screenWidth);
+        screen[1] = reinterpret_cast<GetFn>(il2cpp::methodPointer(g_off.screenHeight))(g_off.screenHeight);
+    }
 
     uint32_t serial;
     {
@@ -230,6 +240,8 @@ void hkApply(Il2CppObject* self, Il2CppObject* material, const MethodInfo* metho
         r.learn = t_learn;
         for (int i = 0; i < 4; ++i) r.textures[i] = t_textures[i];
         r.blend = t_blend;
+        r.screen[0] = static_cast<float>(screen[0]);
+        r.screen[1] = static_cast<float>(screen[1]);
         if (r.count > 0) std::memcpy(r.values, values, sizeof(float) * static_cast<size_t>(r.count));
     }
 
@@ -377,6 +389,9 @@ bool setupGameSide() {
     g_off.deviceTextures = il2cpp::fieldOffset(device, "Textures");
     g_off.boundEffect = il2cpp::findField(pass, "BoundEffect");
     g_off.mainSpriteBatch = il2cpp::findField(main, "spriteBatch");
+    g_off.screenWidth = a.class_get_method_from_name(main, "get_screenWidth", 0);
+    g_off.screenHeight = a.class_get_method_from_name(main, "get_screenHeight", 0);
+    if (!g_off.screenWidth || !g_off.screenHeight) BL_WARN("sprite effects: Main.screenWidth/screenHeight missing; VPOS uses target pixels");
 
     if (!apply || !passApply || !shaderApply || !end || !getMaterial || g_off.deviceTextures < 0 || !g_setVector || !toId || g_off.passEffect < 0 || g_off.effectParameters < 0
         || g_off.collectionParameters < 0 || g_off.parameterData < 0 || g_off.batchSortMode < 0 || g_off.batchBegun < 0
@@ -416,6 +431,7 @@ struct Linked {
     bool failed = false;
     GLuint program = 0;
     GLint registers = -1;
+    GLint vpos = -1;
     GLint samplers[6] = {-1, -1, -1, -1, -1, -1};
     std::vector<Copy> copies;
     std::vector<Block> blocks;
@@ -827,6 +843,7 @@ Linked& linked(int slot, GLuint unity, UnityProgram& p) {
 
     auto& g = gl();
     l.registers = g.GetUniformLocation(l.program, "ps_uniforms_vec4");
+    l.vpos = g.GetUniformLocation(l.program, "blFxcVposMap");
     for (int i = 0; i < kTextureCount; ++i) l.samplers[i] = g.GetUniformLocation(l.program, kSamplers[i]);
     buildCopies(unity, l, p);
     g_stats[StatLinked]++;
@@ -1006,6 +1023,7 @@ int32_t spriteFxRegister(void* pass, int32_t fxc, int32_t technique, int32_t pas
     slot.passIndex = passIndex;
     slot.registers = registers;
     slot.images = images;
+    slot.vpos = body.find("blFxcVposMap") != std::string::npos;
     slot.body = body;
     slot.paramFloats.clear();
     for (int32_t i = 0, count = fxcParamCount(fxc); i < count; ++i) slot.paramFloats.push_back(fxcParamFloats(fxc, i));
@@ -1169,6 +1187,8 @@ bool drawMarked(GLuint program, GLenum mode, GLsizei count, GLenum type, const v
         record.count = r.count;
         record.learn = r.learn;
         record.blend = r.blend;
+        record.screen[0] = r.screen[0];
+        record.screen[1] = r.screen[1];
         for (int i = 0; i < 4; ++i) record.textures[i] = r.textures[i];
         std::memcpy(record.values, r.values, sizeof(float) * static_cast<size_t>(r.count));
     }
@@ -1232,6 +1252,13 @@ bool drawMarked(GLuint program, GLenum mode, GLsizei count, GLenum type, const v
     for (int i = 0; i < kTextureCount; ++i)
         if (l.samplers[i] >= 0) g.Uniform1i(l.samplers[i], units[i]);
     if (l.registers >= 0 && record.count >= 4) g.Uniform4fv(l.registers, record.count / 4, record.values);
+    if (l.vpos >= 0) {
+        GLint view[4] = {};
+        shadowViewport(view);
+        const float w = static_cast<float>(std::max(view[2], 1)), h = static_cast<float>(std::max(view[3], 1));
+        const float sx = record.screen[0] > 0 ? record.screen[0] / w : 1.0f, sy = record.screen[1] > 0 ? record.screen[1] / h : 1.0f;
+        g.Uniform4f(l.vpos, static_cast<float>(view[0]), static_cast<float>(view[1]) + h, sx, sy);
+    }
 
     BlendShadow saved;
     const bool blended = record.blend != 0 && applyBlend(record.blend, saved);

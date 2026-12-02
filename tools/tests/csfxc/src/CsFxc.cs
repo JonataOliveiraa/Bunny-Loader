@@ -51,15 +51,40 @@ namespace CsFxc
     {
     }
 
+    public sealed class FxcModel3Loops : FxcScreenEffect
+    {
+        public int Count = 3;
+        public bool Flip = true;
+
+        public override void SetDefaults()
+        {
+            Effect = CsFxcMod.Model3;
+            PassName = "Loops";
+        }
+
+        public override void SetParameters(FxcEffect effect) => effect.SetValue("uCount", Count).SetValue("uFlip", Flip).SetValue("uColor", new Vector3(0, 0, 0.3f));
+    }
+
+    public sealed class FxcModel3Position : FxcScreenEffect
+    {
+        public override void SetDefaults()
+        {
+            Effect = CsFxcMod.Model3;
+            PassName = "Position";
+        }
+    }
+
     public sealed class CsFxcMod : Mod
     {
-        const int End = 1800;
+        const int End = 2000;
         static int frame, pass, fail;
         static FxcShockwave? shockwave;
         static FxcStripes? stripes;
         static FxcExampleDye? dye;
+        static FxcModel3Loops? loops;
+        static FxcModel3Position? position;
 
-        internal static FxcEffect? Shockwave, ExampleDye;
+        internal static FxcEffect? Shockwave, ExampleDye, Model3;
 
         static ILog Log => ModContent.GetInstance<CsFxcMod>().Logger;
 
@@ -67,6 +92,7 @@ namespace CsFxc
         {
             Shockwave = FxcEffect.Load(this, "Effects/BLShockwave");
             ExampleDye = FxcEffect.Load(this, "Effects/ExampleEffect");
+            Model3 = FxcEffect.Load(this, "Effects/BLModel3");
             On_Player.Update += Update;
         }
 
@@ -137,6 +163,23 @@ namespace CsFxc
                     float[] a = arrays.Commit("Points").Values;
                     Report("float2 arrays are padded to registers", a.Length == 16 && a[0] == 1 && a[1] == 2 && a[4] == 3 && a[5] == 4 && a[8] == 5 && a[9] == 6 && a[12] == 7 && a[14] == 9,
                         string.Join(" ", a.Select(v => v.ToString("0.#"))));
+                    FxcEffect model3 = Model3!;
+                    model3.SetValue("uCount", 3).SetValue("uFlip", true).SetValue("uColor", new Vector3(0.1f, 0.2f, 0.3f));
+                    float[] l = model3.Commit("Loops").Values;
+                    Report("int and bool registers are packed after the floats", l.Length == 12 && Near(l[0], 0.3f) && l[4] == 3 && l[8] == 1,
+                        string.Join(" ", l.Select(v => v.ToString("0.###"))));
+                    string ls = model3.Source("Loops");
+                    Report("int and bool registers read the float array", ls.Contains("#define ps_i0 ivec4(ps_uniforms_vec4[1])") && ls.Contains("#define ps_b0 (ps_uniforms_vec4[2].x != 0.0)")
+                        && !ls.Contains("ps_uniforms_ivec4") && !ls.Contains("ps_uniforms_bool"), $"{ls.Length} chars");
+                    model3.SetValue("uFlip", false);
+                    Report("a bool set to false commits 0", model3.Commit("Loops").Values[8] == 0, "");
+                    model3.SetValue("uRows", Enumerable.Range(1, 16).Select(v => (float)v).ToArray());
+                    float[] g = model3.Commit("Gaps").Values;
+                    string gs = model3.Source("Gaps");
+                    Report("a register the shader skips is packed out", g.Length == 8 && g[0] == 1 && g[3] == 4 && g[4] == 9 && g[7] == 12 && gs.Contains("#define ps_c2 ps_uniforms_vec4[1]"),
+                        string.Join(" ", g.Select(v => v.ToString("0.#"))));
+                    string ps = model3.Source("Position");
+                    Report("VPOS comes from the screen position", ps.Contains("vec4 ps_vPos = blFxcVpos();") && ps.Contains("uniform vec2 blFxcScreenSize;") && !ps.Contains("vposFlip"), $"{ps.Length} chars");
                     long sanity = GC.GetAllocatedBytesForCurrentThread();
                     byte[] probeBytes = new byte[4096];
                     sanity = GC.GetAllocatedBytesForCurrentThread() - sanity;
@@ -207,6 +250,31 @@ namespace CsFxc
                     Log.Info("csfxc SHOT after");
                     ScreenStats stats = ScreenEffects.Stats;
                     Log.Info($"csfxc stats {stats}");
+                    break;
+                case 1640:
+                    loops = ScreenEffects.Spawn<FxcModel3Loops>();
+                    break;
+                case 1700:
+                    Log.Info("csfxc SHOT model3_loops");
+                    break;
+                case 1720:
+                    loops!.Count = 6;
+                    loops.Flip = false;
+                    break;
+                case 1780:
+                    Log.Info("csfxc SHOT model3_loops_off");
+                    break;
+                case 1800:
+                    Report("the ps_3_0 loop shader compiled", loops!.Shader?.Status == ScreenGraphics.ShaderStatus.Ready, $"{loops.Shader?.Status} {loops.Shader?.Error}");
+                    loops.Kill();
+                    position = ScreenEffects.Spawn<FxcModel3Position>();
+                    break;
+                case 1860:
+                    Log.Info($"csfxc SHOT model3_vpos screen={ScreenShaderData.UnscaledScreenSize}");
+                    break;
+                case 1900:
+                    Report("the VPOS shader compiled", position!.Shader?.Status == ScreenGraphics.ShaderStatus.Ready, $"{position.Shader?.Status} {position.Shader?.Error}");
+                    position.Kill();
                     break;
             }
         }

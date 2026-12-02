@@ -14,6 +14,8 @@ GLuint shadowTexture2D(GLuint unit);
 
 GLuint shadowSampler(GLuint unit);
 
+void shadowViewport(GLint out[4]);
+
 struct BlendShadow {
     bool enabled = false;
     GLint srcRgb = GL_ONE, dstRgb = GL_ZERO, srcAlpha = GL_ONE, dstAlpha = GL_ZERO;

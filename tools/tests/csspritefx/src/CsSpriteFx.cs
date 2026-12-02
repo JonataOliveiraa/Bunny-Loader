@@ -73,7 +73,7 @@ namespace CsSpriteFx
                     Report("the effect lists its parameters", !effect.Parameters["uColor"].IsNull && !effect.Parameters["uOpacity"].IsNull && !effect.Parameters["uTime"].IsNull,
                         $"{effect.Parameters.Count}");
                     EffectTechniqueCollection techniques = effect.Techniques;
-                    Report("the effect lists its techniques", techniques.Count == 2 && techniques[0] == effect.CurrentTechnique && techniques["Technique1"] == effect.CurrentTechnique
+                    Report("the effect lists its techniques", techniques.Count == 3 && techniques[0] == effect.CurrentTechnique && techniques["Technique1"] == effect.CurrentTechnique
                         && !techniques["Inverted"].Passes["Invert"].IsNull && techniques["Nope"].IsNull, $"{techniques.Count}");
                     effect.Parameters["uOpacity"].SetValue(1);
                     Report("SetValue takes an int", effect.Parameters["uOpacity"].Float == 1f, $"{effect.Parameters["uOpacity"].Float}");
@@ -100,7 +100,7 @@ namespace CsSpriteFx
                     string text = string.Join(" ", s);
                     Report("draws were marked", s[0] > 0, text);
                     Report("marked draws reached the render thread", s[1] > 0, text);
-                    Report("all five passes linked", s[3] >= 5 && s[4] == 0, text);
+                    Report("all seven passes linked", s[3] >= 7 && s[4] == 0, text);
                     Report("uImage2 and uImage3 were learned", s[8] >= 2, text);
                     Report("no marked draw was lost", s[2] == 0, text);
                     break;
@@ -184,6 +184,27 @@ namespace CsSpriteFx
             effect.Parameters["uImage1"].SetValue(default(Texture2D));
             effect.Parameters["uImage2"].SetValue(default(Texture2D));
             effect.Parameters["uImage3"].SetValue(default(Texture2D));
+
+            effect.CurrentTechnique = effect.Techniques["Model3"];
+            sb.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, matrix);
+            effect.Parameters["uCount"].SetValue(3);
+            effect.Parameters["uFlip"].SetValue(true);
+            effect.CurrentTechnique.Passes["Loops3"].Apply();
+            Square(at + new Vector2(-260, 312));
+            effect.Parameters["uCount"].SetValue(6);
+            effect.Parameters["uFlip"].SetValue(false);
+            effect.CurrentTechnique.Passes["Loops3"].Apply();
+            Square(at + new Vector2(-156, 312));
+            sb.End();
+
+            sb.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
+            effect.Parameters["uScreenResolution"].SetValue(new Vector2(Main.screenWidth, Main.screenHeight));
+            effect.CurrentTechnique.Passes["Position3"].Apply();
+            Square(new Vector2(Main.screenWidth * 0.3f, Main.screenHeight * 0.7f));
+            Square(new Vector2(Main.screenWidth * 0.7f, Main.screenHeight * 0.7f));
+            Square(new Vector2(Main.screenWidth * 0.85f, Main.screenHeight * 0.45f));
+            sb.End();
+            effect.CurrentTechnique = effect.Techniques[0];
 
             sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, matrix);
             drawn++;

@@ -213,6 +213,35 @@ Open: vertex shaders, `FxcEffect` reload for sprite passes, a sprite program com
 the hooks (no captured text: own vertex shader and plain sampling), cost on a phone (one
 `glGetUniformfv` per draw of programs with `_Color`, plus uniform copies per marked draw), Mali/Adreno.
 
+## 2026-12-02: `ps_3_0` integer and bool registers, `VPOS`
+
+**Status:** validated on MuMu 16384 (`csfxc` 25/25, `csspritefx` 14/14 with shots; `cstprim`,
+`csfnagaps`, `csprimpoc`, `csexfxc`, `csexspritefx` unchanged); not run on a phone.
+
+- `fxc` puts an `int` that drives a loop in an integer register (`rep i0`) and a `bool` that drives
+  a branch in a bool register (`if b0`, nested loop needed: a plain `if (b)` is flattened into a
+  float register). MojoShader's GLSL reads them from `ps_uniforms_ivec4` and `ps_uniforms_bool`,
+  which nobody filled: loops ran 0 times and branches were never taken.
+- The converter now declares one `ps_uniforms_vec4` of floats + ints + bools and rewrites
+  `#define ps_iN ps_uniforms_ivec4[k]` to `ivec4(ps_uniforms_vec4[floats + k])` and
+  `ps_bN` to `(ps_uniforms_vec4[floats + ints + k].x != 0.0)`. `FxcCommit` packs the registers in
+  MojoShader's uniform order (`parseData.uniforms`: relative-addressed arrays first, then single
+  registers by type), so both paths (screen `UniformArray`, sprite record) work unchanged.
+- That packing also fixes a latent float bug: GLSL indexes are dense (`ps_c2` is slot 1 when the
+  shader never reads `c1`), but the old commit copied registers by number.
+- `VPOS`: MojoShader writes `gl_FragCoord` with a `vposFlip` uniform nobody set (y was 0). The
+  line becomes `blFxcVpos()`: screen passes use `vUV` × `blFxcScreenSize` (`FxcScreenEffect`
+  sets it to `UnscaledScreenSize`; `uResolution` when unset), sprite passes use `gl_FragCoord`
+  minus the viewport origin, flipped, scaled by `Main.screenWidth/Height` (static getters on
+  mobile) over the viewport size. On MuMu the GL target is about 1.74× the 1600×900 screenshot
+  and the game screen is 1736×976, so the scale matters.
+- `fxc` never emitted relative addressing (`c[aL]`) for indexed arrays in these tests (it unrolls
+  into `cmp` chains), so constant arrays (`ps_const_array_*`, filled by MojoShader's GL glue at
+  link time) stay unfilled and untested.
+- Offline check: an MSVC build of MojoShader + `FxcEffect.cpp` with a small `main` prints each
+  pass's GLSL and packed registers; `glslc --target-env=opengl -fauto-map-locations
+  -fauto-bind-uniforms` validates them with a stand-in prelude.
+
 ## How to interpret the evidence
 
 | Classification | Meaning |

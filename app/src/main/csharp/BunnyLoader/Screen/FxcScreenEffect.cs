@@ -14,6 +14,7 @@ public abstract class FxcScreenEffect : ModScreenEffect
     int version = -1;
     float[] registers = new float[4];
     ScreenGraphics.UniformArray? uniforms;
+    readonly float[] screenSize = new float[2];
     readonly ScreenDrawOptions options = new();
 
     public FxcEffect? Effect
@@ -51,6 +52,7 @@ public abstract class FxcScreenEffect : ModScreenEffect
     protected FxcScreenEffect()
     {
         Fullscreen = true;
+        options.Uniforms["blFxcScreenSize"] = new ScreenGraphics.UniformArray(2, screenSize);
     }
 
     void Resolve()
@@ -100,6 +102,8 @@ public abstract class FxcScreenEffect : ModScreenEffect
                 e.SetValue("uImageSize" + pair.Key, new Vector2(texture.Width, texture.Height));
         }
         SetParameters(e);
+        screenSize[0] = screen.X;
+        screenSize[1] = screen.Y;
         e.Commit(pass!, registers);
         options.Uniforms["ps_uniforms_vec4"] = uniforms!;
         cmd.DrawShader(options);

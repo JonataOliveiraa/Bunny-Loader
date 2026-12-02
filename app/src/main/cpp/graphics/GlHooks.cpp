@@ -395,6 +395,11 @@ GLenum shadowActiveTexture() {
     return g_shadow.activeTexture;
 }
 
+void shadowViewport(GLint out[4]) {
+    syncShadow();
+    for (int i = 0; i < 4; ++i) out[i] = g_shadow.viewport[i];
+}
+
 GLuint shadowTexture2D(GLuint unit) {
     syncShadow();
     if (unit >= kUnits) return 0;

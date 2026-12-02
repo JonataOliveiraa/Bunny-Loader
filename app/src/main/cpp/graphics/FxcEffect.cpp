@@ -139,14 +139,58 @@ const MOJOSHADER_effectShader* pixelShaderOf(const MOJOSHADER_effect* e, const M
     return nullptr;
 }
 
-int floatRegisterCount(const MOJOSHADER_parseData* pd) {
-    int count = 0;
+struct Layout {
+    int floats = 0, ints = 0, bools = 0;
+
+    int total() const { return floats + ints + bools; }
+};
+
+Layout layoutOf(const MOJOSHADER_parseData* pd) {
+    Layout l;
     for (int i = 0; i < pd->uniform_count; ++i) {
         const MOJOSHADER_uniform& u = pd->uniforms[i];
-        if (u.type != MOJOSHADER_UNIFORM_FLOAT) continue;
-        count = std::max(count, u.index + std::max(u.array_count, 1));
+        if (u.constant) continue;
+        const int n = std::max(u.array_count, 1);
+        if (u.type == MOJOSHADER_UNIFORM_FLOAT) l.floats += n;
+        else if (u.type == MOJOSHADER_UNIFORM_INT) l.ints += n;
+        else if (u.type == MOJOSHADER_UNIFORM_BOOL) l.bools += n;
     }
-    return count;
+    for (int i = 0; i < pd->sampler_count; ++i)
+        if (pd->samplers[i].texbem) l.floats += 2;
+    return l;
+}
+
+int32_t packRegisters(const MOJOSHADER_parseData* pd, const Registers& r, float* out, int32_t capacity) {
+    const Layout l = layoutOf(pd);
+    const int32_t floats = l.total() * 4;
+    if (!out || capacity <= 0) return floats;
+    std::fill(out, out + std::min(floats, capacity), 0.0f);
+    auto put = [&](int slot, int lane, float value) {
+        const int at = slot * 4 + lane;
+        if (at < capacity) out[at] = value;
+    };
+
+    int f = 0, n = l.floats, b = l.floats + l.ints;
+    for (int i = 0; i < pd->uniform_count; ++i) {
+        const MOJOSHADER_uniform& u = pd->uniforms[i];
+        if (u.constant) continue;
+        for (int k = 0, count = std::max(u.array_count, 1); k < count; ++k) {
+            const int reg = u.index + k;
+            if (u.type == MOJOSHADER_UNIFORM_FLOAT) {
+                if (reg >= 0 && reg < kFloatRegisters)
+                    for (int lane = 0; lane < 4; ++lane) put(f, lane, r.pf[reg * 4 + lane]);
+                f++;
+            } else if (u.type == MOJOSHADER_UNIFORM_INT) {
+                if (reg >= 0 && reg < kIntRegisters)
+                    for (int lane = 0; lane < 4; ++lane) put(n, lane, static_cast<float>(r.pi[reg * 4 + lane]));
+                n++;
+            } else if (u.type == MOJOSHADER_UNIFORM_BOOL) {
+                if (reg >= 0 && reg < kBoolRegisters) put(b, 0, r.pb[reg] ? 1.0f : 0.0f);
+                b++;
+            }
+        }
+    }
+    return floats;
 }
 
 bool startsWith(const std::string& s, const char* prefix) {
@@ -201,17 +245,70 @@ vec4 blFxcTextureGrad(sampler2D s, vec2 uv, vec2 dx, vec2 dy) {
 }
 )";
 
+const char* kScreenVpos = R"(uniform vec2 blFxcScreenSize;
+vec4 blFxcVpos() {
+    vec2 size = blFxcScreenSize.x > 0.0 ? blFxcScreenSize : uResolution;
+    return vec4(vUV.x * size.x, (1.0 - vUV.y) * size.y, gl_FragCoord.z, gl_FragCoord.w);
+}
+)";
+
+const char* kSpriteVpos = R"(uniform vec4 blFxcVposMap;
+vec4 blFxcVpos() {
+    return vec4((gl_FragCoord.x - blFxcVposMap.x) * blFxcVposMap.z, (blFxcVposMap.y - gl_FragCoord.y) * blFxcVposMap.w, gl_FragCoord.z, gl_FragCoord.w);
+}
+)";
+
+bool registerDefine(const std::string& line, const char* array, std::string& name, int& index) {
+    if (!startsWith(line, "#define ")) return false;
+    const std::string target = std::string(" ") + array + "[";
+    const size_t at = line.find(target);
+    if (at == std::string::npos) return false;
+    name = line.substr(8, at - 8);
+    return std::sscanf(line.c_str() + at + target.size(), "%d", &index) == 1;
+}
+
+bool vposLine(const std::string& line, std::string& rewritten) {
+    if (line.find("gl_FragCoord.y * vposFlip.x") == std::string::npos) return false;
+    const size_t type = line.find("vec4 ");
+    const size_t equals = line.find(" = ");
+    if (type == std::string::npos || equals == std::string::npos || equals < type) return false;
+    rewritten = line.substr(0, equals) + " = blFxcVpos();";
+    return true;
+}
+
 bool convert(const MOJOSHADER_parseData* pd, std::string& out, std::string& error, bool sprite = false) {
     std::istringstream in(pd->output ? pd->output : "");
     std::ostringstream body;
     std::vector<std::string> inputs;
-    std::string line;
+    std::string line, name, rewritten;
     bool hasMain = false;
+    int index = 0;
+    const Layout layout = layoutOf(pd);
     body << kHelpers;
+    if (layout.total() > 0) body << "uniform vec4 ps_uniforms_vec4[" << layout.total() << "];\n";
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (startsWith(line, "#version") || startsWith(line, "#extension") || startsWith(line, "precision ")) continue;
         if (startsWith(line, "#define texture")) continue;
+        if (startsWith(line, "uniform vec4 ps_uniforms_vec4[") || startsWith(line, "uniform ivec4 ps_uniforms_ivec4[")
+            || startsWith(line, "uniform bool ps_uniforms_bool["))
+            continue;
+        if (registerDefine(line, "ps_uniforms_ivec4", name, index)) {
+            body << "#define " << name << " ivec4(ps_uniforms_vec4[" << layout.floats + index << "])\n";
+            continue;
+        }
+        if (registerDefine(line, "ps_uniforms_bool", name, index)) {
+            body << "#define " << name << " (ps_uniforms_vec4[" << layout.floats + layout.ints + index << "].x != 0.0)\n";
+            continue;
+        }
+        if (line == "uniform vec2 vposFlip;") {
+            body << (sprite ? kSpriteVpos : kScreenVpos);
+            continue;
+        }
+        if (vposLine(line, rewritten)) {
+            body << rewritten << '\n';
+            continue;
+        }
         if (!sprite && startsWith(line, "uniform sampler2D ps_s0;")) {
             body << "#define ps_s0 uScreen\n";
             continue;
@@ -349,7 +446,7 @@ int32_t fxcPassSource(int32_t id, int32_t technique, int32_t pass, char* out, in
         }
         return -copyOut(text, out, capacity);
     }
-    if (floatRegisterCount(pd) > kFloatRegisters) return -copyOut("the pixel shader uses more than 256 float registers", out, capacity);
+    if (layoutOf(pd).total() > kFloatRegisters) return -copyOut("the pixel shader uses more than 256 registers", out, capacity);
     std::string source, error;
     if (!convert(pd, source, error)) return -copyOut(error, out, capacity);
     return copyOut(source, out, capacity);
@@ -389,7 +486,7 @@ bool fxcSpriteSource(int32_t id, int32_t technique, int32_t pass, std::string& o
         error = pd->errors[0].error ? pd->errors[0].error : "unknown error";
         return false;
     }
-    registers = floatRegisterCount(pd);
+    registers = layoutOf(pd).total();
     images = 0;
     for (int i = 0; i < pd->sampler_count; ++i) images = std::max(images, pd->samplers[i].index + 1);
     return convert(pd, out, error, true);
@@ -430,16 +527,13 @@ int32_t fxcCommit(int32_t id, int32_t technique, int32_t pass, float* out, int32
     if (!p) return 0;
     const MOJOSHADER_effectShader* shader = pixelShaderOf(e, *p);
     if (!shader || shader->is_preshader || !shader->shader) return 0;
-    const int registers = floatRegisterCount(static_cast<const MOJOSHADER_parseData*>(shader->shader));
     MOJOSHADER_effectSetTechnique(e, &e->techniques[technique]);
     unsigned passes = 0;
     MOJOSHADER_effectBegin(e, &passes, 0, &entry->changes);
     MOJOSHADER_effectBeginPass(e, static_cast<unsigned>(pass));
     MOJOSHADER_effectEndPass(e);
     MOJOSHADER_effectEnd(e);
-    const int32_t floats = std::min(registers * 4, capacity);
-    if (out && floats > 0) std::memcpy(out, entry->registers.pf, sizeof(float) * static_cast<size_t>(floats));
-    return registers * 4;
+    return packRegisters(static_cast<const MOJOSHADER_parseData*>(shader->shader), entry->registers, out, capacity);
 }
 
 int32_t fxcFree(int32_t id) {

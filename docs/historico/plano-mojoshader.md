@@ -27,10 +27,13 @@ Goal: what already exists works on a real phone and covers the common shader fea
 
 - Run `csfxc` on the phone (SM-A156M, Mali-G57) and measure the GPU and CPU cost of one
   fullscreen `.fxc` effect against the same effect written in GLSL.
-- Integer and bool registers: send `ps_uniforms_ivec4` and `ps_uniforms_bool` like the float
-  array.
+- Integer and bool registers: done. The converter points `ps_iN`/`ps_bN` at slots after the
+  floats in `ps_uniforms_vec4`, and `FxcCommit` packs every register in MojoShader's uniform order
+  (registers the shader skips no longer shift the ones after them).
 - Extra samplers: honor the effect's `sampler_state` (address mode, filter) for `ps_s1..3`.
-- `VPOS`/`VFACE`: set `ps_vposFlip` from the viewport.
+- `VPOS`/`VFACE`: done. `VPOS` is in the game's screen pixels, top-left origin (screen passes
+  from `vUV` × `blFxcScreenSize`, sprite passes from `gl_FragCoord`, the viewport and
+  `Main.screenWidth/Height`); `VFACE` is `gl_FrontFacing` straight from MojoShader.
 - Passes that pick their pixel shader through a preshader: compile each variant, choose one per
   commit.
 - Pass render states (`AlphaBlendEnable`, `SrcBlend`, `DestBlend`) mapped to `BlendMode`.
