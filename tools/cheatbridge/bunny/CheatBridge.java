@@ -1995,7 +1995,7 @@ public class CheatBridge {
         aside.setOrientation(LinearLayout.VERTICAL);
         aside.setGravity(Gravity.CENTER_HORIZONTAL);
         aside.setPadding(0, px(act, 6), 0, px(act, 4));
-        ImageView logo = icon(act, sprite(act, "ic_bunny_head"), 28);
+        ImageView logo = icon(act, sprite(act, "ic_bunny_menu"), 28);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(px(act, 28), px(act, 28));
         llp.bottomMargin = px(act, 4);
         aside.addView(logo, llp);
@@ -2898,7 +2898,7 @@ public class CheatBridge {
         HorizontalScrollView scroll = new HorizontalScrollView(act);
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.addView(tabs);
-        showGrid(act, inner, leaf, crumbs(act, mod, mod.title), scroll);
+        showGrid(act, inner, leaf, null, scroll);
     }
 
     private static final class CellViews {
@@ -2915,7 +2915,7 @@ public class CheatBridge {
         LinearLayout header = new LinearLayout(act);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(title, new LinearLayout.LayoutParams(
+        if (title != null) header.addView(title, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout searchBox = new LinearLayout(act);
@@ -2946,7 +2946,7 @@ public class CheatBridge {
         searchBox.addView(searchField, new LinearLayout.LayoutParams(
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, px(act, 32), 1f);
-        bp.leftMargin = px(act, 10);
+        bp.leftMargin = title != null ? px(act, 10) : 0;
         bp.rightMargin = px(act, 8);
         header.addView(searchBox, bp);
 
