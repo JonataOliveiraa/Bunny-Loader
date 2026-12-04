@@ -13,6 +13,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,7 +27,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var pending: ValueCallback<Array<Uri>>? = null
 
+    @Volatile
+    private var picked: Uri? = null
+
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        picked = uri
         pending?.onReceiveValue(uri?.let { arrayOf(it) })
         pending = null
     }
@@ -70,12 +75,24 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
             }
-            addJavascriptInterface(Bridge(publisher) { id, json ->
+            addJavascriptInterface(Bridge(publisher, { picked?.let(contentResolver::openInputStream) }) { id, json ->
                 post { evaluateJavascript("window.__blReply($id, ${JsonPrimitive(json)})", null) }
             }, "BLNative")
         }
         setContentView(web)
         if (savedInstanceState == null) web.loadUrl("https://$HOST/index.html") else web.restoreState(savedInstanceState)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (web.canGoBack()) {
+                    web.goBack()
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

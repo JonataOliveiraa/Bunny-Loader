@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,296 +8,268 @@
 <title>BL Catalog</title>
 <style>
   @font-face { font-family: "Bunny"; src: url("art/bunny.ttf"); font-display: swap; }
-  /* A paleta do launcher (app/.../ui/Palette.kt): os azuis dos painéis do Terraria,
-     o amarelo só no toque e no que está selecionado, o verde e o vermelho do jogo. */
   :root {
     --night: #0d0f1a;
     --outline: #131625;
     --frame: #1a1e39;
-    --frame-2: #222850;
     --panel: #2b335a;
-    --frame-border: #4e5275;
-    --title: #4a5daa;
+    --border: #4e5275;
     --button: #323471;
     --button-on: #717bd5;
-    --select: #252d5c;
-    --game: #3f5297;
+    --select: #32407d;
+    --title: #4a5daa;
+    --dock: #3f5297;
+    --gold: #e9b43a;
+    --gold-ink: #3a2608;
     --yellow: #f9e141;
     --yellow-soft: #ebe27f;
     --text: #ffffff;
     --dim: #d5daf2;
-    --muted: #a6aed6;
-    --faint: #7c85b6;
-    --accent: #8f98e8;
+    --faint: #a6aed6;
+    --muted: #7c85b6;
     --good: #3f8f4e;
     --good-hi: #74e65b;
     --bad: #e0603f;
     --bad-hi: #ff8a6b;
-    --gold: #a9822c;
-    --gold-hi: #e8c35a;
-    --mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", "DejaVu Sans Mono", monospace;
-    --sans: system-ui, Roboto, "Segoe UI", sans-serif;
-    --pixel: "Bunny", var(--sans);
-    --ink: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
-    --radius: 6px;
+    --warn: #e8c35a;
+    --mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace;
+    --pixel: "Bunny", system-ui, sans-serif;
+    --ink: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000, 0 1px 0 #000, 0 -1px 0 #000;
+    --dock-h: 84px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--night); color: var(--text); }
   body {
-    font: 14px/1.45 var(--sans);
+    font: 17px/1.25 var(--pixel);
     -webkit-tap-highlight-color: transparent;
-    padding-bottom: calc(46px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--dock-h) + 16px + env(safe-area-inset-bottom));
   }
-  .mono { font-family: var(--mono); font-size: 12.5px; }
-  .pixel { font-family: var(--pixel); letter-spacing: .02em; text-shadow: var(--ink); }
+  body.locked { overflow: hidden; }
+  h1, h2, h3, p { margin: 0; font-weight: 400; }
+  .mono { font: 12px/1.4 var(--mono); }
+  .ink { text-shadow: var(--ink); }
   img.px { image-rendering: pixelated; flex: none; }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  button:disabled { cursor: default; opacity: .45; }
-  svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button:disabled { cursor: default; opacity: .4; }
+  svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .faint { color: var(--faint); }
+  .muted { color: var(--muted); }
+  .ok-t { color: var(--good-hi); }
+  .warn-t { color: var(--warn); }
+  .err-t { color: var(--bad-hi); }
 
-  /* ------------------------------------------------ topo */
+  .frame { background: var(--frame); border: 2px solid var(--border); border-radius: 4px; box-shadow: 0 0 0 2px var(--outline); }
+
   header.top {
     position: sticky; top: 0; z-index: 5;
-    background: var(--frame);
-    border-bottom: 2px solid var(--outline);
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px 10px; background: var(--night); border-bottom: 2px solid var(--outline);
   }
-  .bar { display: flex; align-items: center; gap: 12px; padding: 9px 16px; }
-  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
-  .brand img { width: 34px; height: 34px; }
-  .brand .title { font-size: 21px; line-height: 1.1; }
-  .brand .sub { color: var(--faint); font-size: 11px; }
-  .seg { display: flex; border: 1px solid var(--frame-border); border-radius: var(--radius); overflow: hidden; background: var(--night); }
-  .seg button { background: none; border: 0; padding: 5px 9px; font: 600 11px var(--mono); color: var(--faint); }
-  .seg button.on { background: var(--title); color: var(--text); }
+  header.top .brand { width: 40px; height: 40px; }
+  .head-txt { flex: 1; min-width: 0; }
+  .head-txt h1 { font-size: 28px; line-height: 1; text-shadow: var(--ink); }
+  .op { display: block; max-width: 100%; margin-top: 3px; padding: 0; background: none; border: 0; text-align: left; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op.run { color: var(--yellow); }
+  .op.fail { color: var(--bad-hi); }
+  .head-count { font-size: 16px; color: var(--faint); white-space: nowrap; }
   .icon-btn {
-    width: 36px; height: 36px; display: grid; place-items: center;
-    background: var(--button); border: 1px solid var(--frame-border); border-radius: var(--radius);
+    width: 42px; height: 42px; display: grid; place-items: center; flex: none;
+    background: var(--button); border: 2px solid var(--border); border-radius: 4px; box-shadow: 0 0 0 2px var(--outline);
   }
   .icon-btn:active:not(:disabled) { background: var(--button-on); border-color: var(--yellow-soft); }
-  .icon-btn img { width: 20px; height: 20px; }
-  .busy .icon-btn.sync img { animation: spin 1s steps(8) infinite; }
+  .icon-btn img { width: 24px; height: 24px; }
+  .busy #syncBtn img { animation: spin 1s steps(8) infinite; }
   @keyframes spin { to { transform: rotate(-360deg); } }
-  .progress { height: 2px; overflow: hidden; position: relative; }
-  .busy .progress::after {
-    content: ""; position: absolute; top: 0; bottom: 0; width: 35%;
-    background: var(--yellow); animation: slide 1.1s ease-in-out infinite;
-  }
+  .progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; overflow: hidden; }
+  .busy .progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--yellow); animation: slide 1.1s linear infinite; }
   @keyframes slide { from { left: -35%; } to { left: 100%; } }
 
-  /* ------------------------------------------------ painel de estado */
-  .status {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
-    background: var(--panel); border-bottom: 1px solid var(--panel);
-  }
-  .cell { background: var(--night); padding: 7px 12px 8px; min-width: 0; }
-  .cell .k { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
-  .cell .v { display: flex; align-items: center; gap: 6px; font: 12.5px var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dot { width: 8px; height: 8px; background: var(--frame-border); flex: none; }
-  .dot.ok { background: var(--good-hi); }
-  .dot.warn { background: var(--gold-hi); }
-  .dot.err { background: var(--bad); }
-  .dot.info { background: var(--button-on); }
-  @media (min-width: 720px) { .status { grid-template-columns: repeat(6, 1fr); } }
+  .alert { margin: 12px 16px 0; padding: 10px 12px; border: 2px solid var(--bad); border-radius: 4px; background: rgba(224, 96, 63, .12); color: var(--bad-hi); font-size: 16px; }
+  .alert.warn { border-color: var(--gold); background: rgba(233, 180, 58, .1); color: var(--warn); }
 
-  /* ------------------------------------------------ abas */
-  nav.tabs { display: flex; padding: 0 8px; border-bottom: 1px solid var(--panel); background: var(--night); overflow-x: auto; scrollbar-width: none; }
-  nav.tabs button {
-    background: none; border: 0; padding: 10px 8px 9px; color: var(--muted); font-weight: 500; font-size: 13.5px;
-    border-bottom: 3px solid transparent; display: flex; align-items: center; gap: 6px; white-space: nowrap;
-  }
-  nav.tabs button img { width: 20px; height: 20px; object-fit: contain; opacity: .8; }
-  /* Os ícones de 60 px do launcher têm margem dentro do desenho: maiores, para casar com os de 16 e 32. */
-  nav.tabs button img.pad { width: 34px; height: 34px; margin: -7px; }
-  nav.tabs .tl { display: inline-flex; align-items: center; gap: 5px; }
-  nav.tabs button.on { color: var(--text); border-bottom-color: var(--yellow); }
-  nav.tabs button.on img { opacity: 1; }
-  @media (max-width: 559px) {
-    nav.tabs { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; }
-    nav.tabs button { flex-direction: column; gap: 3px; padding: 8px 2px 6px; font-size: 12.5px; }
-  }
-  .count { font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 3px; background: var(--panel); color: var(--dim); }
-  .count.err { background: var(--bad); color: #fff; }
+  main { padding: 14px 16px 0; max-width: 860px; margin: 0 auto; }
+  section[hidden], [hidden] { display: none !important; }
 
-  main { padding: 14px 16px 24px; max-width: 980px; margin: 0 auto; }
-  section[hidden] { display: none; }
-
-  /* ------------------------------------------------ peças */
-  .card { background: var(--frame); border: 1px solid var(--panel); border-radius: var(--radius); }
-  .card + .card { margin-top: 12px; }
-  .card-h {
-    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-    background: linear-gradient(var(--frame-2), var(--frame-2)); border-bottom: 1px solid var(--panel);
-    border-radius: var(--radius) var(--radius) 0 0;
+  .toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+  .search { flex: 1; position: relative; display: block; }
+  .search img { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; }
+  .search input, select {
+    width: 100%; height: 44px; background: var(--select); border: 2px solid var(--border); border-radius: 4px;
+    padding: 0 12px 0 38px; outline: none; font-size: 17px; box-shadow: 0 0 0 2px var(--outline);
   }
-  .card-h .lbl { font-family: var(--pixel); font-size: 16px; text-shadow: var(--ink); letter-spacing: .02em; }
-  .card-h .grow { flex: 1; }
-  .card-b { padding: 10px 12px; }
+  select { width: auto; padding: 0 10px; }
+  .search input::placeholder { color: var(--muted); }
+  .search input:focus, select:focus { border-color: var(--yellow-soft); }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
+  .chip {
+    flex: none; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+    background: var(--button); border: 2px solid var(--border); border-radius: 4px; color: var(--dim); font-size: 15px; white-space: nowrap;
+  }
+  .chip .n { color: var(--muted); }
+  .chip.on { background: var(--title); border-color: var(--yellow-soft); color: var(--yellow); text-shadow: var(--ink); }
+  .chip.on .n { color: var(--yellow-soft); }
+
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .row {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left;
+    background: var(--panel); border: 2px solid var(--border); border-radius: 4px; box-shadow: 0 0 0 2px var(--outline);
+  }
+  button.row:active { border-color: var(--yellow-soft); }
+  .row .main { flex: 1; min-width: 0; }
+  .row .name { display: flex; align-items: center; gap: 6px; font-size: 19px; text-shadow: var(--ink); }
+  .row .name .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .name img { width: 16px; height: 16px; }
+  .row .ver { color: var(--faint); font-size: 15px; text-shadow: none; flex: none; }
+  .row .meta { display: block; color: var(--faint); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .side { flex: none; display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 16px; }
+  .row .side img { width: 14px; height: 14px; }
+  .ico { width: 48px; height: 48px; flex: none; border-radius: 3px; background: var(--frame); border: 2px solid var(--outline); object-fit: contain; image-rendering: pixelated; }
+  .ico.ph { display: grid; place-items: center; font-size: 18px; color: var(--muted); }
+  .ico.sm { width: 36px; height: 36px; }
+  .empty { padding: 40px 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--muted); text-align: center; }
+  .carrot {
+    width: 64px; height: 64px; image-rendering: pixelated;
+    background: url("art/spr_loading.png") 0 0 / 64px 768px no-repeat;
+    animation: carrot 1.5s steps(12) infinite;
+  }
+  @keyframes carrot { to { background-position: 0 -768px; } }
+
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    padding: 8px 13px; border-radius: var(--radius); border: 1px solid var(--frame-border); background: var(--button);
-    font-weight: 500; font-size: 13.5px;
+    height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px;
+    background: var(--button); border: 2px solid var(--border); border-radius: 4px; box-shadow: 0 0 0 2px var(--outline);
+    font-size: 17px; text-shadow: var(--ink); white-space: nowrap;
   }
   .btn:active:not(:disabled) { background: var(--button-on); border-color: var(--yellow-soft); }
   .btn.primary { background: var(--good); border-color: var(--good-hi); }
-  .btn.danger { color: var(--bad-hi); border-color: var(--bad); background: rgba(224, 96, 63, .12); }
-  .btn.small { padding: 5px 9px; font-size: 12px; }
-  .btn img { width: 16px; height: 16px; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-  .badge { font: 700 10.5px var(--mono); letter-spacing: .05em; padding: 3px 7px; border-radius: 3px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
-  .badge.new { background: var(--title); }
-  .badge.newer { background: var(--good); }
-  .badge.same { background: var(--panel); color: var(--dim); }
-  .badge.changed, .badge.older { background: var(--gold); }
+  .btn.danger { background: #5a2a22; border-color: var(--bad); color: var(--bad-hi); }
+  .btn.sm { height: 34px; padding: 0 10px; font-size: 15px; }
+  .btn img { width: 20px; height: 20px; }
+  .btn.sq { width: 38px; height: 38px; padding: 0; }
+  .btn.sq img { width: 16px; height: 16px; }
+  .up { transform: rotate(-90deg); }
+  .down { transform: rotate(90deg); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
 
-  dl.kv { display: grid; grid-template-columns: minmax(96px, 34%) 1fr; margin: 0; }
-  dl.kv dt, dl.kv dd { padding: 6px 0; border-top: 1px solid var(--panel); margin: 0; min-width: 0; }
-  dl.kv dt { color: var(--muted); font-size: 12.5px; padding-right: 10px; }
-  dl.kv dd { font: 12.5px var(--mono); color: var(--dim); overflow-wrap: anywhere; display: flex; align-items: flex-start; gap: 6px; }
+  h2.sec { font-size: 20px; color: var(--yellow-soft); text-shadow: var(--ink); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+  h2.sec:first-child { margin-top: 4px; }
+  h2.sec .grow { flex: 1; }
+  h2.sec .n { color: var(--muted); font-size: 16px; text-shadow: none; }
+
+  dl.kv { display: grid; grid-template-columns: minmax(110px, 36%) 1fr; margin: 0; }
+  dl.kv dt, dl.kv dd { margin: 0; padding: 8px 0; border-top: 2px solid var(--panel); min-width: 0; }
   dl.kv > :nth-child(1), dl.kv > :nth-child(2) { border-top: 0; }
+  dl.kv dt { color: var(--faint); font-size: 16px; padding-right: 10px; }
+  dl.kv dd { font-size: 16px; color: var(--dim); overflow-wrap: anywhere; display: flex; align-items: flex-start; gap: 6px; }
   dl.kv dd .val { flex: 1; min-width: 0; }
-  .copy { background: none; border: 0; padding: 0 2px; color: var(--faint); display: inline-grid; place-items: center; }
-  .copy svg { width: 15px; height: 15px; }
+  dl.kv dd .mono { color: var(--dim); }
+  .box { padding: 6px 12px; }
+  .copy { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-grid; place-items: center; }
   .copy.done { color: var(--good-hi); }
-  .muted { color: var(--muted); }
-  .faint { color: var(--faint); }
-  .ok-t { color: var(--good-hi); }
-  .warn-t { color: var(--gold-hi); }
-  .err-t { color: var(--bad-hi); }
 
-  /* ------------------------------------------------ catálogo */
-  .summary { display: flex; gap: 6px 14px; flex-wrap: wrap; color: var(--muted); margin-bottom: 10px; }
-  .summary b { color: var(--text); font-weight: 600; }
-  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
-  .search { flex: 1; position: relative; }
-  .search img { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; }
-  .search input, select {
-    width: 100%; background: var(--select); border: 1px solid var(--frame-border); border-radius: var(--radius);
-    padding: 8px 10px 8px 34px; outline: none;
+  .detail { position: fixed; inset: 0; z-index: 20; background: var(--night); overflow-y: auto; padding-bottom: 32px; }
+  .detail-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; background: var(--night); border-bottom: 2px solid var(--outline); }
+  .detail-bar .t { flex: 1; min-width: 0; font-size: 22px; text-shadow: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail-body { padding: 16px; max-width: 860px; margin: 0 auto; }
+  .hero { display: flex; gap: 14px; align-items: center; }
+  .hero .ico { width: 72px; height: 72px; }
+  .hero .nm { font-size: 24px; text-shadow: var(--ink); }
+  .hero .sub { color: var(--faint); font-size: 16px; margin-top: 2px; }
+  .star-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 8px; border: 2px solid var(--gold-ink); border-radius: 3px; background: var(--gold); color: var(--gold-ink); font-size: 14px; }
+  .star-tag img { width: 14px; height: 14px; }
+  .summary { margin: 16px 0 0; color: var(--dim); font-size: 17px; line-height: 1.35; white-space: pre-line; }
+
+  .feat-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; }
+  .feat-row .pos { width: 22px; flex: none; text-align: center; font-size: 20px; color: var(--gold); text-shadow: var(--ink); }
+  .feat-row .n { flex: 1; min-width: 0; font-size: 18px; text-shadow: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feat-row .n .mono { text-shadow: none; }
+  .feat-row .tools { display: flex; gap: 8px; flex: none; }
+  #tab-featured { padding-bottom: 64px; }
+  .savebar {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--dock-h) + env(safe-area-inset-bottom)); z-index: 6;
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--frame); border-top: 2px solid var(--gold);
   }
-  select { width: auto; padding: 8px 10px; }
-  .search input::placeholder { color: var(--faint); }
-  .search input:focus, select:focus { border-color: var(--yellow-soft); }
-  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
-  .chip { background: var(--frame); border: 1px solid var(--panel); border-radius: 3px; padding: 4px 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .chip.on { color: var(--text); border-color: var(--yellow-soft); background: var(--title); }
-  .chip .n { font-family: var(--mono); color: var(--faint); margin-left: 5px; }
-  .chip.on .n { color: var(--dim); }
+  .savebar .t { flex: 1; color: var(--warn); font-size: 16px; }
 
-  .list { border: 1px solid var(--panel); border-radius: var(--radius); overflow: hidden; background: var(--frame); }
-  .mod + .mod { border-top: 1px solid var(--panel); }
-  .mod-head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: none; border: 0; text-align: left; }
-  .mod.open .mod-head { background: var(--panel); }
-  .ico { width: 42px; height: 42px; border-radius: 4px; background: var(--frame-2); border: 1px solid var(--frame-border); flex: none; object-fit: contain; image-rendering: pixelated; }
-  .ico.ph { display: grid; place-items: center; font: 700 13px var(--mono); color: var(--faint); }
-  .mod-main { flex: 1; min-width: 0; }
-  .mod-name { font-weight: 600; display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .mod-name .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mod-name .ver { color: var(--accent); font-weight: 400; flex: none; }
-  .mod-name img { width: 14px; height: 14px; }
-  .mod-meta { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; display: flex; align-items: center; gap: 0; }
-  .mod-side { flex: none; display: flex; align-items: center; gap: 5px; color: var(--dim); }
-  .mod-side img { width: 12px; height: 12px; }
-  .chev { width: 12px; height: 12px; opacity: .7; transition: transform .15s; }
-  .mod.open .chev { transform: rotate(90deg); }
-  .mod-body { padding: 4px 12px 12px; background: var(--frame-2); border-top: 1px solid var(--panel); }
-  .mod-body p { margin: 8px 0 10px; color: var(--muted); }
-  .mod-body .actions { margin-top: 10px; }
-  .empty { padding: 28px 12px; text-align: center; color: var(--faint); display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  .sun {
-    width: 52px; height: 54px; image-rendering: pixelated;
-    background: url("art/spr_loading.png") 0 0 / 52px 1028px no-repeat;
-    animation: sun 1.14s steps(19) infinite;
-  }
-  @keyframes sun { to { background-position: 0 -1026px; } }
-
-  /* ------------------------------------------------ publicar */
   .drop {
-    display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
-    padding: 24px 16px; border: 2px dashed var(--frame-border); border-radius: var(--radius);
-    background: var(--frame); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 16px; cursor: pointer;
+    border: 2px dashed var(--border); border-radius: 4px; background: var(--frame);
   }
   .drop:active { border-color: var(--yellow-soft); }
-  .drop img { width: 40px; height: 40px; }
-  .drop .t { font-family: var(--pixel); font-size: 18px; text-shadow: var(--ink); }
-  .drop .h { color: var(--muted); font-size: 12.5px; max-width: 420px; }
-  .report { margin-top: 14px; }
-  .rep-head { display: flex; gap: 12px; align-items: center; padding: 12px; }
-  .rep-head .ico { width: 52px; height: 52px; }
-  .rep-head .nm { font-weight: 600; font-size: 15px; }
-  .rep-note { padding: 0 12px 12px; color: var(--muted); }
-  table.cmp { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); table-layout: fixed; color: var(--dim); }
-  table.cmp th { text-align: left; font: 500 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 6px 0; }
-  table.cmp td { padding: 6px 8px 6px 0; border-top: 1px solid var(--panel); overflow-wrap: anywhere; vertical-align: top; }
-  table.cmp td:first-child { color: var(--muted); font-family: var(--sans); width: 26%; }
-  table.cmp .diff { color: var(--gold-hi); }
-  ul.files { list-style: none; margin: 0; padding: 0; font: 12px var(--mono); color: var(--muted); columns: 2; column-gap: 16px; }
-  ul.files li { padding: 2px 0; overflow-wrap: anywhere; break-inside: avoid; }
-  ul.warns { margin: 0; padding: 0; list-style: none; }
-  ul.warns li { display: flex; gap: 8px; padding: 6px 0; color: var(--gold-hi); font-size: 13px; }
-  ul.warns li + li { border-top: 1px solid var(--panel); }
-  ul.warns svg { width: 16px; height: 16px; margin-top: 1px; }
-  .note { font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
+  .drop img { width: 48px; height: 48px; }
+  .drop .t { font-size: 22px; text-shadow: var(--ink); }
+  .drop .h { font-size: 15px; color: var(--muted); }
+  .rep { margin-top: 16px; }
+  .badge { flex: none; padding: 3px 8px; border-radius: 3px; font-size: 14px; text-shadow: var(--ink); border: 2px solid var(--outline); }
+  .badge.new { background: var(--title); }
+  .badge.newer { background: var(--good); }
+  .badge.same { background: var(--panel); color: var(--faint); }
+  .badge.changed, .badge.older { background: var(--bad); }
+  .note { margin-top: 10px; font-size: 16px; color: var(--warn); }
+  table.cmp { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; }
+  table.cmp th { text-align: left; color: var(--muted); font-weight: 400; padding: 6px 0; }
+  table.cmp td { padding: 8px 8px 8px 0; border-top: 2px solid var(--panel); overflow-wrap: anywhere; vertical-align: top; color: var(--dim); }
+  table.cmp td:first-child { color: var(--faint); width: 26%; }
+  table.cmp .diff { color: var(--warn); }
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  ul.plain li { padding: 7px 0; border-top: 2px solid var(--panel); font-size: 16px; color: var(--warn); overflow-wrap: anywhere; }
+  ul.plain li:first-child { border-top: 0; }
+  ul.files { columns: 2; column-gap: 16px; }
+  ul.files li { color: var(--dim); border: 0; padding: 3px 0; break-inside: avoid; }
+  details > summary { cursor: pointer; color: var(--faint); font-size: 16px; padding: 6px 0; }
+  .fail { padding: 12px; border-color: var(--bad); }
+  .fail .t { color: var(--bad-hi); font-size: 18px; }
 
-  /* ------------------------------------------------ console */
-  .log-entry + .log-entry { border-top: 1px solid var(--panel); }
-  .log-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; }
-  .log-title { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .log-meta { color: var(--faint); flex: none; }
-  pre.log {
-    margin: 0; padding: 8px 12px 10px; background: var(--night); border-top: 1px solid var(--panel);
-    font: 11.5px/1.55 var(--mono); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere;
-  }
+  .log-entry { padding: 10px 12px; }
+  .log-entry + .log-entry { border-top: 2px solid var(--panel); }
+  .log-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .log-head .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; flex: none; background: var(--border); }
+  .dot.ok { background: var(--good-hi); }
+  .dot.err { background: var(--bad); }
+  pre.log { margin: 8px 0 0; padding: 8px 10px; background: var(--night); border-radius: 3px; font: 11.5px/1.5 var(--mono); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; }
   pre.log .e { color: var(--bad-hi); }
+  .seg { display: inline-flex; gap: 8px; }
 
-  /* ------------------------------------------------ rodapé */
-  footer.last {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: var(--frame); border-top: 2px solid var(--outline);
-    font: 12px var(--mono); color: var(--muted); cursor: pointer;
+  nav.dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    height: calc(var(--dock-h) + env(safe-area-inset-bottom)); padding: 6px 8px env(safe-area-inset-bottom);
+    background: var(--dock); border-top: 3px solid var(--outline);
   }
-  footer.last .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav.dock button { position: relative; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  nav.dock .slot {
+    width: 46px; height: 46px; display: grid; place-items: center;
+    background: var(--button); border: 2px solid var(--border); border-radius: 4px; box-shadow: 0 0 0 2px var(--outline);
+  }
+  nav.dock .slot img { width: 32px; height: 32px; }
+  nav.dock .lb { font-size: 15px; color: var(--dim); text-shadow: var(--ink); }
+  nav.dock button.on .slot { background: var(--gold); border-color: #f6d77a; box-shadow: 0 0 0 2px var(--gold-ink); }
+  nav.dock button.on .lb { color: var(--yellow); }
+  nav.dock .pip { position: absolute; top: 2px; right: calc(50% - 30px); width: 10px; height: 10px; background: var(--bad); border: 2px solid var(--outline); }
 
-  dialog { background: var(--frame); color: var(--text); border: 1px solid var(--frame-border); border-radius: 8px; padding: 0; width: min(420px, calc(100vw - 32px)); }
-  dialog::backdrop { background: rgba(5, 6, 12, .7); }
-  dialog .d-b { padding: 16px; }
-  dialog h3 { margin: 0 0 8px; font: 18px var(--pixel); text-shadow: var(--ink); letter-spacing: .02em; }
-  dialog p { margin: 0 0 12px; color: var(--muted); }
-  dialog .d-a { padding: 12px 16px; border-top: 1px solid var(--panel); }
+  dialog { background: var(--frame); color: var(--text); border: 2px solid var(--border); border-radius: 4px; box-shadow: 0 0 0 2px var(--outline); padding: 16px; width: min(420px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgba(5, 6, 12, .75); }
+  dialog h3 { font-size: 22px; text-shadow: var(--ink); margin-bottom: 8px; }
+  dialog p { color: var(--faint); font-size: 16px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="bar">
-    <div class="brand">
-      <img class="px" src="art/ic_bunny_head.png" alt="">
-      <div>
-        <div class="title pixel" data-t="app.title"></div>
-        <div class="sub mono" id="appVer">—</div>
-      </div>
-    </div>
-    <div class="seg" id="langSeg">
-      <button data-lang="en">EN</button>
-      <button data-lang="pt">PT</button>
-    </div>
-    <button class="icon-btn sync" id="syncBtn" data-action><img class="px" src="art/ic_refresh.png" alt=""></button>
+  <img class="px brand" src="art/ic_bunny_menu.png" alt="">
+  <div class="head-txt">
+    <h1 id="title"></h1>
+    <button class="op" id="opLine"></button>
   </div>
+  <span class="head-count" id="headCount"></span>
+  <button class="icon-btn" id="syncBtn" data-action><img class="px" src="art/ic_refresh.png" alt=""></button>
   <div class="progress"></div>
 </header>
-<div class="status" id="status"></div>
-
-<nav class="tabs" id="tabs">
-  <button data-tab="catalog"><img class="px pad" src="art/ic_tab_pacotes.png" alt=""><span class="tl"><span data-t="tab.catalog"></span><span class="count" id="countCatalog">0</span></span></button>
-  <button data-tab="publish"><img class="px" src="art/ic_folder.png" alt=""><span class="tl"><span data-t="tab.publish"></span></span></button>
-  <button data-tab="console"><img class="px" src="art/ic_js.png" alt=""><span class="tl"><span data-t="tab.console"></span><span class="count" id="countConsole">0</span></span></button>
-  <button data-tab="system"><img class="px pad" src="art/ic_config.png" alt=""><span class="tl"><span data-t="tab.system"></span></span></button>
-</nav>
+<div class="alert" id="alert" hidden></div>
 
 <main>
   <section id="tab-catalog">
-    <div class="summary mono" id="catSummary"></div>
     <div class="toolbar">
       <label class="search">
         <img class="px" src="art/ic_lupa.png" alt="">
@@ -306,30 +278,34 @@
       <select id="sort">
         <option value="name"></option>
         <option value="downloads"></option>
-        <option value="size"></option>
-        <option value="category"></option>
         <option value="updated"></option>
+        <option value="size"></option>
       </select>
     </div>
     <div class="chips" id="chips"></div>
-    <div class="list" id="modList"></div>
+    <div class="rows" id="modList"></div>
+  </section>
+
+  <section id="tab-featured" hidden>
+    <div class="rows" id="featList"></div>
+    <h2 class="sec"><span class="grow" data-t="feat.add"></span></h2>
+    <div class="toolbar">
+      <label class="search">
+        <img class="px" src="art/ic_lupa.png" alt="">
+        <input id="featSearch" type="search" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <div class="rows" id="featAdd"></div>
   </section>
 
   <section id="tab-publish" hidden>
     <label class="drop" for="file">
       <img class="px" src="art/ic_folder.png" alt="">
       <span class="t" data-t="pub.pick"></span>
-      <span class="h" data-t="pub.pickHint"></span>
+      <span class="h">.bl · .bmod · .zip</span>
     </label>
     <input type="file" id="file" hidden>
-    <div class="report" id="report"></div>
-  </section>
-
-  <section id="tab-console" hidden>
-    <div class="card">
-      <div class="card-h"><span class="grow lbl" data-t="con.title"></span><button class="btn small" id="clearLog" data-t="con.clear"></button></div>
-      <div id="logList"></div>
-    </div>
+    <div class="rep" id="report"></div>
   </section>
 
   <section id="tab-system" hidden>
@@ -337,15 +313,31 @@
   </section>
 </main>
 
-<footer class="last" id="last"><span class="dot" id="lastDot"></span><span class="txt" id="lastTxt"></span><span id="lastMeta"></span></footer>
+<div class="savebar" id="saveBar" hidden>
+  <span class="t" data-t="feat.unsaved"></span>
+  <button class="btn sm" id="featReset" data-action data-t="act.discard"></button>
+  <button class="btn sm primary" id="featSave" data-action="write" data-t="act.save"></button>
+</div>
+
+<section class="detail" id="detail" hidden>
+  <div class="detail-bar">
+    <button class="icon-btn" id="back"><img class="px" src="art/ic_seta_esq.png" alt=""></button>
+    <span class="t" id="dTitle"></span>
+  </div>
+  <div class="detail-body" id="dBody"></div>
+</section>
+
+<nav class="dock" id="tabs">
+  <button data-tab="catalog"><span class="slot"><img class="px" src="art/ic_tab_pacotes.png" alt=""></span><span class="lb" data-t="tab.catalog"></span></button>
+  <button data-tab="featured"><span class="slot"><img class="px" src="art/ic_fav_on.png" alt=""></span><span class="lb" data-t="tab.featured"></span></button>
+  <button data-tab="publish"><span class="slot"><img class="px" src="art/ic_folder.png" alt=""></span><span class="lb" data-t="tab.publish"></span></button>
+  <button data-tab="system"><span class="slot"><img class="px" src="art/ic_config.png" alt=""></span><span class="lb" data-t="tab.system"></span><span class="pip" id="sysPip" hidden></span></button>
+</nav>
 
 <dialog id="confirm">
-  <div class="d-b">
-    <h3 id="cfTitle"></h3>
-    <p id="cfBody"></p>
-    <dl class="kv" id="cfInfo"></dl>
-  </div>
-  <div class="d-a actions">
+  <h3 id="cfTitle"></h3>
+  <p id="cfBody"></p>
+  <div class="actions">
     <button class="btn" id="cfNo" data-t="dlg.cancel"></button>
     <button class="btn danger" id="cfYes"></button>
   </div>
@@ -354,111 +346,92 @@
 <script>
 "use strict";
 
-// ------------------------------------------------------------ textos
 const I18N = {
   en: {
-    "app.title": "Catalog",
-    "tab.catalog": "Catalog", "tab.publish": "Publish", "tab.console": "Console", "tab.system": "System",
-    "st.key": "Key", "st.write": "Write", "st.head": "Commit", "st.latency": "Latency", "st.quota": "API quota", "st.synced": "Synced",
-    "key.valid": "valid", "key.rejected": "rejected", "key.missing": "missing", "key.offline": "offline", "key.error": "error",
-    "yes": "yes", "no": "no", "public": "public",
-    "cat.mods": "mods", "cat.downloads": "downloads", "cat.featured": "featured", "cat.total": "total", "cat.categories": "categories", "cat.files": "store files",
-    "cat.search": "Search name, id, uid or author", "cat.all": "All",
-    "cat.empty": "No mod matches the filter.", "cat.emptyIndex": "The index is empty.", "cat.loading": "Loading index…",
-    "sort.name": "Name", "sort.downloads": "Downloads", "sort.size": "Size", "sort.category": "Category", "sort.updated": "Updated",
-    "f.uid": "uid", "f.id": "id", "f.version": "Version", "f.category": "Category", "f.authors": "Authors",
-    "f.size": "Size", "f.sha": "SHA-256", "f.tag": "Release tag", "f.asset": "Asset", "f.bl": "blVersion",
-    "f.game": "Game build", "f.license": "License", "f.updated": "Updated", "f.deps": "Dependencies",
-    "f.store": "Store files", "f.entries": "Zip entries", "f.scripts": "Scripts", "f.images": "Images",
-    "f.type": "Type", "f.entry": "Entry point", "f.summary": "Summary", "f.downloads": "Downloads", "f.featured": "Featured",
-    "act.remove": "Remove from catalog", "act.copy": "Copy",
-    "pub.pick": "Select a package", "pub.pickHint": ".bl, .bmod or .zip. Validated on this device before anything is sent.",
+    "tab.catalog": "Catalog", "tab.featured": "Featured", "tab.publish": "Publish", "tab.system": "System",
+    "head.mods": "{n} mods", "head.featured": "{n} on Home",
+    "yes": "yes", "no": "no",
+    "cat.search": "Name, id, uid or author", "cat.all": "All",
+    "cat.empty": "Nothing found.", "cat.emptyIndex": "Empty index.",
+    "sort.name": "Name", "sort.downloads": "Downloads", "sort.updated": "Updated", "sort.size": "Size",
+    "f.uid": "uid", "f.version": "Version", "f.category": "Category", "f.authors": "Authors", "f.size": "Size",
+    "f.sha": "SHA-256", "f.game": "Game", "f.license": "License", "f.updated": "Updated", "f.deps": "Requires",
+    "f.downloads": "Downloads", "f.store": "Store files", "f.entries": "Files", "f.scripts": "Scripts", "f.images": "Images",
+    "f.id": "id",
+    "act.remove": "Remove from catalog", "act.copy": "Copy", "act.discard": "Discard", "act.dry": "Dry run",
+    "act.publish": "Publish", "act.save": "Save", "act.clear": "Clear",
+    "feat.empty": "Nothing featured.", "feat.add": "Add", "feat.unsaved": "Unsaved",
+    "feat.missing": "not in catalog", "feat.badge": "Featured",
+    "pub.pick": "Pick a package",
     "pub.status.new": "NEW", "pub.status.newer": "UPDATE", "pub.status.same": "PUBLISHED", "pub.status.changed": "CONFLICT", "pub.status.older": "OLDER",
-    "pub.note.new": "Not in the catalog yet. Publishing creates the release and the index entry.",
-    "pub.note.newer": "Newer than the published v{pub}. Publishing adds a release and replaces the index entry.",
-    "pub.note.same": "This exact file is already published. Nothing to do.",
-    "pub.note.changed": "Same version as the published one (v{pub}) but different content. Bump the version in manifest.json.",
-    "pub.note.older": "Older than the published v{pub}. Nothing to publish.",
-    "pub.compare": "Comparison", "col.field": "Field", "col.local": "Local", "col.published": "Published",
-    "pub.package": "Package", "pub.warnings": "Warnings", "pub.noWarnings": "No warnings.", "pub.storeFiles": "Store page files",
-    "act.discard": "Discard", "act.dry": "Dry run", "act.publish": "Publish",
-    "pub.needKey": "Publishing needs a valid key with write access.",
-    "op.load": "Load index", "op.sync": "Sync index", "op.check": "Validate {file}",
-    "op.dry": "Dry run {name} v{version}", "op.publish": "Publish {name} v{version}", "op.remove": "Remove {name}",
-    "con.title": "Operations", "con.error": "error", "con.clear": "Clear", "con.empty": "No operations yet.", "con.noOutput": "(no output)",
-    "last.ready": "Ready", "last.running": "Running: {title}", "last.ok": "Done: {title}", "last.fail": "Failed: {title}",
-    "sys.app": "Application", "sys.version": "Version", "sys.build": "Build", "sys.format": "Package format",
-    "sys.device": "Device", "sys.android": "Android",
-    "sys.index": "Index", "sys.repo": "Repository", "sys.branch": "Branch", "sys.commit": "Commit", "sys.commitDate": "Commit date",
-    "sys.tree": "Tree", "sys.files": "Tracked files", "sys.indexFormat": "Index format", "sys.indexSize": "index.json size",
-    "sys.loadTime": "Load time", "sys.fetched": "Fetched at", "sys.source": "Source", "sys.downloads": "Total downloads", "sys.statsAt": "Downloads counted at",
-    "sys.src.api": "authenticated API", "sys.src.public": "public index (read only)",
-    "sys.net": "Network (this session)", "sys.requests": "Requests", "sys.sent": "Sent", "sys.received": "Received",
-    "sys.latency": "Last latency", "sys.quota": "Quota remaining", "sys.reset": "Quota resets at",
-    "sys.key": "Access key", "sys.status": "Status", "sys.account": "Account", "sys.write": "Write access", "sys.checked": "Checked at",
-    "sys.lang": "Language", "lang.en": "English", "lang.pt": "Português",
-    "pub.csharp": "C# compilation", "cs.status": "Status", "cs.compiled": "compiled now", "cs.reused": "already compiled (bin/ matches the sources)",
-    "cs.files": "Source files", "cs.lines": "Lines", "cs.time": "Time", "cs.dll": "Output",
-    "sys.discord": "Discord announcements", "sys.dc.state": "Webhook", "sys.dc.on": "configured", "sys.dc.off": "not configured (rebuild the APK with bunnyloaderdiscordwebhook.txt)",
-    "sys.dc.pending": "Pending", "sys.dc.error": "Last error", "sys.dc.test": "Send test", "sys.dc.retry": "Retry pending",
+    "pub.note.same": "Already published.",
+    "pub.note.changed": "Same version as published, different file. Bump the version.",
+    "pub.note.older": "Older than the published v{pub}.",
+    "pub.compare": "Against published", "col.local": "Local", "col.published": "Published",
+    "pub.package": "Package", "pub.warnings": "Warnings", "pub.csharp": "C#",
+    "cs.compiled": "compiled", "cs.files": "Sources", "cs.lines": "Lines", "cs.time": "Time", "cs.dll": "Output",
+    "pub.needKey": "No write access.", "pub.failed": "Check failed",
+    "op.load": "Load index", "op.sync": "Sync", "op.check": "Check {file}", "op.dry": "Dry run {name} v{version}",
+    "op.publish": "Publish {name} v{version}", "op.remove": "Remove {name}", "op.feature": "Save featured",
     "op.dcTest": "Discord test", "op.dcRetry": "Discord retry",
-    "dlg.cancel": "Cancel",
-    "rm.title": "Remove {name}?",
-    "rm.body": "Deletes the index entry and its store page. The release package is kept, so existing installs keep working.",
-    "rm.confirm": "Remove",
+    "last.running": "{title}…", "last.fail": "Failed: {title}", "last.synced": "Synced {ago}",
+    "alert.missing": "No access key. Read only.", "alert.rejected": "Access key rejected. Read only.",
+    "alert.offline": "Offline.", "alert.noWrite": "Key without write access. Read only.", "alert.quota": "API quota low: {n} left.",
+    "sys.log": "Log", "sys.logEmpty": "No operations yet.", "sys.noOutput": "(no output)", "sys.error": "error",
+    "sys.key": "Access key", "sys.status": "Status", "sys.account": "Account", "sys.write": "Write",
+    "key.valid": "valid", "key.rejected": "rejected", "key.missing": "missing", "key.offline": "offline", "key.error": "error",
+    "sys.index": "Index", "sys.source": "Source", "sys.src.api": "API", "sys.src.public": "public (read only)",
+    "sys.commit": "Commit", "sys.commitDate": "Commit date", "sys.downloads": "Downloads", "sys.statsAt": "Counted at",
+    "sys.discord": "Discord", "sys.dc.state": "Webhook", "sys.dc.on": "on", "sys.dc.off": "off",
+    "sys.dc.pending": "Pending", "sys.dc.error": "Last error", "sys.dc.test": "Test", "sys.dc.retry": "Retry",
+    "sys.net": "Network", "sys.requests": "Requests", "sys.traffic": "Sent / received", "sys.latency": "Latency",
+    "sys.quota": "Quota", "sys.reset": "Resets at",
+    "sys.app": "App", "sys.version": "Version", "sys.device": "Device", "sys.lang": "Language",
+    "dlg.cancel": "Cancel", "rm.title": "Remove {name}?", "rm.body": "The release stays. Installed copies keep working.", "rm.confirm": "Remove",
     "err.noApp": "The app did not respond.",
     "ago.now": "just now", "ago.s": "{n}s ago", "ago.m": "{n} min ago", "ago.h": "{n} h ago",
   },
   pt: {
-    "app.title": "Catálogo",
-    "tab.catalog": "Catálogo", "tab.publish": "Publicar", "tab.console": "Console", "tab.system": "Sistema",
-    "st.key": "Chave", "st.write": "Escrita", "st.head": "Commit", "st.latency": "Latência", "st.quota": "Cota da API", "st.synced": "Sincronizado",
-    "key.valid": "válida", "key.rejected": "recusada", "key.missing": "ausente", "key.offline": "offline", "key.error": "erro",
-    "yes": "sim", "no": "não", "public": "público",
-    "cat.mods": "mods", "cat.downloads": "downloads", "cat.featured": "em destaque", "cat.total": "no total", "cat.categories": "categorias", "cat.files": "arquivos de vitrine",
-    "cat.search": "Buscar nome, id, uid ou autor", "cat.all": "Todas",
-    "cat.empty": "Nenhum mod com esse filtro.", "cat.emptyIndex": "O índice está vazio.", "cat.loading": "Carregando o índice…",
-    "sort.name": "Nome", "sort.downloads": "Downloads", "sort.size": "Tamanho", "sort.category": "Categoria", "sort.updated": "Atualização",
-    "f.uid": "uid", "f.id": "id", "f.version": "Versão", "f.category": "Categoria", "f.authors": "Autores",
-    "f.size": "Tamanho", "f.sha": "SHA-256", "f.tag": "Tag da release", "f.asset": "Arquivo", "f.bl": "blVersion",
-    "f.game": "Build do jogo", "f.license": "Licença", "f.updated": "Atualizado", "f.deps": "Dependências",
-    "f.store": "Arquivos da vitrine", "f.entries": "Entradas do zip", "f.scripts": "Scripts", "f.images": "Imagens",
-    "f.type": "Tipo", "f.entry": "Ponto de entrada", "f.summary": "Resumo", "f.downloads": "Downloads", "f.featured": "Em destaque",
-    "act.remove": "Tirar do catálogo", "act.copy": "Copiar",
-    "pub.pick": "Escolher um pacote", "pub.pickHint": ".bl, .bmod ou .zip. Conferido neste aparelho antes de qualquer envio.",
+    "tab.catalog": "Catálogo", "tab.featured": "Destaque", "tab.publish": "Publicar", "tab.system": "Sistema",
+    "head.mods": "{n} mods", "head.featured": "{n} no Início",
+    "yes": "sim", "no": "não",
+    "cat.search": "Nome, id, uid ou autor", "cat.all": "Todas",
+    "cat.empty": "Nada encontrado.", "cat.emptyIndex": "Índice vazio.",
+    "sort.name": "Nome", "sort.downloads": "Downloads", "sort.updated": "Atualização", "sort.size": "Tamanho",
+    "f.uid": "uid", "f.version": "Versão", "f.category": "Categoria", "f.authors": "Autores", "f.size": "Tamanho",
+    "f.sha": "SHA-256", "f.game": "Jogo", "f.license": "Licença", "f.updated": "Atualizado", "f.deps": "Requer",
+    "f.downloads": "Downloads", "f.store": "Arquivos da vitrine", "f.entries": "Arquivos", "f.scripts": "Scripts", "f.images": "Imagens",
+    "f.id": "id",
+    "act.remove": "Tirar do catálogo", "act.copy": "Copiar", "act.discard": "Descartar", "act.dry": "Simular",
+    "act.publish": "Publicar", "act.save": "Salvar", "act.clear": "Limpar",
+    "feat.empty": "Nenhum mod em destaque.", "feat.add": "Adicionar", "feat.unsaved": "Não salvo",
+    "feat.missing": "fora do catálogo", "feat.badge": "Em destaque",
+    "pub.pick": "Escolher pacote",
     "pub.status.new": "NOVO", "pub.status.newer": "ATUALIZAÇÃO", "pub.status.same": "PUBLICADO", "pub.status.changed": "CONFLITO", "pub.status.older": "ANTIGO",
-    "pub.note.new": "Ainda não está no catálogo. Publicar cria a release e a entrada no índice.",
-    "pub.note.newer": "Mais nova que a v{pub} publicada. Publicar cria uma release e substitui a entrada no índice.",
-    "pub.note.same": "Este mesmo arquivo já está publicado. Nada a fazer.",
-    "pub.note.changed": "Mesma versão da publicada (v{pub}), mas o conteúdo mudou. Suba a versão no manifest.json.",
-    "pub.note.older": "Mais velho que a v{pub} publicada. Nada a publicar.",
-    "pub.compare": "Comparação", "col.field": "Campo", "col.local": "Local", "col.published": "Publicado",
-    "pub.package": "Pacote", "pub.warnings": "Avisos", "pub.noWarnings": "Nenhum aviso.", "pub.storeFiles": "Arquivos da vitrine",
-    "act.discard": "Descartar", "act.dry": "Simular", "act.publish": "Publicar",
-    "pub.needKey": "Publicar precisa de uma chave válida com acesso de escrita.",
-    "op.load": "Carregar índice", "op.sync": "Sincronizar índice", "op.check": "Conferir {file}",
-    "op.dry": "Simular {name} v{version}", "op.publish": "Publicar {name} v{version}", "op.remove": "Tirar {name}",
-    "con.title": "Operações", "con.error": "erro", "con.clear": "Limpar", "con.empty": "Nenhuma operação ainda.", "con.noOutput": "(sem saída)",
-    "last.ready": "Pronto", "last.running": "Executando: {title}", "last.ok": "Concluído: {title}", "last.fail": "Falhou: {title}",
-    "sys.app": "Aplicativo", "sys.version": "Versão", "sys.build": "Build", "sys.format": "Formato de pacote",
-    "sys.device": "Aparelho", "sys.android": "Android",
-    "sys.index": "Índice", "sys.repo": "Repositório", "sys.branch": "Branch", "sys.commit": "Commit", "sys.commitDate": "Data do commit",
-    "sys.tree": "Árvore", "sys.files": "Arquivos versionados", "sys.indexFormat": "Formato do índice", "sys.indexSize": "Tamanho do index.json",
-    "sys.loadTime": "Tempo de leitura", "sys.fetched": "Lido às", "sys.source": "Origem", "sys.downloads": "Downloads no total", "sys.statsAt": "Downloads contados em",
-    "sys.src.api": "API autenticada", "sys.src.public": "índice público (só leitura)",
-    "sys.net": "Rede (desta sessão)", "sys.requests": "Pedidos", "sys.sent": "Enviado", "sys.received": "Recebido",
-    "sys.latency": "Última latência", "sys.quota": "Cota restante", "sys.reset": "Cota renova às",
-    "sys.key": "Chave de acesso", "sys.status": "Estado", "sys.account": "Conta", "sys.write": "Acesso de escrita", "sys.checked": "Conferida às",
-    "sys.lang": "Idioma", "lang.en": "English", "lang.pt": "Português",
-    "pub.csharp": "Compilação do C#", "cs.status": "Estado", "cs.compiled": "compilado agora", "cs.reused": "já compilado (o bin/ bate com as fontes)",
-    "cs.files": "Arquivos-fonte", "cs.lines": "Linhas", "cs.time": "Tempo", "cs.dll": "Saída",
-    "sys.discord": "Avisos no Discord", "sys.dc.state": "Webhook", "sys.dc.on": "configurado", "sys.dc.off": "não configurado (gere o APK com o bunnyloaderdiscordwebhook.txt)",
-    "sys.dc.pending": "Pendentes", "sys.dc.error": "Último erro", "sys.dc.test": "Enviar teste", "sys.dc.retry": "Reenviar pendentes",
+    "pub.note.same": "Já publicado.",
+    "pub.note.changed": "Mesma versão da publicada, arquivo diferente. Suba a versão.",
+    "pub.note.older": "Mais velho que a v{pub} publicada.",
+    "pub.compare": "Contra o publicado", "col.local": "Local", "col.published": "Publicado",
+    "pub.package": "Pacote", "pub.warnings": "Avisos", "pub.csharp": "C#",
+    "cs.compiled": "compilado", "cs.files": "Fontes", "cs.lines": "Linhas", "cs.time": "Tempo", "cs.dll": "Saída",
+    "pub.needKey": "Sem acesso de escrita.", "pub.failed": "A conferência falhou",
+    "op.load": "Carregar índice", "op.sync": "Sincronizar", "op.check": "Conferir {file}", "op.dry": "Simular {name} v{version}",
+    "op.publish": "Publicar {name} v{version}", "op.remove": "Tirar {name}", "op.feature": "Salvar destaque",
     "op.dcTest": "Teste do Discord", "op.dcRetry": "Reenvio do Discord",
-    "dlg.cancel": "Cancelar",
-    "rm.title": "Tirar {name}?",
-    "rm.body": "Apaga a entrada do índice e a vitrine dela. O pacote da release fica, então quem já instalou continua funcionando.",
-    "rm.confirm": "Tirar",
+    "last.running": "{title}…", "last.fail": "Falhou: {title}", "last.synced": "Sincronizado {ago}",
+    "alert.missing": "Sem chave de acesso. Só leitura.", "alert.rejected": "Chave recusada. Só leitura.",
+    "alert.offline": "Sem conexão.", "alert.noWrite": "Chave sem escrita. Só leitura.", "alert.quota": "Cota da API baixa: restam {n}.",
+    "sys.log": "Registro", "sys.logEmpty": "Nenhuma operação ainda.", "sys.noOutput": "(sem saída)", "sys.error": "erro",
+    "sys.key": "Chave de acesso", "sys.status": "Estado", "sys.account": "Conta", "sys.write": "Escrita",
+    "key.valid": "válida", "key.rejected": "recusada", "key.missing": "ausente", "key.offline": "offline", "key.error": "erro",
+    "sys.index": "Índice", "sys.source": "Origem", "sys.src.api": "API", "sys.src.public": "público (só leitura)",
+    "sys.commit": "Commit", "sys.commitDate": "Data do commit", "sys.downloads": "Downloads", "sys.statsAt": "Contados em",
+    "sys.discord": "Discord", "sys.dc.state": "Webhook", "sys.dc.on": "ligado", "sys.dc.off": "desligado",
+    "sys.dc.pending": "Pendentes", "sys.dc.error": "Último erro", "sys.dc.test": "Testar", "sys.dc.retry": "Reenviar",
+    "sys.net": "Rede", "sys.requests": "Pedidos", "sys.traffic": "Enviado / recebido", "sys.latency": "Latência",
+    "sys.quota": "Cota", "sys.reset": "Renova às",
+    "sys.app": "App", "sys.version": "Versão", "sys.device": "Aparelho", "sys.lang": "Idioma",
+    "dlg.cancel": "Cancelar", "rm.title": "Tirar {name}?", "rm.body": "A release fica. Quem já instalou continua jogando.", "rm.confirm": "Tirar",
     "err.noApp": "O app não respondeu.",
     "ago.now": "agora", "ago.s": "há {n}s", "ago.m": "há {n} min", "ago.h": "há {n} h",
   },
@@ -475,7 +448,6 @@ function t(key, vars) {
   return s;
 }
 
-// ------------------------------------------------------------ utilidades
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const locale = () => (lang === "pt" ? "pt-BR" : "en-US");
@@ -487,6 +459,7 @@ function bytes(n) {
   return (n / 1048576).toFixed(2) + " MB";
 }
 const clock = (ms) => ms ? new Date(ms).toLocaleTimeString(locale(), { hour12: false }) : "—";
+const when = (iso) => iso ? new Date(iso).toLocaleString(locale(), { hour12: false }) : "—";
 function ago(ms) {
   if (!ms) return "—";
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -495,27 +468,26 @@ function ago(ms) {
   if (s < 3600) return t("ago.m", { n: Math.floor(s / 60) });
   return t("ago.h", { n: Math.floor(s / 3600) });
 }
-const short = (sha, n = 7) => sha ? String(sha).slice(0, n) : "—";
 
 const px = (name, cls = "") => `<img class="px ${cls}" src="art/${name}.png" alt="">`;
 const ICON = {
-  chev: px("ic_seta_dir", "chev"),
-  trash: px("ic_trash"),
-  dry: px("ic_sec_util"),
-  send: px("ic_start"),
-  x: px("ic_fechar"),
   star: px("ic_fav_on"),
   dl: px("ic_download"),
+  trash: px("ic_trash"),
+  x: px("ic_fechar"),
+  send: px("ic_start"),
+  add: px("ic_pegar"),
+  up: px("ic_seta_dir", "up"),
+  down: px("ic_seta_dir", "down"),
   copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>',
-  warn: '<svg viewBox="0 0 24 24"><path d="M12 3 2 21h20z"/><path d="M12 10v4M12 17.5v.5"/></svg>',
 };
 
 function copyBtn(value) {
   return `<button class="copy" data-copy="${esc(value)}" title="${esc(t("act.copy"))}">${ICON.copy}</button>`;
 }
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return; } catch { /* WebView sem permissão: o jeito antigo */ }
+  try { await navigator.clipboard.writeText(text); return; } catch { }
   const area = document.createElement("textarea");
   area.value = text;
   document.body.appendChild(area);
@@ -523,33 +495,22 @@ async function copyText(text) {
   document.execCommand("copy");
   area.remove();
 }
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-copy]");
-  if (!b) return;
-  e.stopPropagation();
-  await copyText(b.dataset.copy);
-  b.classList.add("done");
-  b.innerHTML = ICON.check;
-  setTimeout(() => { b.classList.remove("done"); b.innerHTML = ICON.copy; }, 1400);
-});
 
-// O nome do mod na língua da página, quando o manifesto traz (localizedNames).
 function modName(m) {
   const names = (m.manifest && m.manifest.localizedNames) || {};
   return names[lang === "pt" ? "pt-BR" : "en-US"] || m.name || m.id || m.uid;
 }
-// O resumo na língua da página, quando o manifesto traz (localizedSummaries).
 function modSummary(m) {
   const man = m.manifest || {};
   const summaries = man.localizedSummaries || {};
   return summaries[lang === "pt" ? "pt-BR" : "en-US"] || m.summary || man.summary || "";
 }
 function gameRange(v) {
-  if (!Array.isArray(v) || !v.length) return "—";
+  if (!Array.isArray(v) || !v.length) return "";
   return v[0] === v[v.length - 1] ? String(v[0]) : `${v[0]} – ${v[v.length - 1]}`;
 }
 function depList(d) {
-  if (!Array.isArray(d) || !d.length) return "—";
+  if (!Array.isArray(d) || !d.length) return "";
   return d.map((x) => typeof x === "string" ? x : (x.id || x.uid || x.name || JSON.stringify(x))).join(", ");
 }
 function iconHtml(src, label, cls = "") {
@@ -561,8 +522,9 @@ function kv(rows) {
   return `<dl class="kv">${rows.filter(Boolean).map(([k, v, copy]) =>
     `<dt>${esc(k)}</dt><dd><span class="val">${v}</span>${copy ? copyBtn(copy) : ""}</dd>`).join("")}</dl>`;
 }
+const box = (inner, cls = "") => `<div class="frame box ${cls}">${inner}</div>`;
+const sec = (title, extra = "") => `<h2 class="sec"><span class="grow">${esc(title)}</span>${extra}</h2>`;
 
-// ------------------------------------------------------------ ponte com o app
 const NATIVE = window.BLNative || null;
 const pending = new Map();
 let nextCall = 1;
@@ -581,34 +543,27 @@ function api(path, body = {}) {
   });
 }
 
-function fileBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
-// ------------------------------------------------------------ estado
 const state = {
   data: null,
   upload: null,
+  uploadError: null,
+  checking: null,
   filter: "",
   category: "",
   sort: "name",
-  open: new Set(),
+  featFilter: "",
+  draft: null,
+  detail: null,
   tab: "catalog",
   log: [],
   running: null,
 };
 
-/** Uma operação por vez: trava os botões, guarda o registro e mostra no rodapé. */
 async function task(title, path, body) {
   state.running = title;
   document.body.classList.add("busy");
   document.querySelectorAll("[data-action]").forEach((b) => (b.disabled = true));
-  renderLast();
+  renderHead();
   if (!state.data) renderCatalog();
   const at = Date.now();
   let r;
@@ -621,7 +576,7 @@ async function task(title, path, body) {
   document.body.classList.remove("busy");
   state.log.unshift({ title, at, ok: !!r.ok, ms: r.ms ?? (Date.now() - at), log: (r.log || "").trim(), error: r.error });
   renderLog();
-  renderLast();
+  renderHead();
   renderActions();
   return r;
 }
@@ -633,28 +588,33 @@ async function refresh(title) {
   return r;
 }
 
+const mods = () => (state.data && state.data.catalog) || [];
+const findMod = (uid) => mods().find((m) => m.uid === uid);
+const featured = () => (state.data && state.data.featured) || [];
+const draft = () => state.draft || featured();
+
 function canWrite() {
   const c = state.data && state.data.credential;
   return !!(c && c.valid && c.push);
 }
 
-// ------------------------------------------------------------ desenho
 function applyStatic() {
-  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  document.documentElement.lang = locale();
   document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
   $("search").placeholder = t("cat.search");
+  $("featSearch").placeholder = t("cat.search");
   for (const o of $("sort").options) o.textContent = t("sort." + o.value);
-  document.querySelectorAll("#langSeg button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
 }
 
 function render() {
   applyStatic();
-  renderStatus();
+  renderHead();
   renderCatalog();
+  renderFeatured();
   renderReport();
-  renderLog();
   renderSystem();
-  renderLast();
+  renderLog();
+  renderDetail();
   renderActions();
 }
 
@@ -673,37 +633,56 @@ function credentialView(c) {
   return ["ok", t("key.valid")];
 }
 
-function renderStatus() {
+function alertText() {
   const d = state.data;
-  const c = d && d.credential;
-  const r = d && d.remote;
-  const n = d && d.traffic;
-  const [keyCls, keyTxt] = d ? credentialView(c) : ["", "—"];
-  const write = !c || c.push === undefined ? ["", "—"] : c.push ? ["ok", t("yes")] : ["err", t("no")];
-  const lat = n && n.latencyMs >= 0 ? [n.latencyMs < 400 ? "ok" : n.latencyMs < 1200 ? "warn" : "err", n.latencyMs + " ms"] : ["", "—"];
-  const quota = n && n.quotaLimit > 0
-    ? [n.quotaRemaining / n.quotaLimit < 0.1 ? "warn" : "ok", `${num(n.quotaRemaining)}/${num(n.quotaLimit)}`] : ["", "—"];
-  const head = r ? (r.source === "public" ? ["warn", t("public")] : ["info", short(r.commit)]) : ["", "—"];
-  const cells = [
-    ["st.key", keyCls, keyTxt],
-    ["st.write", write[0], write[1]],
-    ["st.head", head[0], head[1]],
-    ["st.latency", lat[0], lat[1]],
-    ["st.quota", quota[0], quota[1]],
-    ["st.synced", r ? "ok" : "", r ? `<span id="syncAgo">${esc(ago(r.fetchedAt))}</span>` : "—"],
-  ];
-  $("status").innerHTML = cells.map(([k, cls, v]) =>
-    `<div class="cell"><div class="k">${esc(t(k))}</div><div class="v"><span class="dot ${cls}"></span>${k === "st.synced" ? v : esc(v)}</div></div>`).join("");
-  $("appVer").textContent = d ? `v${d.app.version} · build ${d.app.build} · bl ${d.app.blVersion}` : "—";
+  if (!d) return null;
+  const c = d.credential || {};
+  if (!c.present) return ["", t("alert.missing")];
+  if (c.offline) return ["warn", t("alert.offline")];
+  if (c.valid === false) return ["", t("alert.rejected")];
+  if (c.push === false) return ["warn", t("alert.noWrite")];
+  const n = d.traffic || {};
+  if (n.quotaLimit > 0 && n.quotaRemaining / n.quotaLimit < 0.1) return ["warn", t("alert.quota", { n: num(n.quotaRemaining) })];
+  return null;
+}
+
+function renderHead() {
+  const d = state.data;
+  $("title").textContent = t("tab." + state.tab);
+  const counts = {
+    catalog: d ? t("head.mods", { n: mods().length }) : "",
+    featured: d ? t("head.featured", { n: draft().length }) : "",
+    publish: "",
+    system: d ? "v" + d.app.version : "",
+  };
+  $("headCount").textContent = counts[state.tab];
+  const last = state.log[0];
+  const op = $("opLine");
+  op.className = "op";
+  if (state.running) {
+    op.classList.add("run");
+    op.textContent = t("last.running", { title: state.running });
+  } else if (last && !last.ok) {
+    op.classList.add("fail");
+    op.textContent = t("last.fail", { title: last.title });
+  } else {
+    op.textContent = d ? t("last.synced", { ago: ago(d.remote.fetchedAt) }) : "";
+  }
+  $("sysPip").hidden = !(last && !last.ok);
+  const a = alertText();
+  $("alert").hidden = !a;
+  if (a) {
+    $("alert").className = "alert " + a[0];
+    $("alert").textContent = a[1];
+  }
 }
 
 function filteredMods() {
-  const mods = (state.data && state.data.catalog) || [];
   const q = state.filter.trim().toLowerCase();
-  let out = mods.filter((m) => {
+  const out = mods().filter((m) => {
     if (state.category && (m.category || "—") !== state.category) return false;
     if (!q) return true;
-    return [modName(m), m.name, m.id, m.uid, m.authors, m.category].some((v) => String(v || "").toLowerCase().includes(q));
+    return [modName(m), m.name, m.id, m.uid, m.authors].some((v) => String(v || "").toLowerCase().includes(q));
   });
   const coll = new Intl.Collator(locale(), { sensitivity: "base" });
   const size = (m) => Number((m.download && m.download.size) || 0);
@@ -712,195 +691,224 @@ function filteredMods() {
   const sorters = {
     name: (a, b) => coll.compare(modName(a), modName(b)),
     downloads: (a, b) => downloads(b) - downloads(a) || coll.compare(modName(a), modName(b)),
-    size: (a, b) => size(b) - size(a),
-    category: (a, b) => coll.compare(a.category || "", b.category || "") || coll.compare(modName(a), modName(b)),
     updated: (a, b) => updated(b).localeCompare(updated(a)) || coll.compare(modName(a), modName(b)),
+    size: (a, b) => size(b) - size(a),
   };
   return out.sort(sorters[state.sort] || sorters.name);
 }
 
+function modRow(m) {
+  const meta = [m.id, m.category, bytes(m.download && m.download.size)].filter(Boolean).map(esc).join(" · ");
+  return `<button class="row" data-open="${esc(m.uid)}">
+    ${iconHtml(m.icon, modName(m))}
+    <span class="main">
+      <span class="name">${m.featured ? ICON.star : ""}<span class="n">${esc(modName(m))}</span><span class="ver">v${esc(m.version)}</span></span>
+      <span class="meta">${meta}</span>
+    </span>
+    ${m.downloads != null ? `<span class="side">${ICON.dl}${esc(num(m.downloads))}</span>` : ""}
+  </button>`;
+}
+
 function renderCatalog() {
   const d = state.data;
-  const mods = (d && d.catalog) || [];
-  $("countCatalog").textContent = mods.length;
+  const list = $("modList");
   if (!d) {
-    $("catSummary").innerHTML = "";
     $("chips").innerHTML = "";
-    $("modList").innerHTML = state.running
-      ? `<div class="empty"><div class="sun"></div>${esc(t("cat.loading"))}</div>`
-      : `<div class="empty">${esc(t("err.noApp"))}</div>`;
+    list.innerHTML = state.running ? `<div class="empty"><div class="carrot"></div></div>` : `<div class="empty">${esc(t("err.noApp"))}</div>`;
     return;
   }
-  const total = mods.reduce((s, m) => s + Number((m.download && m.download.size) || 0), 0);
   const cats = new Map();
-  mods.forEach((m) => cats.set(m.category || "—", (cats.get(m.category || "—") || 0) + 1));
-  const storeFiles = mods.reduce((s, m) => s + ((m.files && m.files.length) || 0), 0);
-  const featured = mods.filter((m) => m.featured).length;
-  $("catSummary").innerHTML = `<span><b>${mods.length}</b> ${esc(t("cat.mods"))}</span>` +
-    `<span><b>${num(d.stats && d.stats.total)}</b> ${esc(t("cat.downloads"))}</span>` +
-    `<span><b>${bytes(total)}</b> ${esc(t("cat.total"))}</span>` +
-    `<span><b>${cats.size}</b> ${esc(t("cat.categories"))}</span>` +
-    `<span><b>${featured}</b> ${esc(t("cat.featured"))}</span>` +
-    `<span><b>${storeFiles}</b> ${esc(t("cat.files"))}</span>`;
-
+  mods().forEach((m) => cats.set(m.category || "—", (cats.get(m.category || "—") || 0) + 1));
   const chip = (value, label, n) =>
     `<button class="chip ${state.category === value ? "on" : ""}" data-cat="${esc(value)}">${esc(label)}<span class="n">${n}</span></button>`;
-  $("chips").innerHTML = chip("", t("cat.all"), mods.length) +
+  $("chips").innerHTML = chip("", t("cat.all"), mods().length) +
     [...cats.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => chip(c, c, n)).join("");
-  document.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { state.category = b.dataset.cat; renderCatalog(); }));
-
   const shown = filteredMods();
-  if (!shown.length) {
-    $("modList").innerHTML = `<div class="empty">${esc(mods.length ? t("cat.empty") : t("cat.emptyIndex"))}</div>`;
+  list.innerHTML = shown.length ? shown.map(modRow).join("")
+    : `<div class="empty">${esc(mods().length ? t("cat.empty") : t("cat.emptyIndex"))}</div>`;
+}
+
+function renderFeatured() {
+  const d = state.data;
+  if (!d) {
+    $("featList").innerHTML = state.running ? `<div class="empty"><div class="carrot"></div></div>` : "";
+    $("featAdd").innerHTML = "";
+    $("saveBar").hidden = true;
     return;
   }
-  $("modList").innerHTML = shown.map(modRow).join("");
-  document.querySelectorAll(".mod-head").forEach((b) => (b.onclick = () => {
-    const uid = b.parentElement.dataset.uid;
-    if (state.open.has(uid)) state.open.delete(uid); else state.open.add(uid);
-    renderCatalog();
-  }));
-  document.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = () => removeMod(b.dataset.remove)));
+  const list = draft();
+  $("featList").innerHTML = list.length ? list.map((uid, i) => {
+    const m = findMod(uid);
+    const name = m ? esc(modName(m)) : `<span class="mono">${esc(uid)}</span> <span class="faint">${esc(t("feat.missing"))}</span>`;
+    const move = (dir, can) => can
+      ? `<button class="btn sq" data-action="write" data-move="${dir}" data-i="${i}">${ICON[dir]}</button>`
+      : `<button class="btn sq" disabled>${ICON[dir]}</button>`;
+    return `<div class="row feat-row">
+      <span class="pos">${i + 1}</span>
+      ${iconHtml(m && m.icon, m ? modName(m) : uid, "sm")}
+      <span class="n">${name}</span>
+      <span class="tools">
+        ${move("up", i > 0)}${move("down", i < list.length - 1)}
+        <button class="btn sq" data-action="write" data-drop="${i}">${ICON.x}</button>
+      </span>
+    </div>`;
+  }).join("") : `<div class="empty">${esc(t("feat.empty"))}</div>`;
+
+  const q = state.featFilter.trim().toLowerCase();
+  const taken = new Set(list);
+  const rest = mods()
+    .filter((m) => !taken.has(m.uid))
+    .filter((m) => !q || [modName(m), m.id, m.uid, m.authors].some((v) => String(v || "").toLowerCase().includes(q)))
+    .sort((a, b) => Number(b.downloads || 0) - Number(a.downloads || 0));
+  $("featAdd").innerHTML = rest.map((m) => `<div class="row feat-row">
+      ${iconHtml(m.icon, modName(m), "sm")}
+      <span class="n">${esc(modName(m))}</span>
+      <span class="side">${ICON.dl}${esc(num(m.downloads))}</span>
+      <button class="btn sq" data-action="write" data-add="${esc(m.uid)}">${ICON.add}</button>
+    </div>`).join("") || `<div class="empty">${esc(t("cat.empty"))}</div>`;
+  $("saveBar").hidden = !state.draft || state.tab !== "featured";
   renderActions();
 }
 
-function modRow(m) {
-  const open = state.open.has(m.uid);
-  const name = modName(m);
+function editDraft(change) {
+  const next = change([...draft()]);
+  state.draft = next.join("\n") === featured().join("\n") ? null : next;
+  renderFeatured();
+  renderHead();
+}
+
+async function saveFeatured() {
+  const r = await task(t("op.feature"), "/api/feature", { uids: draft() });
+  if (r.ok) {
+    state.draft = null;
+    await refresh();
+  }
+}
+
+function renderDetail() {
+  const m = state.detail && findMod(state.detail);
+  $("detail").hidden = !m;
+  document.body.classList.toggle("locked", !!m);
+  if (!m) return;
   const dl = m.download || {};
   const man = m.manifest || {};
-  const meta = [m.id, m.category || "—", bytes(dl.size)].map(esc).join(" · ");
-  let body = "";
-  if (open) {
-    body = `<div class="mod-body">
-      ${modSummary(m) ? `<p>${esc(modSummary(m))}</p>` : ""}
-      ${kv([
-        [t("f.uid"), esc(m.uid), m.uid],
-        [t("f.id"), esc(m.id)],
-        [t("f.version"), esc(m.version)],
-        [t("f.authors"), esc(m.authors || "—")],
-        [t("f.category"), esc(m.category || "—")],
-        [t("f.downloads"), esc(m.downloads != null ? num(m.downloads) : "—")],
-        [t("f.featured"), m.featured ? `<span class="warn-t">${esc(t("yes"))}</span>` : esc(t("no"))],
-        [t("f.size"), `${esc(bytes(dl.size))} <span class="faint">(${esc(num(dl.size))} B)</span>`],
-        [t("f.sha"), esc(dl.sha256 || "—"), dl.sha256],
-        [t("f.tag"), esc(m.tag || "—")],
-        [t("f.asset"), esc(m.asset || "—")],
-        [t("f.bl"), esc(man.blVersion ?? 1)],
-        [t("f.game"), esc(gameRange(man.gameVersion))],
-        [t("f.license"), esc(man.license || "—")],
-        [t("f.updated"), esc(man.updated || "—")],
-        [t("f.deps"), esc(depList(man.dependencies))],
-        [t("f.store"), esc(((m.files || []).join(", ")) || "—")],
-      ])}
-      <div class="actions">
-        <button class="btn danger small" data-action="write" data-remove="${esc(m.uid)}">${ICON.trash}${esc(t("act.remove"))}</button>
+  const summary = modSummary(m);
+  $("dTitle").textContent = modName(m);
+  $("dBody").innerHTML = `
+    <div class="hero">
+      ${iconHtml(m.icon, modName(m))}
+      <div style="min-width:0">
+        <div class="nm">${esc(modName(m))}</div>
+        <div class="sub">v${esc(m.version)} · ${esc(m.id)}</div>
+        ${m.featured ? `<span class="star-tag">${ICON.star}${esc(t("feat.badge"))}</span>` : ""}
       </div>
+    </div>
+    ${summary ? `<p class="summary">${esc(summary)}</p>` : ""}
+    ${sec(t("pub.package"))}
+    ${box(kv([
+      [t("f.authors"), esc(m.authors || "—")],
+      [t("f.category"), esc(m.category || "—")],
+      [t("f.size"), esc(bytes(dl.size))],
+      [t("f.downloads"), esc(m.downloads != null ? num(m.downloads) : "—")],
+      [t("f.updated"), esc(man.updated || "—")],
+      man.license ? [t("f.license"), esc(man.license)] : null,
+      depList(man.dependencies) ? [t("f.deps"), esc(depList(man.dependencies))] : null,
+      gameRange(man.gameVersion) ? [t("f.game"), esc(gameRange(man.gameVersion))] : null,
+      [t("f.uid"), `<span class="mono">${esc(m.uid)}</span>`, m.uid],
+      [t("f.sha"), `<span class="mono">${esc(dl.sha256 || "—")}</span>`, dl.sha256],
+    ]))}
+    ${(m.files || []).length ? `<details><summary>${esc(t("f.store"))} · ${m.files.length}</summary>${box(`<ul class="plain files">${m.files.map((f) => `<li class="mono">${esc(f)}</li>`).join("")}</ul>`)}</details>` : ""}
+    <div class="actions">
+      <button class="btn danger" data-action="write" data-remove="${esc(m.uid)}">${ICON.trash}${esc(t("act.remove"))}</button>
     </div>`;
+  renderActions();
+}
+
+function openMod(uid) {
+  history.pushState({ mod: uid }, "", "#mod=" + encodeURIComponent(uid));
+  route();
+  $("detail").scrollTop = 0;
+}
+
+function closeMod() {
+  if (history.state && history.state.mod) history.back();
+  else {
+    history.replaceState(null, "", location.pathname);
+    route();
   }
-  return `<article class="mod ${open ? "open" : ""}" data-uid="${esc(m.uid)}">
-    <button class="mod-head">
-      ${iconHtml(m.icon, name)}
-      <div class="mod-main">
-        <div class="mod-name">${m.featured ? ICON.star : ""}<span class="n">${esc(name)}</span><span class="ver mono">v${esc(m.version)}</span></div>
-        <div class="mod-meta mono">${meta}</div>
-      </div>
-      ${m.downloads != null ? `<span class="mod-side mono">${ICON.dl}${esc(num(m.downloads))}</span>` : ""}
-      ${ICON.chev}
-    </button>
-    ${body}
-  </article>`;
+}
+
+function route() {
+  const m = /^#mod=(.+)$/.exec(location.hash);
+  state.detail = m ? decodeURIComponent(m[1]) : null;
+  renderDetail();
 }
 
 function renderReport() {
+  const el = $("report");
+  if (state.checking) {
+    el.innerHTML = `<div class="empty"><div class="carrot"></div>${esc(state.checking)}</div>`;
+    return;
+  }
+  const f = state.uploadError;
+  if (f) {
+    el.innerHTML = box(`<div class="t">${esc(t("pub.failed"))}</div><pre class="log">${esc(f.log ? f.log + "\n" : "")}<span class="e">${esc(f.error)}</span></pre>`, "fail");
+    return;
+  }
   const c = state.upload;
-  if (!c) { $("report").innerHTML = ""; return; }
+  if (!c) { el.innerHTML = ""; return; }
   const man = c.manifest || {};
   const pub = c.published;
   const canPublish = c.status === "new" || c.status === "newer";
+  const note = ["same", "changed", "older"].includes(c.status) ? t("pub.note." + c.status, { pub: pub && pub.version }) : "";
   const row = (label, local, published) => {
-    const diff = published !== undefined && published !== null && String(local) !== String(published);
-    return `<tr><td>${esc(label)}</td><td class="${diff ? "diff" : ""}">${esc(local ?? "—")}</td><td>${esc(published ?? "—")}</td></tr>`;
+    const diff = published != null && String(local) !== String(published);
+    return `<tr><td>${esc(label)}</td><td class="${diff ? "diff" : ""}">${local}</td><td>${published ?? "—"}</td></tr>`;
   };
   const warns = c.warnings || [];
-  $("report").innerHTML = `
-    <div class="card">
-      <div class="rep-head">
-        ${iconHtml(c.icon, c.name)}
-        <div style="flex:1;min-width:0">
-          <div class="nm">${esc(c.name)} <span class="mono" style="color:var(--accent)">v${esc(c.version)}</span></div>
-          <div class="mono muted">${esc(c.file)} · ${esc(bytes(c.size))}</div>
-        </div>
-        <span class="badge ${esc(c.status)}">${esc(t("pub.status." + c.status))}</span>
+  const cs = c.csharp;
+  el.innerHTML = `
+    ${box(`<div class="hero" style="padding:6px 0">
+      ${iconHtml(c.icon, c.name)}
+      <div style="flex:1;min-width:0">
+        <div class="nm">${esc(c.name)}</div>
+        <div class="sub">v${esc(c.version)} · ${esc(bytes(c.size))}</div>
       </div>
-      <div class="rep-note">${esc(t("pub.note." + c.status, { pub: pub && pub.version }))}</div>
-    </div>
-    <div class="card">
-      <div class="card-h"><span class="grow lbl">${esc(t("pub.compare"))}</span></div>
-      <div class="card-b">
-        <table class="cmp">
-          <tr><th>${esc(t("col.field"))}</th><th>${esc(t("col.local"))}</th><th>${esc(t("col.published"))}</th></tr>
-          ${row(t("f.version"), c.version, pub && pub.version)}
-          ${row(t("f.size"), num(c.size) + " B", pub && pub.size != null ? num(pub.size) + " B" : null)}
-          ${row(t("f.sha"), c.sha256, pub && pub.sha256)}
-        </table>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-h"><span class="grow lbl">${esc(t("pub.package"))}</span></div>
-      <div class="card-b">
-        ${kv([
-          [t("f.uid"), esc(c.uid), c.uid],
-          [t("f.id"), esc(c.id)],
-          [t("f.authors"), esc(c.authors || "—")],
-          [t("f.category"), esc(c.category || "—")],
-          c.summary ? [t("f.summary"), esc(c.summary)] : null,
-          [t("f.tag"), esc(c.tag)],
-          [t("f.asset"), esc(c.asset)],
-          [t("f.bl"), esc(man.blVersion ?? 1)],
-          [t("f.game"), esc(gameRange(man.gameVersion))],
-          [t("f.type"), esc(man.type || "mod")],
-          [t("f.entry"), esc(man.type ? "—" : c.id + ".cs")],
-          [t("f.license"), esc(man.license || "—")],
-          [t("f.deps"), esc(depList(man.dependencies))],
-          [t("f.entries"), esc(num(c.entries))],
-          [t("f.scripts"), esc(num(c.scripts))],
-          [t("f.images"), esc(num(c.images))],
-        ])}
-      </div>
-    </div>
-    ${c.csharp ? `<div class="card">
-      <div class="card-h"><span class="grow lbl">${esc(t("pub.csharp"))}</span></div>
-      <div class="card-b">
-        ${kv([
-          [t("cs.status"), `<span class="ok-t">${esc(t("cs." + c.csharp.status))}</span>`],
-          [t("cs.files"), esc(num(c.csharp.files))],
-          [t("cs.lines"), esc(c.csharp.status === "compiled" ? num(c.csharp.lines) : "—")],
-          [t("cs.time"), esc(c.csharp.status === "compiled" ? num(c.csharp.ms) + " ms" : "—")],
-          [t("cs.dll"), esc(c.csharp.dll)],
-        ])}
-        ${(c.csharp.warnings || []).length ? `<ul class="warns">${c.csharp.warnings.map((w) => `<li>${ICON.warn}<span>${esc(w)}</span></li>`).join("")}</ul>` : ""}
-      </div>
-    </div>` : ""}
-    <div class="card">
-      <div class="card-h"><span class="grow lbl">${esc(t("pub.warnings"))}</span><span class="count ${warns.length ? "err" : ""}">${warns.length}</span></div>
-      <div class="card-b">
-        ${warns.length ? `<ul class="warns">${warns.map((w) => `<li>${ICON.warn}<span>${esc(w)}</span></li>`).join("")}</ul>`
-          : `<span class="ok-t">${esc(t("pub.noWarnings"))}</span>`}
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-h"><span class="grow lbl">${esc(t("pub.storeFiles"))}</span><span class="count">${(c.store || []).length}</span></div>
-      <div class="card-b"><ul class="files">${(c.store || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>
-    </div>
-    <div class="card"><div class="card-b">
-      ${canWrite() ? "" : `<p class="note warn-t">${esc(t("pub.needKey"))}</p>`}
-      <div class="actions">
-        <button class="btn" id="discardUpload" data-action>${ICON.x}${esc(t("act.discard"))}</button>
-        <button class="btn" id="dryUpload" data-action="write">${ICON.dry}${esc(t("act.dry"))}</button>
-        ${canPublish ? `<button class="btn primary" id="publishUpload" data-action="write">${ICON.send}${esc(t("act.publish"))}</button>` : ""}
-      </div>
-    </div></div>`;
+      <span class="badge ${esc(c.status)}">${esc(t("pub.status." + c.status))}</span>
+    </div>${note ? `<div class="note" style="margin-bottom:6px">${esc(note)}</div>` : ""}`)}
+    ${pub ? sec(t("pub.compare")) + box(`<table class="cmp">
+      <tr><th></th><th>${esc(t("col.local"))}</th><th>${esc(t("col.published"))}</th></tr>
+      ${row(t("f.version"), esc(c.version), pub.version != null ? esc(pub.version) : null)}
+      ${row(t("f.size"), esc(bytes(c.size)), pub.size != null ? esc(bytes(pub.size)) : null)}
+      ${row(t("f.sha"), `<span class="mono">${esc(String(c.sha256).slice(0, 12))}</span>`, pub.sha256 ? `<span class="mono">${esc(String(pub.sha256).slice(0, 12))}</span>` : null)}
+    </table>`) : ""}
+    ${warns.length ? sec(t("pub.warnings"), `<span class="n">${warns.length}</span>`) + box(`<ul class="plain">${warns.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`) : ""}
+    ${sec(t("pub.package"))}
+    ${box(kv([
+      [t("f.id"), esc(c.id)],
+      [t("f.authors"), esc(c.authors || "—")],
+      [t("f.category"), esc(c.category || "—")],
+      man.license ? [t("f.license"), esc(man.license)] : null,
+      depList(man.dependencies) ? [t("f.deps"), esc(depList(man.dependencies))] : null,
+      gameRange(man.gameVersion) ? [t("f.game"), esc(gameRange(man.gameVersion))] : null,
+      [t("f.entries"), esc(`${num(c.entries)} · ${num(c.scripts)} cs · ${num(c.images)} png`)],
+      [t("f.uid"), `<span class="mono">${esc(c.uid)}</span>`, c.uid],
+      [t("f.sha"), `<span class="mono">${esc(c.sha256)}</span>`, c.sha256],
+    ]))}
+    ${cs ? sec(t("pub.csharp")) + box(kv([
+      [t("sys.status"), `<span class="ok-t">${esc(cs.status === "compiled" ? t("cs.compiled") : cs.status)}</span>`],
+      [t("cs.files"), esc(num(cs.files))],
+      cs.status === "compiled" ? [t("cs.lines"), esc(num(cs.lines))] : null,
+      cs.status === "compiled" ? [t("cs.time"), esc((cs.ms / 1000).toFixed(1) + " s")] : null,
+      [t("cs.dll"), `<span class="mono">${esc(cs.dll)}</span>`],
+    ]) + ((cs.warnings || []).length ? `<ul class="plain">${cs.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "")) : ""}
+    ${(c.store || []).length ? `<details><summary>${esc(t("f.store"))} · ${c.store.length}</summary>${box(`<ul class="plain files">${c.store.map((f) => `<li class="mono">${esc(f)}</li>`).join("")}</ul>`)}</details>` : ""}
+    ${canWrite() ? "" : `<div class="note">${esc(t("pub.needKey"))}</div>`}
+    <div class="actions">
+      <button class="btn" id="discardUpload" data-action>${esc(t("act.discard"))}</button>
+      <button class="btn" id="dryUpload" data-action="write">${esc(t("act.dry"))}</button>
+      ${canPublish ? `<button class="btn primary" id="publishUpload" data-action="write">${ICON.send}${esc(t("act.publish"))}</button>` : ""}
+    </div>`;
   $("discardUpload").onclick = () => { state.upload = null; renderReport(); };
   $("dryUpload").onclick = () => task(t("op.dry", c), "/api/publish-dry", { file: c.file });
   if (canPublish) $("publishUpload").onclick = async () => {
@@ -915,109 +923,80 @@ function renderReport() {
 }
 
 function renderLog() {
-  const fails = state.log.filter((e) => !e.ok).length;
-  const count = $("countConsole");
-  count.textContent = state.log.length;
-  count.classList.toggle("err", fails > 0);
-  if (!state.log.length) { $("logList").innerHTML = `<div class="empty">${esc(t("con.empty"))}</div>`; return; }
-  $("logList").innerHTML = state.log.map((e) => {
-    const out = esc(e.log) + (e.ok ? "" : (e.log ? "\n" : "") + `<span class="e">${esc(t("con.error"))}: ${esc(e.error)}</span>`);
+  const el = $("logList");
+  if (!el) return;
+  if (!state.log.length) { el.innerHTML = `<div class="empty">${esc(t("sys.logEmpty"))}</div>`; return; }
+  el.innerHTML = state.log.map((e) => {
+    const out = esc(e.log) + (e.ok ? "" : (e.log ? "\n" : "") + `<span class="e">${esc(t("sys.error"))}: ${esc(e.error)}</span>`);
     return `<div class="log-entry">
-      <div class="log-head"><span class="dot ${e.ok ? "ok" : "err"}"></span><span class="log-title">${esc(e.title)}</span>
-        <span class="log-meta mono">${esc(clock(e.at))} · ${esc(e.ms)} ms</span></div>
-      <pre class="log">${out || `<span class="faint">${esc(t("con.noOutput"))}</span>`}</pre>
+      <div class="log-head"><span class="dot ${e.ok ? "ok" : "err"}"></span><span class="t">${esc(e.title)}</span>
+        <span class="mono faint">${esc(clock(e.at))} · ${esc(e.ms)} ms</span></div>
+      ${out ? `<pre class="log">${out}</pre>` : ""}
     </div>`;
   }).join("");
 }
 
-function renderLast() {
-  const e = state.log[0];
-  let dot = "", txt = t("last.ready"), meta = "";
-  if (state.running) { dot = "info"; txt = t("last.running", { title: state.running }); }
-  else if (e) { dot = e.ok ? "ok" : "err"; txt = t(e.ok ? "last.ok" : "last.fail", { title: e.title }); meta = `${e.ms} ms`; }
-  $("lastDot").className = "dot " + dot;
-  $("lastTxt").textContent = txt;
-  $("lastMeta").textContent = meta;
-}
-
 function renderSystem() {
   const d = state.data;
-  if (!d) { $("sysInfo").innerHTML = `<div class="empty">—</div>`; return; }
+  const log = sec(t("sys.log"), `<button class="btn sm" id="clearLog">${esc(t("act.clear"))}</button>`) +
+    `<div class="frame" id="logList"></div>`;
+  const langs = `<div class="seg">${["pt", "en"].map((l) =>
+    `<button class="btn sm${l === lang ? " primary" : ""}" data-lang="${l}">${l === "pt" ? "Português" : "English"}</button>`).join("")}</div>`;
+  if (!d) {
+    $("sysInfo").innerHTML = log + sec(t("sys.lang")) + langs;
+    return;
+  }
   const a = d.app, r = d.remote, n = d.traffic, c = d.credential || {};
   const [keyCls, keyTxt] = credentialView(c);
-  const card = (title, body) => `<div class="card"><div class="card-h"><span class="grow lbl">${esc(title)}</span></div><div class="card-b">${body}</div></div>`;
-  const reset = n.quotaReset ? clock(n.quotaReset * 1000) : "—";
   const dc = d.discord || {};
-  const dcButtons = dc.configured
-    ? `<div class="actions"><button class="btn small quiet" data-action data-discord="test">${esc(t("sys.dc.test"))}</button>` +
-      `<button class="btn small" data-action data-discord="retry"${dc.pending ? "" : " disabled"}>${esc(t("sys.dc.retry"))}</button></div>`
-    : "";
-  $("sysInfo").innerHTML =
-    card(t("sys.key"), kv([
+  $("sysInfo").innerHTML = log +
+    sec(t("sys.key")) + box(kv([
       [t("sys.status"), `<span class="${keyCls}-t">${esc(keyTxt)}</span>${c.error ? ` <span class="faint">${esc(c.error)}</span>` : ""}`],
       [t("sys.account"), esc(c.login || "—")],
       [t("sys.write"), c.push === undefined ? "—" : `<span class="${c.push ? "ok" : "err"}-t">${esc(t(c.push ? "yes" : "no"))}</span>`],
-      [t("sys.checked"), esc(clock(c.checkedAt))],
     ])) +
-    card(t("sys.index"), kv([
+    sec(t("sys.index")) + box(kv([
       [t("sys.source"), esc(t(r.source === "api" ? "sys.src.api" : "sys.src.public"))],
-      [t("sys.repo"), esc(c.repo || "—")],
-      [t("sys.branch"), esc(r.branch)],
-      [t("sys.commit"), esc(r.commit || "—"), r.commit],
-      [t("sys.commitDate"), esc(r.commitDate ? new Date(r.commitDate).toLocaleString(locale(), { hour12: false }) : "—")],
-      [t("sys.tree"), esc(r.tree || "—"), r.tree],
-      [t("sys.files"), esc(num(r.files))],
-      [t("sys.indexFormat"), esc(r.format ?? "—")],
-      [t("sys.indexSize"), esc(bytes(r.indexBytes))],
-      [t("sys.loadTime"), esc(r.loadMs + " ms")],
-      [t("sys.fetched"), esc(clock(r.fetchedAt))],
+      [t("sys.commit"), `<span class="mono">${esc((r.commit || "—").slice(0, 12))}</span>`, r.commit],
+      [t("sys.commitDate"), esc(when(r.commitDate))],
       [t("sys.downloads"), esc(num(d.stats && d.stats.total))],
-      [t("sys.statsAt"), esc(d.stats && d.stats.updatedAt ? new Date(d.stats.updatedAt).toLocaleString(locale(), { hour12: false }) : "—")],
+      [t("sys.statsAt"), esc(when(d.stats && d.stats.updatedAt))],
     ])) +
-    card(t("sys.discord"), kv([
+    sec(t("sys.discord")) + box(kv([
       [t("sys.dc.state"), `<span class="${dc.configured ? "ok" : "err"}-t">${esc(t(dc.configured ? "sys.dc.on" : "sys.dc.off"))}</span>`],
-      [t("sys.dc.pending"), esc(num(dc.pending || 0))],
-      [t("sys.dc.error"), esc(dc.error || "—")],
-    ]) + dcButtons) +
-    card(t("sys.net"), kv([
+      dc.configured ? [t("sys.dc.pending"), esc(num(dc.pending || 0))] : null,
+      dc.error ? [t("sys.dc.error"), esc(dc.error)] : null,
+    ]) + (dc.configured ? `<div class="actions" style="margin:6px 0">
+        <button class="btn sm" data-action data-discord="test">${esc(t("sys.dc.test"))}</button>
+        <button class="btn sm" data-action data-discord="retry"${dc.pending ? "" : " disabled"}>${esc(t("sys.dc.retry"))}</button>
+      </div>` : "")) +
+    sec(t("sys.net")) + box(kv([
       [t("sys.requests"), esc(num(n.requests))],
-      [t("sys.sent"), esc(bytes(n.sent))],
-      [t("sys.received"), esc(bytes(n.received))],
+      [t("sys.traffic"), esc(`${bytes(n.sent)} / ${bytes(n.received)}`)],
       [t("sys.latency"), esc(n.latencyMs >= 0 ? n.latencyMs + " ms" : "—")],
       [t("sys.quota"), esc(n.quotaLimit > 0 ? `${num(n.quotaRemaining)} / ${num(n.quotaLimit)}` : "—")],
-      [t("sys.reset"), esc(reset)],
+      [t("sys.reset"), esc(n.quotaReset ? clock(n.quotaReset * 1000) : "—")],
     ])) +
-    card(t("sys.app"), kv([
-      [t("sys.version"), esc(a.version)],
-      [t("sys.build"), esc(a.build)],
-      [t("sys.format"), esc("blVersion " + a.blVersion)],
-      [t("sys.device"), esc(a.device)],
-      [t("sys.android"), esc(a.android)],
-      [t("sys.lang"), esc(t("lang." + lang))],
-    ]));
+    sec(t("sys.app")) + box(kv([
+      [t("sys.version"), esc(`${a.version} · build ${a.build} · bl ${a.blVersion}`)],
+      [t("sys.device"), esc(`${a.device} · Android ${a.android}`)],
+    ])) +
+    sec(t("sys.lang")) + langs;
 }
-
-// ------------------------------------------------------------ ações
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-discord]");
-  if (!b || b.disabled) return;
-  const test = b.dataset.discord === "test";
-  await task(t(test ? "op.dcTest" : "op.dcRetry"), test ? "/api/discord-test" : "/api/discord-retry");
-  await refresh();
-});
 
 function setTab(tab) {
   state.tab = tab;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + tab));
+  $("saveBar").hidden = !state.draft || tab !== "featured";
+  renderHead();
   window.scrollTo(0, 0);
 }
 
-function confirmBox(title, body, info, yes) {
+function confirmBox(title, body, yes) {
   const d = $("confirm");
   $("cfTitle").textContent = title;
   $("cfBody").textContent = body;
-  $("cfInfo").innerHTML = info;
   $("cfYes").textContent = yes;
   return new Promise((resolve) => {
     $("cfYes").onclick = () => { d.close(); resolve(true); };
@@ -1028,54 +1007,84 @@ function confirmBox(title, body, info, yes) {
 }
 
 async function removeMod(uid) {
-  const m = ((state.data && state.data.catalog) || []).find((x) => x.uid === uid);
+  const m = findMod(uid);
   if (!m) return;
   const name = modName(m);
-  const info = kv([[t("f.uid"), esc(m.uid)], [t("f.version"), esc(m.version)], [t("f.tag"), esc(m.tag || "—")]]).replace(/^<dl class="kv">|<\/dl>$/g, "");
-  if (!(await confirmBox(t("rm.title", { name }), t("rm.body"), info, t("rm.confirm")))) return;
+  if (!(await confirmBox(t("rm.title", { name }), t("rm.body"), t("rm.confirm")))) return;
   const r = await task(t("op.remove", { name }), "/api/remove", { uid });
   if (r.ok) {
-    state.open.delete(uid);
+    closeMod();
     await refresh();
   }
 }
 
 async function upload(file) {
   setTab("publish");
-  let data;
-  try {
-    data = await fileBase64(file);
-  } catch (e) {
-    data = "";
-  }
-  const r = await task(t("op.check", { file: file.name }), "/api/upload", { name: file.name, data });
-  state.upload = r.ok ? r.result : null;
+  state.upload = null;
+  state.uploadError = null;
+  state.checking = file.name;
   renderReport();
-  if (!r.ok) setTab("console");
+  const r = await task(t("op.check", { file: file.name }), "/api/upload", { name: file.name });
+  state.checking = null;
+  state.upload = r.ok ? r.result : null;
+  state.uploadError = r.ok ? null : { error: r.error, log: (r.log || "").trim() };
+  renderReport();
 }
 
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("button, [data-open]");
+  if (!el || el.disabled) return;
+  const ds = el.dataset;
+  if (ds.copy !== undefined) {
+    e.stopPropagation();
+    await copyText(ds.copy);
+    el.classList.add("done");
+    el.innerHTML = ICON.check;
+    setTimeout(() => { el.classList.remove("done"); el.innerHTML = ICON.copy; }, 1400);
+  } else if (ds.open) openMod(ds.open);
+  else if (ds.cat !== undefined) { state.category = ds.cat; renderCatalog(); }
+  else if (ds.remove) removeMod(ds.remove);
+  else if (ds.add) editDraft((l) => [...l, ds.add]);
+  else if (ds.drop !== undefined) editDraft((l) => { l.splice(Number(ds.drop), 1); return l; });
+  else if (ds.move) editDraft((l) => {
+    const i = Number(ds.i), j = ds.move === "up" ? i - 1 : i + 1;
+    [l[i], l[j]] = [l[j], l[i]];
+    return l;
+  });
+  else if (ds.discord) {
+    const test = ds.discord === "test";
+    await task(t(test ? "op.dcTest" : "op.dcRetry"), test ? "/api/discord-test" : "/api/discord-retry");
+    await refresh();
+  } else if (ds.lang) {
+    lang = ds.lang;
+    try { localStorage.setItem("bl.lang", lang); } catch { }
+    render();
+  } else if (el.id === "clearLog") {
+    state.log = [];
+    renderLog();
+    renderHead();
+  }
+});
+
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
-document.querySelectorAll("#langSeg button").forEach((b) => (b.onclick = () => {
-  lang = b.dataset.lang;
-  try { localStorage.setItem("bl.lang", lang); } catch { /* sem armazenamento: vale só nesta abertura */ }
-  render();
-}));
 $("syncBtn").onclick = async () => {
   const r = await task(t("op.sync"), "/api/sync");
   if (r.ok) await refresh();
 };
+$("opLine").onclick = () => { if (state.log[0] && !state.log[0].ok) setTab("system"); };
+$("back").onclick = closeMod;
 $("search").oninput = (e) => { state.filter = e.target.value; renderCatalog(); };
+$("featSearch").oninput = (e) => { state.featFilter = e.target.value; renderFeatured(); };
 $("sort").onchange = (e) => { state.sort = e.target.value; renderCatalog(); };
 $("file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) upload(f); };
-$("clearLog").onclick = () => { state.log = []; renderLog(); renderLast(); };
-$("last").onclick = () => setTab("console");
-setInterval(() => {
-  const el = $("syncAgo");
-  if (el && state.data) el.textContent = ago(state.data.remote.fetchedAt);
-}, 5000);
+$("featReset").onclick = () => { state.draft = null; renderFeatured(); renderHead(); };
+$("featSave").onclick = saveFeatured;
+window.addEventListener("popstate", route);
+setInterval(() => { if (!state.running && state.data) renderHead(); }, 5000);
 
 setTab("catalog");
 render();
+route();
 refresh();
 </script>
 </body>

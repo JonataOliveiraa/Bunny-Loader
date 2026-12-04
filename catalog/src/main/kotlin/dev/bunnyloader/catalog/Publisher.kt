@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.URLEncoder
 import java.security.MessageDigest
 
@@ -237,10 +238,10 @@ class Publisher(token: String, private val uploads: File, private val discord: D
 
     // ------------------------------------------------------------ pacote enviado
 
-    fun saveUpload(name: String, base64: String): File {
+    fun saveUpload(name: String, input: InputStream): File {
         val target = uploadFile(name)
         target.parentFile?.mkdirs()
-        target.writeBytes(Base64.decode(base64, Base64.DEFAULT))
+        input.use { source -> target.outputStream().use { source.copyTo(it, 1 shl 16) } }
         return target
     }
 
@@ -370,6 +371,30 @@ class Publisher(token: String, private val uploads: File, private val discord: D
             }
             changes to mods.filter { it.text("uid") != uid }
         }
+    }
+
+    fun feature(uids: List<String>) {
+        val g = gh ?: throw Fail(I18n.tr("sem chave: gere o APK com o tokenmodscsharp.txt", "no access key: build the APK with tokenmodscsharp.txt"))
+        val wanted = uids.distinct()
+        wanted.firstOrNull { !UID.matches(it) }?.let { throw Fail(I18n.tr("uid inválido: $it", "invalid uid: $it")) }
+
+        val current = head ?: loadHead().also { head = it }
+        val names = wanted.map { uid ->
+            val mod = mods(current.index).firstOrNull { it.text("uid") == uid }
+            mod?.obj("manifest")?.text("name") ?: storeManifest(current, uid).text("name") ?: uid
+        }
+        val message = if (names.isEmpty()) "Clear Featured" else "Feature ${names.joinToString(", ")}"
+
+        commitIndex(g, message) { h ->
+            val mods = mods(h.index)
+            wanted.firstOrNull { uid -> mods.none { it.text("uid") == uid } }
+                ?.let { throw Fail(I18n.tr("$it não está no catálogo", "$it is not in the catalog")) }
+            listOf(textEntry(Repo.STORE + FEATURED, PyJson.dump(buildJsonObject {
+                put("format", FORMAT)
+                put("mods", JsonArray(wanted.map(::JsonPrimitive)))
+            }))) to mods
+        }
+        log(I18n.tr("  em destaque: ${names.joinToString(", ").ifEmpty { "(nenhum)" }}", "  featured: ${names.joinToString(", ").ifEmpty { "(none)" }}"))
     }
 
     private fun releaseFor(g: GitHub, pkg: BlPackage, dry: Boolean) {

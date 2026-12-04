@@ -47,8 +47,8 @@ android {
         applicationId = "com.bunnyloader.catalog"
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "1.3.2"
         buildConfigField("String", "EMBEDDED_TOKEN", "\"${hide(embeddedToken)}\"")
         buildConfigField("String", "EMBEDDED_WEBHOOK", "\"${hide(embeddedWebhook)}\"")
         // O Mono do compilador de C# só existe para arm64, como o Bunny Loader.
@@ -111,8 +111,8 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"
 
 // Os ícones e a fonte da página vêm do launcher: copiados a cada build, um lugar só para editar.
 val launcherArt = listOf(
-    "ic_bunny_head", "ic_refresh", "ic_trash", "ic_start", "ic_fechar", "ic_lupa", "ic_folder",
-    "ic_config", "ic_js", "ic_tab_pacotes", "ic_download", "ic_fav_on", "ic_sec_util", "ic_seta_dir",
+    "ic_bunny_menu", "ic_refresh", "ic_trash", "ic_start", "ic_fechar", "ic_lupa", "ic_folder",
+    "ic_config", "ic_tab_pacotes", "ic_download", "ic_fav_on", "ic_seta_dir", "ic_seta_esq", "ic_pegar",
     "spr_loading",
 )
 val syncLauncherArt by tasks.registering(Sync::class) {
