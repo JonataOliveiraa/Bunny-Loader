@@ -9,6 +9,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -17,7 +18,7 @@ import java.util.zip.ZipInputStream
 class Fail(message: String) : Exception(message)
 
 /** Um .bl aberto e conferido com as regras do publish.py (que são as do import do app). */
-class BlPackage(val file: File) {
+class BlPackage(val file: File) : Closeable {
     val bytes: ByteArray = file.readBytes()
     val sha256: String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
     val size: Int = bytes.size
@@ -88,6 +89,8 @@ class BlPackage(val file: File) {
     }
 
     private fun text(key: String): String? = (manifest[key] as? JsonPrimitive)?.contentOrNull
+
+    override fun close() = zip.close()
 
     /** O que a ficha do mod precisa antes de baixar o pacote inteiro. */
     fun storeFiles(): List<String> {

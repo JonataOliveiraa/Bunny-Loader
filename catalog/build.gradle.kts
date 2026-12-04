@@ -47,8 +47,8 @@ android {
         applicationId = "com.bunnyloader.catalog"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
         buildConfigField("String", "EMBEDDED_TOKEN", "\"${hide(embeddedToken)}\"")
         buildConfigField("String", "EMBEDDED_WEBHOOK", "\"${hide(embeddedWebhook)}\"")
         // O Mono do compilador de C# só existe para arm64, como o Bunny Loader.

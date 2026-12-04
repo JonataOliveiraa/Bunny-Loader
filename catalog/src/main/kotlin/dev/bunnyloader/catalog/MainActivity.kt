@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         val publisher = Publisher(Embedded.token(), File(cacheDir, "uploads"),
             Discord(Embedded.webhook(), File(filesDir, "discord-updates.json")),
-            CSharpBuild(CompilerRuntime(applicationContext), File(cacheDir, "csbuild")))
+            CSharpBuild(CompilerRuntime(applicationContext)::build, File(cacheDir, "csbuild")))
 
         web = WebView(this).apply {
             setBackgroundColor(Color.rgb(13, 15, 26))
