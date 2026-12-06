@@ -6,9 +6,15 @@ namespace Terraria.Localization;
 public readonly partial struct LocalizedText
 {
     static readonly Dictionary<(string Key, string Value), GameHandle> Kept = new();
-    public string Format(params object?[] args) => Formatting.Apply(Value ?? "", args);
-    public LocalizedText WithFormatArgs(params object?[] args) => Cached(Key ?? "", Format(args));
+
     public static LocalizedText Literal(string value) => Cached("", value);
+
+    public string Format(params object?[] args) => Formatting.Apply(Value ?? "", args);
+
+    public LocalizedText WithFormatArgs(params object?[] args) => Cached(Key ?? "", Format(args));
+
+    public override string ToString() => Pointer == 0 ? "" : Value ?? "";
+
     static LocalizedText Cached(string key, string value)
     {
         lock (Kept)
