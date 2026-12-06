@@ -1,15 +1,21 @@
+using Microsoft.Xna.Framework;
 using Terraria.ID;
 
 namespace Terraria;
 
-public readonly unsafe partial struct WorldGen
+public readonly partial struct WorldGen
 {
+    public static bool InWorld(int x, int y, int fluff = 0) => TileMemory.InWorld(x, y, fluff);
+
+    public static bool InWorld(Point p, int fluff = 0) => TileMemory.InWorld(p.X, p.Y, fluff);
+
     public static void SpreadInfectionToNearbyTile(int x, int y, int conversionType, int range = 3)
     {
         if (!AllowedToSpreadInfections)
             return;
         if (!Main.hardMode || (NPC.downedPlantBoss && genRand.NextBool(2)))
             return;
+
         bool keepSpreading = true;
         while (keepSpreading)
         {
@@ -39,6 +45,7 @@ public readonly unsafe partial struct WorldGen
         Tile tile = Main.tile[i, j];
         if (tile.type == newType)
             return;
+
         TryConvertingOrKillingTreesAboveIfTheyWouldBecomeInvalid(i, j, newType);
         tile.type = (ushort)newType;
         SquareTileFrame(i, j);
@@ -51,6 +58,7 @@ public readonly unsafe partial struct WorldGen
         Tile tile = Main.tile[i, j];
         if (tile.wall == newType)
             return;
+
         tile.wall = (ushort)newType;
         SquareWallFrame(i, j);
         if (Main.netMode != NetmodeID.SinglePlayer)
