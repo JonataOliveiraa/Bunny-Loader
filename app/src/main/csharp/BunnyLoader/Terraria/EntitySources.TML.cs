@@ -23,9 +23,4 @@ namespace Terraria
 
         public static IEntitySource GetSource_NaturalSpawn() => EntitySource_SpawnNPC.New();
     }
-
-    public readonly partial struct Projectile
-    {
-        public IEntitySource GetSource_FromThis(string? context = null) => EntitySource_Parent.New(this);
-    }
 }
