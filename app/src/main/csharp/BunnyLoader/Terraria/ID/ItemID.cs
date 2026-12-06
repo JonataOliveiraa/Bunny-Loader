@@ -1,4 +1,6 @@
 using System;
+using Terraria.ModLoader;
+using Terraria.ModLoader.Core;
 
 namespace Terraria.ID;
 
@@ -11,6 +13,12 @@ public readonly partial struct ItemID
         static bool[] preHardmodeLikeBossBag = Array.Empty<bool>();
 
         static bool[] disableAutomaticPlaceableDrop = Array.Empty<bool>();
+
+        static bool[] spears = Array.Empty<bool>();
+
+        static bool[] catchingTools = Array.Empty<bool>();
+
+        static bool[] golfClubs = Array.Empty<bool>();
 
         public static bool[] DisableAutomaticPlaceableDrop
         {
@@ -25,8 +33,6 @@ public readonly partial struct ItemID
                 }
             }
         }
-
-        static bool[] spears = Array.Empty<bool>();
 
         public static bool[] Spears
         {
@@ -70,6 +76,49 @@ public readonly partial struct ItemID
                     return preHardmodeLikeBossBag;
                 }
             }
+        }
+
+        public static bool[] CatchingTool
+        {
+            get
+            {
+                ItemExampleHooks.WantCatchingTools();
+                lock (Gate)
+                {
+                    int count = ItemLoader.ItemCount;
+                    if (catchingTools.Length < count) Array.Resize(ref catchingTools, count);
+                    catchingTools[BugNet] = catchingTools[GoldenBugNet] = catchingTools[FireproofBugNet] = true;
+                    return catchingTools;
+                }
+            }
+        }
+
+        public static bool[] IsAGolfClub
+        {
+            get
+            {
+                ItemExampleHooks.WantGolfItems();
+                lock (Gate)
+                {
+                    if (golfClubs.Length < ItemLoader.ItemCount) Array.Resize(ref golfClubs, ItemLoader.ItemCount);
+                    return golfClubs;
+                }
+            }
+        }
+
+        public static readonly ContentTable<SandgunAmmoInfo> SandgunAmmoProjectileData = new(FallingBlockHooks.WantAmmo);
+
+        public sealed class SandgunAmmoInfo
+        {
+            public SandgunAmmoInfo(int ProjectileType, int BonusDamage = 0)
+            {
+                this.ProjectileType = ProjectileType;
+                this.BonusDamage = BonusDamage;
+            }
+
+            public int ProjectileType { get; set; }
+
+            public int BonusDamage { get; set; }
         }
     }
 }
