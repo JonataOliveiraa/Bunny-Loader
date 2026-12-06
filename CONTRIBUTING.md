@@ -18,10 +18,46 @@ welcome.
 - Mods do not go in this repository, apart from the samples in `samples/`.
   Share yours as a package
   ([Sharing your mod](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Sharing-Your-Mod)).
-- Code style: identifiers in English; comments in Portuguese (pt-BR); app
-  text through the translation files in `app/src/main/assets/localization/`
-  ([Translating the app](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Translating-the-App)); logs and messages shown
-  to modders in English. Commit messages in English.
+- Code style: identifiers, logs and messages shown to modders in English;
+  app text through the translation files in `app/src/main/assets/localization/`
+  ([Translating the app](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Translating-the-App)). Commit messages in English.
+
+## Project layout
+
+These rules say where a file goes and how it reads. `tools/lint/layout.py`
+checks rules 1, 3 and 5: run `python tools/lint/layout.py` to check the whole
+tree, or `sh tools/lint/install-hook.sh` once to check what each commit adds
+before it is made. The [Project layout](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Project-Layout) page in the wiki
+shows what each folder holds.
+
+1. **One type, one file, in every language.** The file has the type's name:
+   `NPCLoader.cs`, never `NPCLoader.Draw.cs` or `Player.TML.cs`. A type that
+   grows too big is split into other types with names of their own, not into
+   parts. Two second halves are allowed: generated code outside the source
+   tree (`app/build/generated/csharp/*.g.cs`), and third-party code under
+   another license, which keeps its own file next to ours (FNA's math in
+   `Microsoft/Xna/Framework/FNA/<Type>.cs`, Bunny Loader's constructors and
+   operators in `Microsoft/Xna/Framework/<Type>.cs`).
+2. **A file reads in blocks**, in a fixed order, with a blank line between
+   them: state and registration, setup, then hooks in the order the game calls
+   them. A loader keeps the order of tModLoader's file of the same name, so the
+   two compare side by side. No `#region` and no banner comments.
+3. **The root holds only** the build entry points (the Gradle files and
+   `global.json`), `README`, `LICENSE`, `CONTRIBUTING`, `SECURITY`,
+   `THIRD_PARTY_NOTICES`, the Git files and the top-level folders.
+4. **Local data** (game dumps, tModLoader's source, game assets, test audio)
+   lives under one ignored folder, `local/`.
+5. **Secrets never live inside the repository folder.** Keystores, tokens and
+   webhooks go in `%USERPROFILE%\.bunnyloader\` or in environment variables
+   (`publish.py` reads `BL_GITHUB_TOKEN`).
+6. **Generated code never sits next to hand-written code.** It is generated in
+   the build, or kept in a folder named `generated/`.
+7. **Code that leaves the project leaves the tree.** A tag keeps it, as
+   `js-final` keeps the JavaScript runtime.
+8. **Names are in English.** C# folders follow namespaces and Kotlin folders
+   follow packages; every other folder is lowercase-kebab. A C# or Kotlin file
+   has its type's name, a Python module is snake_case, and scripts and
+   documents are lowercase-kebab.
 
 ## Contributor License Agreement (CLA)
 
@@ -63,3 +99,4 @@ checked will not be merged.
 - Say what you tested and where: MuMu, a real phone (model and Android
   version), and the game version.
 - Keep generated files out unless the change is about them.
+- `python tools/lint/layout.py` passes.

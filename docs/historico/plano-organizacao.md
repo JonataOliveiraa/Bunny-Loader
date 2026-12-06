@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phase 1 is done. The other phases are proposals.
+Status: phases 0 and 1 are done. The other phases are proposals.
 
 ## 1. What the repository holds today
 
@@ -218,8 +218,10 @@ script (phase 0).
 - **R6. Generated code never sits next to hand-written code.** It is generated in the
   build, or kept in a folder named `generated/`.
 - **R7. Code that left the project leaves the tree.** A tag keeps it (`js-final`).
-- **R8. Names**: C# folders follow namespaces (PascalCase), everything else is
-  lowercase-kebab, in English.
+- **R8. Names** are in English. C# folders follow namespaces and Kotlin folders
+  follow packages; every other folder is lowercase-kebab. A C# or Kotlin file has
+  its type's name, a Python module is snake_case, and scripts and documents are
+  lowercase-kebab.
 
 ## 5. Phases
 
