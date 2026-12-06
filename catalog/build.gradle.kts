@@ -13,7 +13,8 @@ val localProps = Properties().apply {
 }
 // Só o token do Bunny-Loader-CSharp-Mods: o _token.txt antigo também abre o repo do app
 // e não deve ir para um APK.
-val embeddedToken = rootProject.file("tokenmodscsharp.txt").takeIf { it.isFile }?.readText()?.trim()
+val secretsDir = File(System.getenv("BL_SECRETS_DIR") ?: "${System.getProperty("user.home")}/.bunnyloader")
+val embeddedToken = secretsDir.resolve("tokenmodscsharp.txt").takeIf { it.isFile }?.readText()?.trim()
     ?.takeIf { it.isNotEmpty() }
     ?: localProps.getProperty("bl.catalogToken", "").trim()
 
@@ -29,7 +30,7 @@ fun tokenMask(size: Int): ByteArray {
 }
 
 // O webhook do canal de avisos do Discord: o mesmo arquivo do discord_updates.py.
-val embeddedWebhook = rootProject.file("bunnyloaderdiscordwebhook.txt").takeIf { it.isFile }
+val embeddedWebhook = secretsDir.resolve("bunnyloaderdiscordwebhook.txt").takeIf { it.isFile }
     ?.readText()?.removePrefix("\uFEFF")?.trim()?.takeIf { it.isNotEmpty() }
     ?: localProps.getProperty("bl.discordWebhook", "").trim()
 

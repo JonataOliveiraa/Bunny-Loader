@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/lib.sh"
 
-KEYSTORE=bunny-upload.keystore
-PROPERTIES=keystore-play.properties
+KEYSTORE_NAME=bunny-upload.keystore
+KEYSTORE="$SECRETS/$KEYSTORE_NAME"
+PROPERTIES="$SECRETS/keystore-play.properties"
+mkdir -p "$SECRETS"
 
 if [[ -e "$KEYSTORE" || -e "$PROPERTIES" ]]; then
     echo "$KEYSTORE or $PROPERTIES already exists; nothing changed" >&2
@@ -17,7 +19,7 @@ PASSWORD=$(openssl rand -hex 24)
     -storepass "$PASSWORD" -keypass "$PASSWORD" 2>/dev/null
 
 (umask 077; cat > "$PROPERTIES" <<EOF
-storeFile=$KEYSTORE
+storeFile=$KEYSTORE_NAME
 storePassword=$PASSWORD
 keyAlias=upload
 keyPassword=$PASSWORD

@@ -57,7 +57,7 @@ python tools/wiki/gameshot.py adb:127.0.0.1:16384 wiki/images/app/packages.webp 
 
 | Script | What it does |
 |---|---|
-| [`init-upload-key.sh`](play/init-upload-key.sh) | Creates the upload key once: `bunny-upload.keystore` and `keystore-play.properties`, both out of Git. Back them up outside the PC. |
+| [`init-upload-key.sh`](play/init-upload-key.sh) | Creates the upload key once: `bunny-upload.keystore` and `keystore-play.properties` in `~/.bunnyloader`, outside the repository folder. Back them up outside the PC. |
 | [`build-aab.sh`](play/build-aab.sh) | Runs `:app:bundleRelease -Pbl.play=true`, writes `out/bunny-loader.aab` (+ `.sha256`) and runs the checks. |
 | [`check-aab.sh`](play/check-aab.sh) | Checks what Play enforces: `bundletool validate`, target SDK, not debuggable, no debug certificate, 16 KB pages, base module download size. Also checks that Unity's files are stored in the base APK. |
 | [`install-aab.sh`](play/install-aab.sh) | Installs the bundle on a connected device as Play would (splits and asset pack), signed with the official key. It installs `com.bunnyloader.potatolabs` signed with the official key, the same package and key as the APK, so it replaces the APK on that device and keeps the data. |
@@ -224,8 +224,8 @@ moment to show up in the app.
 
 The PC manager and `publish.py` can announce catalog changes through a Discord
 webhook. Set `BL_DISCORD_WEBHOOK_URL`, or put the webhook URL in
-`bunnyloaderdiscordwebhook.txt` at the project root. That file is ignored by
-Git. The URL is read only by the local Python process; it is not returned to
+`bunnyloaderdiscordwebhook.txt` in `~/.bunnyloader` (or in `BL_SECRETS_DIR`),
+outside the repository folder. The URL is read only by the local Python process; it is not returned to
 the browser, stored in packages or embedded in the Android apps.
 
 After a successful GitHub push, each affected package gets one English embed:

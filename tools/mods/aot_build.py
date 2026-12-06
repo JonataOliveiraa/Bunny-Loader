@@ -209,7 +209,7 @@ def catalog_tool(store: Path):
     sys.path.insert(0, str(tools))
     import publish
     if not os.environ.get("BL_GITHUB_TOKEN"):
-        token_file = ROOT / "tokenmodscsharp.txt"
+        token_file = Path(os.environ.get("BL_SECRETS_DIR") or Path.home() / ".bunnyloader") / "tokenmodscsharp.txt"
         if token_file.is_file():
             os.environ["BL_GITHUB_TOKEN"] = token_file.read_text(encoding="utf-8").strip()
     return publish

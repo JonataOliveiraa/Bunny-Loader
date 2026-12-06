@@ -14,7 +14,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "bunnyloaderdiscordwebhook.txt"
+SECRETS = Path(os.environ.get("BL_SECRETS_DIR") or Path.home() / ".bunnyloader")
+CONFIG = SECRETS / "bunnyloaderdiscordwebhook.txt"
 STATE = ROOT / "build" / "discord-updates.json"
 REPOSITORY = "https://github.com/JonataOliveiraa/Bunny-Loader-Mods"
 RAW = "https://raw.githubusercontent.com/JonataOliveiraa/Bunny-Loader-Mods"

@@ -10,7 +10,7 @@ da linha de comando: a página é só outro jeito de chamar os dois.
 O servidor só atende este computador (127.0.0.1) e só aceita pedido que traga
 a chave sorteada nesta execução, que vai embutida na página. Um site aberto em
 outra aba não consegue publicar nada em seu nome. O token do GitHub vem de
-bunnyloadermodstoken.txt na raiz (ou do antigo _token.txt, ou de
+bunnyloadermodstoken.txt em ~/.bunnyloader (ou do antigo _token.txt, ou de
 bl.catalogToken=... no local.properties), todos fora do Git e o mesmo que o APK
 do catálogo embute, ou de BL_GITHUB_TOKEN; nunca passa pela página.
 """
@@ -197,7 +197,7 @@ def token_info() -> dict:
     global TOKEN_INFO
     if not publish.has_token():
         TOKEN_INFO = None
-        return {"set": False, "hint": "ponha o token em bunnyloadermodstoken.txt e reabra"}
+        return {"set": False, "hint": f"ponha o token em {publish.SECRETS / 'bunnyloadermodstoken.txt'} e reabra"}
     if TOKEN_INFO is None:
         source = TOKEN_SOURCE
         try:
@@ -265,7 +265,7 @@ def check_upload(path: Path) -> dict:
 
 def require_token() -> None:
     if not publish.has_token():
-        raise publish.Fail("sem token: ponha o token em _token.txt e reabra")
+        raise publish.Fail(f"sem token: ponha o token em {publish.SECRETS / 'bunnyloadermodstoken.txt'} e reabra")
 
 
 def publish_sample(folder: str) -> None:

@@ -24,8 +24,8 @@ capa e descrição de cada mod só quando eles aparecem na tela.
 
 O app lê tudo anonimamente (app/.../mods/RemoteCatalog.kt). Só publicar pede
 token: um fine-grained token com "Contents: Read and write" só no Bunny-Loader-Mods,
-em BL_GITHUB_TOKEN (ou GITHUB_TOKEN) ou no arquivo bunnyloadermodstoken.txt da
-raiz (fora do Git). Ele fica no PC; nunca vai para o app.
+em BL_GITHUB_TOKEN (ou GITHUB_TOKEN) ou no arquivo bunnyloadermodstoken.txt de
+~/.bunnyloader (ou de BL_SECRETS_DIR), fora da pasta do repositório. Ele fica no PC; nunca vai para o app.
 
 A ordem é Release primeiro, índice depois: se o push do índice falhar, rodar
 de novo reaproveita a Release (o sha256 confere) e só refaz o índice.
@@ -58,6 +58,7 @@ REPO = "Bunny-Loader-Mods"
 NOREPLY_EMAIL = "122224076+JonataOliveiraa@users.noreply.github.com"
 BRANCH = "main"
 ROOT = Path(__file__).resolve().parents[2]
+SECRETS = Path(os.environ.get("BL_SECRETS_DIR") or Path.home() / ".bunnyloader")
 WORKTREE = ROOT / "build" / "mods-repo"
 API = f"https://api.github.com/repos/{OWNER}/{REPO}"
 UPLOADS = f"https://uploads.github.com/repos/{OWNER}/{REPO}"
@@ -251,13 +252,13 @@ def set_token(value: str | None) -> None:
     _token = (value or "").strip() or None
 
 
-# Os arquivos de token na raiz, fora do Git: o do catálogo primeiro, o antigo de reserva.
+# Os arquivos de token em SECRETS, fora do repositório: o do catálogo primeiro, o antigo de reserva.
 TOKEN_FILES = ("bunnyloadermodstoken.txt", "_token.txt")
 
 
 def file_token() -> str:
     for name in TOKEN_FILES:
-        f = ROOT / name
+        f = SECRETS / name
         if f.is_file() and f.read_text(encoding="utf-8").strip():
             return f.read_text(encoding="utf-8").strip()
     return ""

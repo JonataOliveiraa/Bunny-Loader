@@ -6,6 +6,7 @@ BUNDLETOOL_VERSION=1.18.3
 BUNDLETOOL_SHA256=a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 BUNDLETOOL_JAR="build/bundletool/bundletool-all-$BUNDLETOOL_VERSION.jar"
 WORK_DIR=build/play
+SECRETS="${BL_SECRETS_DIR:-$HOME/.bunnyloader}"
 
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Android/Android Studio/jbr}"
 JAVA="$JAVA_HOME/bin/java"

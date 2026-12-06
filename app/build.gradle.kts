@@ -30,15 +30,17 @@ val discordAppId = (project.findProperty("bl.discordAppId") as String?)?.trim()?
 val hasGameFont = file("src/main/res/font/bunny.ttf").isFile
 val fontDir = file(if (hasGameFont) "src/main/res/font" else "src/fontFallback/res/font")
 
-// A chave do APK de release fica fora do Git: keystore.properties na raiz
+// A chave do APK de release fica fora da pasta do repositório: keystore.properties
+// em ~/.bunnyloader (ou em BL_SECRETS_DIR), com storeFile relativo a essa pasta
 // (storeFile, storePassword, keyAlias, keyPassword; modelo em
-// keystore.properties.example) ou as variáveis BL_RELEASE_STORE_FILE,
+// app/keystore.properties.example) ou as variáveis BL_RELEASE_STORE_FILE,
 // BL_RELEASE_STORE_PASSWORD, BL_RELEASE_KEY_ALIAS e BL_RELEASE_KEY_PASSWORD.
 // Sem nenhuma, o assembleRelease sai sem assinatura, como antes; com só parte
 // delas, o build para em vez de soltar um APK que não instala.
+val secretsDir = File(System.getenv("BL_SECRETS_DIR") ?: "${System.getProperty("user.home")}/.bunnyloader")
 val releaseKeys: Map<String, String>? = run {
     val props = Properties()
-    val file = rootProject.file(if (playBuild) "keystore-play.properties" else "keystore.properties")
+    val file = secretsDir.resolve(if (playBuild) "keystore-play.properties" else "keystore.properties")
     if (playBuild && !file.isFile) throw GradleException(
         "upload key missing: run tools/play/init-upload-key.sh")
     if (file.isFile) file.inputStream().use { props.load(it) }
@@ -53,7 +55,7 @@ val releaseKeys: Map<String, String>? = run {
         missing.size == keys.size -> null
         missing.isNotEmpty() -> throw GradleException(
             "assinatura de release incompleta: falta ${missing.joinToString()} " +
-                "(keystore.properties ou BL_RELEASE_*)")
+                "(${file.path} ou BL_RELEASE_*)")
         else -> keys.mapValues { it.value!! }
     }
 }
@@ -209,7 +211,7 @@ android {
     signingConfigs {
         if (releaseKeys != null) {
             create("release") {
-                storeFile = rootProject.file(releaseKeys.getValue("storeFile"))
+                storeFile = secretsDir.resolve(releaseKeys.getValue("storeFile"))
                 storePassword = releaseKeys.getValue("storePassword")
                 keyAlias = releaseKeys.getValue("keyAlias")
                 keyPassword = releaseKeys.getValue("keyPassword")
