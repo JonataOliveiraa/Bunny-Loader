@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,19 +22,24 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.AnnotatedString
@@ -560,10 +564,11 @@ fun parseHexColor(s: String?): Color? {
  * bloco seguinte (o parágrafo, a lista, um `::: group` com vários).
  */
 @Composable
-fun MarkdownView(blocks: List<MdBlock>, ctx: MdContext, modifier: Modifier = Modifier) {
+fun MarkdownView(blocks: List<MdBlock>, ctx: MdContext, modifier: Modifier = Modifier, progressive: Boolean = false) {
+    val shown = if (progressive) rememberShownBlocks(blocks) else blocks.size
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var i = 0
-        while (i < blocks.size) {
+        while (i < shown) {
             val b = blocks[i]
             val next = blocks.getOrNull(i + 1)
             if (b is MdBlock.Image && b.attrs.float != null && next != null) {
@@ -576,6 +581,21 @@ fun MarkdownView(blocks: List<MdBlock>, ctx: MdContext, modifier: Modifier = Mod
         }
     }
 }
+
+@Composable
+private fun rememberShownBlocks(blocks: List<MdBlock>): Int {
+    var shown by remember(blocks) { mutableIntStateOf(minOf(blocks.size, FIRST_BLOCKS)) }
+    LaunchedEffect(blocks) {
+        while (shown < blocks.size) {
+            withFrameNanos { }
+            shown = minOf(blocks.size, shown + BLOCKS_PER_FRAME)
+        }
+    }
+    return shown
+}
+
+private const val FIRST_BLOCKS = 4
+private const val BLOCKS_PER_FRAME = 2
 
 /**
  * A imagem num lado e o bloco no outro. A largura da imagem é a do `{...}`
@@ -657,9 +677,10 @@ private fun MdContext.copyStyle(style: MdStyle) = MdContext(style, image, sprite
 /**
  * Texto com marcação, com o contorno preto do PixelText.
  *
- * As cinco cópias precisam do MESMO layout, então todas levam as mesmas
- * marcas que mudam medida (negrito, itálico, código, os espaços das imagens);
- * só a de cima leva cor, fundo, imagem e link.
+ * O contorno (um texto desenhado quatro vezes) e o de cima precisam do MESMO
+ * layout, então os dois levam as mesmas marcas que mudam medida (negrito,
+ * itálico, código, os espaços das imagens); só o de cima leva cor, fundo,
+ * imagem e link.
  */
 @Composable
 fun MdText(
@@ -711,11 +732,13 @@ fun MdText(
     val fill = if (LocalMdCenter.current) Modifier.fillMaxWidth() else Modifier
 
     Box(modifier.then(fill)) {
-        for ((dx, dy) in MD_OUTLINE) {
-            Text(outline, color = Bl.Ink, fontFamily = PixelFont, fontSize = size.sp,
-                inlineContent = inlineBlank, textAlign = align,
-                modifier = fill.offset(dx.dp, dy.dp))
-        }
+        Text(outline, color = Bl.Ink, fontFamily = PixelFont, fontSize = size.sp,
+            inlineContent = inlineBlank, textAlign = align,
+            modifier = fill.drawWithContent {
+                for ((dx, dy) in MD_OUTLINE) {
+                    translate(dx.dp.toPx(), dy.dp.toPx()) { this@drawWithContent.drawContent() }
+                }
+            })
         Text(painted, color = color, fontFamily = PixelFont, fontSize = size.sp,
             inlineContent = inline, textAlign = align, modifier = fill)
     }

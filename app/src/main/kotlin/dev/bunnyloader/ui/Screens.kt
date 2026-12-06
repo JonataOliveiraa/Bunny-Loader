@@ -146,10 +146,9 @@ fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
                     PixelText(tr("MostDownloadedDescription"), size = Ts.Small, color = Bl.TextDim,
                         modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
                 }
-                for ((i, e) in popular.withIndex()) {
+                for (e in popular) {
                     ModRow(e, shell.catalog, { onOpen(e.uid) }, Modifier.padding(bottom = 8.dp),
-                        downloads = counts[e.uid],
-                        besideIcon = if (ranked) ({ RankBadge(i + 1) }) else null) {
+                        downloads = counts[e.uid]) {
                         StoreStatusTag(e, shell)
                     }
                 }

@@ -2,8 +2,14 @@ package dev.bunnyloader.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateValue
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -55,6 +61,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.mods.Author
@@ -63,6 +71,7 @@ import dev.bunnyloader.mods.PackTheme
 import dev.bunnyloader.mods.formatDate
 import dev.bunnyloader.mods.formatSize
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -84,7 +93,7 @@ fun ModDetail(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
 private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
     val catalog = shell.catalog
     // Mod online: a ficha (descrição, autores, imagens) só desce agora.
-    entry.remote?.let { mod -> LaunchedEffect(entry.uid) { shell.requestRemoteFiles(entry.uid, mod.files) } }
+    entry.remote?.let { LaunchedEffect(entry.uid) { shell.requestStorePage(entry.uid) } }
     val m = entry.manifest
     val uriHandler = LocalUriHandler.current
     val style = remember(m.theme) {
@@ -107,7 +116,9 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
             openUrl = { url -> runCatching { uriHandler.openUri(url) } },
         )
     }
-    val pages = rememberPages(entry, catalog)
+    val pageSet = rememberPages(entry, catalog)
+    val pages = pageSet?.pages ?: listOf(Page.Description(emptyList()))
+    val loading = pageSet == null || (pageSet.texts.waiting && entry.uid !in shell.storeFailures)
     // Ícone, capa e a vitrine, nessa ordem: o visualizador abre em qualquer um
     // e desliza pelos outros.
     val media = LocalRemoteMedia.current(entry)
@@ -138,7 +149,8 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Header(entry, shell, ctx, buttons, onBack, onOpenPicture = ::open)
 
-            if (pages.size > 1) {
+            val tabs = !loading && pages.size > 1
+            if (tabs) {
                 TabStrip(pages.map { it.title }, selected, style,
                     Modifier.onGloballyPositioned { tabsTop = it.positionInParent().y.roundToInt() },
                 ) { tab = it }
@@ -146,20 +158,22 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
             val page = pages[selected]
             Column(
                 Modifier.padding(horizontal = EdgePad)
-                    .padding(top = if (pages.size > 1) 0.dp else 10.dp)
+                    .padding(top = if (tabs) 0.dp else 10.dp)
                     .pixelPanel(fill = style.panel, corner = PixelCorner.LARGE).padding(12.dp)
                     .fillMaxWidth(),
             ) {
-                key(selected) {
+                if (loading) {
+                    PageLoading()
+                } else key(selected) {
                     when (page) {
                         is Page.Description -> {
-                            MarkdownView(page.blocks, ctx)
+                            MarkdownView(page.blocks, ctx, progressive = true)
                             Previews(media.previews, catalog, mediaVersion, onOpen = ::open)
                         }
                         is Page.Changelog -> ChangelogView(page.blocks, m.version, ctx)
                         is Page.License -> LicenseView(m.license, page.blocks, ctx)
                         is Page.Credits -> CreditsView(entry, catalog, ctx)
-                        is Page.Custom -> MarkdownView(page.blocks, ctx)
+                        is Page.Custom -> MarkdownView(page.blocks, ctx, progressive = true)
                     }
                 }
             }
@@ -256,37 +270,97 @@ private sealed class Page(private val sourceTitle: String) {
  * `description.md`, sai do `description` do manifesto, e sem ele do
  * `summary` da língua ativa); as outras só aparecem se o arquivo existir.
  */
+private class PageSet(val texts: PageTexts, val pages: List<Page>)
+
+private data class PageTexts(
+    val description: String,
+    val changelog: String?,
+    val license: String?,
+    val custom: List<Pair<String, String>>,
+    val waiting: Boolean,
+)
+
 @Composable
-private fun rememberPages(entry: Catalog.Entry, catalog: Catalog): List<Page> {
+private fun rememberPages(entry: Catalog.Entry, catalog: Catalog): PageSet? {
     val language = UiLocalization.language
     val media = LocalRemoteMedia.current(entry)
+    var set by remember { mutableStateOf<PageSet?>(null) }
     // A chegada do Markdown remoto e a troca de idioma invalidam a mesma leitura.
-    return key(media, catalog, language) {
-        val pages by produceState<List<Page>>(listOf(Page.Description(emptyList())), media, catalog, language) {
-            value = withContext(MediaDispatcher) { readPages(media, catalog, language) }
+    LaunchedEffect(media, catalog, language) {
+        val previous = set?.texts
+        val next = withContext(MediaDispatcher) {
+            val texts = readPageTexts(media, catalog, language)
+            if (texts == previous) null else PageSet(texts, parsePages(texts, media.manifest))
         }
-        pages
+        if (next != null) set = next
+    }
+    return set
+}
+
+private fun readPageTexts(entry: Catalog.Entry, catalog: Catalog, language: String): PageTexts {
+    val m = entry.manifest
+    val read = { rel: String -> catalog.readText(entry, rel) }
+    return PageTexts(
+        description = dev.bunnyloader.mods.readModDescription(m, language, read),
+        changelog = dev.bunnyloader.mods.readModChangelog(language, read),
+        license = read(Catalog.LICENSE),
+        custom = m.pages.filter { it.title.isNotBlank() }.mapNotNull { p -> read(p.file)?.let { p.title to it } },
+        waiting = entry.remote?.files.orEmpty().any { it.endsWith(".md", ignoreCase = true) && !catalog.exists(entry, it) },
+    )
+}
+
+private fun parsePages(texts: PageTexts, m: dev.bunnyloader.mods.ModManifest): List<Page> = buildList {
+    add(Page.Description(Markdown.parse(texts.description)))
+    texts.changelog?.let { add(Page.Changelog(Markdown.parse(it))) }
+    if (texts.license != null || m.license.isNotBlank()) {
+        add(Page.License(texts.license?.let(Markdown::parse).orEmpty()))
+    }
+    if (m.credits.isNotEmpty()) add(Page.Credits())
+    for ((title, text) in texts.custom) add(Page.Custom(title, Markdown.parse(text)))
+}
+
+@Composable
+private fun PageLoading() {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_DELAY_MS)
+        visible = true
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (visible) {
+            LoadingSprite(32.dp)
+            PixelText(tr("LoadingModPage"), size = Ts.Small, color = Bl.TextDim,
+                modifier = Modifier.padding(start = 10.dp))
+        }
     }
 }
 
-private fun readPages(entry: Catalog.Entry, catalog: Catalog, language: String): List<Page> {
-    val m = entry.manifest
-    return buildList {
-        val description = dev.bunnyloader.mods.readModDescription(m, language) { catalog.readText(entry, it) }
-        add(Page.Description(Markdown.parse(description)))
-        dev.bunnyloader.mods.readModChangelog(language) { catalog.readText(entry, it) }
-            ?.let { add(Page.Changelog(Markdown.parse(it))) }
-        val license = catalog.readText(entry, Catalog.LICENSE)
-        if (license != null || m.license.isNotBlank()) {
-            add(Page.License(license?.let(Markdown::parse).orEmpty()))
-        }
-        if (m.credits.isNotEmpty()) add(Page.Credits())
-        for (p in m.pages) {
-            if (p.title.isBlank()) continue
-            catalog.readText(entry, p.file)?.let { add(Page.Custom(p.title, Markdown.parse(it))) }
-        }
+@Composable
+private fun LoadingSprite(size: Dp) {
+    val strip = pixelImage(R.drawable.spr_loading)
+    val frames = (strip.height / strip.width).coerceAtLeast(1)
+    val frame by rememberInfiniteTransition(label = "loading").animateValue(
+        0, frames, Int.VectorConverter,
+        infiniteRepeatable(tween(frames * LOADING_FRAME_MS, easing = LinearEasing)), label = "frame",
+    )
+    Canvas(Modifier.size(size)) {
+        val side = strip.width
+        drawImage(
+            strip,
+            srcOffset = IntOffset(0, frame.coerceIn(0, frames - 1) * side),
+            srcSize = IntSize(side, side),
+            dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+            filterQuality = FilterQuality.None,
+        )
     }
 }
+
+private const val LOADING_DELAY_MS = 250L
+private const val LOADING_FRAME_MS = 125
 
 // -------------------------------- topo --------------------------------
 
@@ -616,7 +690,7 @@ private fun LicenseView(name: String, blocks: List<MdBlock>, ctx: MdContext) {
             PixelText(tr("PackageMissingLicense"),
                 size = Ts.Small, color = Bl.TextMuted)
         } else {
-            MarkdownView(blocks, ctx)
+            MarkdownView(blocks, ctx, progressive = true)
         }
     }
 }

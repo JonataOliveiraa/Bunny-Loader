@@ -437,16 +437,31 @@ class Shell(context: Context) {
      * o ícone quando o cartão entra na tela, a capa no destaque, tudo quando a
      * ficha abre. O que já está no cache, ou já está a caminho, não pede de novo.
      */
-    fun requestRemoteFiles(uid: String, rels: List<String>) {
+    fun requestRemoteFiles(uid: String, rels: List<String>) = fetchRemoteFiles(uid, rels) {}
+
+    var storeFailures by mutableStateOf(emptySet<String>())
+        private set
+
+    fun requestStorePage(uid: String) {
+        val mod = remote.firstOrNull { it.uid == uid }?.remote ?: return
+        val (texts, media) = mod.files.partition { it.endsWith(".md", ignoreCase = true) || it in Catalog.MANIFESTS }
+        fetchRemoteFiles(uid, texts) { fetchRemoteFiles(uid, media) {} }
+    }
+
+    private fun fetchRemoteFiles(uid: String, rels: List<String>, then: () -> Unit) {
         val entry = remote.firstOrNull { it.uid == uid } ?: return
         val mod = entry.remote ?: return
         val prefix = "$uid|${mod.download.sha256}|"
         val missing = rels.distinct().filter {
             it in mod.files && prefix + it !in filesLoaded && prefix + it !in filesInFlight
         }
-        if (missing.isEmpty()) return
+        if (missing.isEmpty()) {
+            then()
+            return
+        }
         val keys = missing.map { prefix + it }
         filesInFlight.addAll(keys)
+        storeFailures = storeFailures - uid
         scope.launch {
             try {
                 val fresh = withContext(Dispatchers.IO) {
@@ -455,11 +470,15 @@ class Shell(context: Context) {
                 if (fresh != null) {
                     remoteMedia.publish(fresh)
                     filesLoaded.addAll(keys)
+                    then()
+                } else {
+                    storeFailures = storeFailures + uid
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // A later visit can retry a failed storefront request.
+                storeFailures = storeFailures + uid
             } finally {
                 filesInFlight.removeAll(keys.toSet())
             }

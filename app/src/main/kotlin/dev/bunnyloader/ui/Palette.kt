@@ -80,11 +80,6 @@ object Bl {
     val Discord = Color(0xFF5865F2)
     val DiscordDeep = Color(0xFF3B44A8)
     val DiscordText = Color(0xFFE3E6FF)
-
-    /** As três primeiras posições de Populares. */
-    val Gold = Color(0xFFB8902C)
-    val Silver = Color(0xFF8790A8)
-    val Bronze = Color(0xFF9C5F32)
 }
 
 private val BunnyFont = FontFamily(Font(R.font.bunny))

@@ -291,26 +291,6 @@ fun DownloadCount(count: Long, modifier: Modifier = Modifier, color: Color = Bl.
     }
 }
 
-/** A posição em Populares: ouro, prata e bronze nas três primeiras. */
-@Composable
-fun RankBadge(position: Int, modifier: Modifier = Modifier) {
-    val fill = when (position) {
-        1 -> Bl.Gold
-        2 -> Bl.Silver
-        3 -> Bl.Bronze
-        else -> Bl.TitleFill
-    }
-    val description = tr("Rank", position)
-    Box(
-        modifier.padding(end = 8.dp).size(30.dp)
-            .pixelPanel(fill = fill)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        PixelText("$position", size = Ts.Item, color = Bl.Text)
-    }
-}
-
 /**
  * Mods, Texturas e Fontes: as três listas do launcher, como as abas da ficha
  * de um mod. Cada aba mostra quantos pacotes tem; a vazia continua tocável
