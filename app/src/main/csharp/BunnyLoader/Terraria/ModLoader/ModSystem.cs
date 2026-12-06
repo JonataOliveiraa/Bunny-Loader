@@ -7,15 +7,24 @@ using Terraria.Graphics;
 using Terraria.IO;
 using Terraria.Localization;
 using Terraria.Map;
+using Terraria.ModLoader.Core;
 using Terraria.ModLoader.IO;
+using Terraria.UI;
+using Terraria.WorldBuilding;
 
 namespace Terraria.ModLoader;
 
-public abstract partial class ModSystem : ModType
+public abstract class ModSystem : ModType
 {
     protected sealed override void Register() => SystemLoader.Add(this);
 
     public sealed override void SetupContent() => SetStaticDefaults();
+
+    protected override void InitTemplateInstance()
+    {
+        base.InitTemplateInstance();
+        WorldGenHooks.Install(GetType());
+    }
 
     public virtual void OnModLoad() { }
 
@@ -55,6 +64,21 @@ public abstract partial class ModSystem : ModType
 
     public virtual string WorldCanBePlayedRejectionMessage(PlayerFileData playerData, WorldFileData worldData) =>
         $"The selected character {playerData.Name} cannot enter the selected world {worldData.Name}";
+
+    public virtual void PreWorldGen() { }
+
+    public virtual void ModifyWorldGenTasks(List<GenPass> tasks) { }
+
+    public virtual void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight)
+    {
+        double previousWeight = WorldGenHooks.WeightOf(tasks);
+        ModifyWorldGenTasks(tasks);
+        totalWeight += WorldGenHooks.WeightOf(tasks) - previousWeight;
+    }
+
+    public virtual void PostWorldGen() { }
+
+    public virtual void ModifyHardmodeTasks(List<GenPass> list) { }
 
     public virtual void PreUpdateEntities() { }
 
@@ -116,13 +140,15 @@ public abstract partial class ModSystem : ModType
 
     public virtual void PostDrawTiles() { }
 
-    public virtual void ModifyInterfaceLayers(List<Terraria.UI.GameInterfaceLayer> layers) { }
+    public virtual void ModifyInterfaceLayers(List<GameInterfaceLayer> layers) { }
 
     public virtual void PostDrawInterface(SpriteBatch spriteBatch) { }
 
     public virtual void PreDrawMapIconOverlay(IReadOnlyList<IMapLayer> layers, MapOverlayDrawContext mapOverlayDrawContext) { }
 
     public virtual void PostDrawFullscreenMap(ref string mouseText) { }
+
+    public virtual void ModifyGameTipVisibility(IReadOnlyList<GameTipData> gameTips) { }
 
     public virtual void NetSend(BinaryWriter writer) { }
 
