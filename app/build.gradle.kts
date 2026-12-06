@@ -99,7 +99,9 @@ android {
             versionCode = (System.currentTimeMillis() / 60_000).toInt()
         }
         manifestPlaceholders["appLabel"] = if (benchBuild) "Bunny Loader Bench" else "@string/app_name"
-        manifestPlaceholders["editorPermission"] = "com.bunnyloader.potatolabs.permission.EDITOR"
+        manifestPlaceholders["editorPermission"] =
+            if (playBuild) "com.bunnyloader.potatolabs.play.permission.EDITOR"
+            else "com.bunnyloader.potatolabs.permission.EDITOR"
         buildConfigField("boolean", "BENCH", benchBuild.toString())
         buildConfigField("long", "DISCORD_APP_ID", "${if (discordSdk.isFile) discordAppId else 0L}L")
 
