@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using BunnyLoader;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,7 +10,7 @@ using Terraria.ModLoader.Core;
 
 namespace Terraria.ModLoader;
 
-public static unsafe partial class WallLoader
+public static unsafe class WallLoader
 {
     static ModWall?[] walls = new ModWall?[WallID.Count];
 
@@ -21,17 +22,13 @@ public static unsafe partial class WallLoader
 
     internal static readonly List<ModWall> Animated = new();
 
+    internal static readonly List<GlobalWall> Globals = new();
+
+    internal static readonly ConversionTable Conversions = new();
+
     public static int WallCount => Math.Max((int)WallID.Count, walls.Length);
 
     public static ModWall? GetWall(int type) => (uint)type < (uint)walls.Length ? walls[type] : null;
-
-    public static bool CanExplode(int i, int j, int type)
-    {
-        foreach (GlobalWall global in Globals)
-            if (!global.CanExplode(i, j, type))
-                return false;
-        return GetWall(type)?.CanExplode(i, j) ?? true;
-    }
 
     internal static void Register(ModWall wall)
     {
@@ -63,7 +60,13 @@ public static unsafe partial class WallLoader
         WallHooks.Register(wall);
     }
 
-    [System.Runtime.InteropServices.UnmanagedCallersOnly]
+    internal static void Register(GlobalWall wall)
+    {
+        Globals.Add(wall);
+        WallHooks.Register(wall);
+    }
+
+    [UnmanagedCallersOnly]
     static void Installed(int first, int last)
     {
         for (int i = first; i <= last; i++)
@@ -79,14 +82,6 @@ public static unsafe partial class WallLoader
                 ItemHooks.Report(wall.FullName + ".SetStaticDefaults", e);
             }
         }
-    }
-
-    internal static readonly List<GlobalWall> Globals = new();
-
-    internal static void Register(GlobalWall wall)
-    {
-        Globals.Add(wall);
-        WallHooks.Register(wall);
     }
 
     internal static void AddMapEntry(ModWall wall, Color color, LocalizedText name)
@@ -109,6 +104,7 @@ public static unsafe partial class WallLoader
     {
         if (wallTypeToItemType.TryGetValue(wall.Type, out int item))
             return item;
+
         if (placedBy == null)
         {
             placedBy = new Dictionary<int, int>();
@@ -122,5 +118,66 @@ public static unsafe partial class WallLoader
         }
 
         return placedBy.GetValueOrDefault(wall.Type);
+    }
+
+    public static bool CanExplode(int i, int j, int type)
+    {
+        foreach (GlobalWall global in Globals)
+            if (!global.CanExplode(i, j, type))
+                return false;
+        return GetWall(type)?.CanExplode(i, j) ?? true;
+    }
+
+    public delegate bool ConvertWall(int i, int j, int type, int conversionType);
+
+    public static void RegisterConversion(int wallType, int conversionType, ConvertWall conversionDelegate) =>
+        Conversions.Add(wallType, conversionType, (i, j, type, conversion) => conversionDelegate(i, j, type, conversion));
+
+    public static void RegisterConversion(int wallType, int conversionType, int toType) =>
+        RegisterConversion(wallType, conversionType, (i, j, type, conversion) =>
+        {
+            WorldGen.ConvertWall(i, j, toType);
+            return false;
+        });
+
+    public static void RegisterSimpleConversion(int wallType, int conversionType, int toType, bool purification = true)
+    {
+        RegisterConversion(wallType, conversionType, toType);
+        RegisterConversionFallback(toType, wallType, conversionType);
+        if (!purification)
+            return;
+
+        RegisterConversion(toType, BiomeConversionID.Purity, wallType);
+        RegisterConversion(toType, BiomeConversionID.PurificationPowder, wallType);
+    }
+
+    public static void RegisterConversionFallback(int wallType, int fallbackType, params int[] exceptForConversionTypes) =>
+        Conversions.AddFallback(wallType, fallbackType, exceptForConversionTypes);
+
+    public static void SetConversionFallback(int wallType, int conversionType, int fallbackType) =>
+        Conversions.SetFallback(wallType, conversionType, fallbackType);
+
+    public static bool TryGetConversionFallback(int wallType, int conversionType, out int fallbackType) =>
+        Conversions.TryGetFallback(wallType, conversionType, out fallbackType);
+
+    public static bool Convert(int i, int j, int conversionType)
+    {
+        using var depth = new TileConversionHooks.Depth();
+        Tile tile = Main.tile[i, j];
+        int type = tile.wall;
+        if (!Conversions.Run(i, j, type, conversionType))
+            return false;
+
+        GetWall(type)?.Convert(i, j, conversionType);
+        if (tile.wall == type && TryGetConversionFallback(type, conversionType, out int fallback))
+        {
+            tile.wall = (ushort)fallback;
+            WorldGen.Convert(i, j, conversionType, tiles: false);
+            if (tile.wall == fallback)
+                tile.wall = (ushort)type;
+            return false;
+        }
+
+        return tile.wall == type;
     }
 }
