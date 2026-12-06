@@ -1,20 +1,22 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using BunnyLoader;
 using BunnyLoader.Interop;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria.GameContent;
-using Terraria.Localization;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader.Core;
 using Terraria.ObjectData;
 
 namespace Terraria.ModLoader;
 
-public static unsafe partial class TileLoader
+public static unsafe class TileLoader
 {
     static uint[] methods = new uint[TileID.Count];
 
@@ -28,142 +30,49 @@ public static unsafe partial class TileLoader
 
     static readonly List<ModTile> animated = new();
 
+    static bool[] emitters = Array.Empty<bool>();
+
     static bool subscribed, ready, randomUpdates;
+
+    internal static readonly ConversionTable Conversions = new();
 
     internal static readonly string[][] Events =
     {
-        new[]
-        {
-            "KillTile"
-        },
-        new[]
-        {
-            "CanKillTile"
-        },
-        new[]
-        {
-            "CanPlace"
-        },
-        new[]
-        {
-            "PlaceInWorld"
-        },
-        new[]
-        {
-            "NumDust"
-        },
-        new[]
-        {
-            "CreateDust"
-        },
-        new[]
-        {
-            "CanDrop",
-            "Drop",
-            "GetItemDrops"
-        },
-        new[]
-        {
-            "HitWire",
-            "PreHitWire"
-        },
-        new[]
-        {
-            "RandomUpdate"
-        },
-        new[]
-        {
-            "NearbyEffects"
-        },
-        new[]
-        {
-            "ModifyLight"
-        },
-        new[]
-        {
-            "AnimateTile"
-        },
-        new[]
-        {
-            "SetSpriteEffects",
-            "SetDrawPositions",
-            "AnimateIndividualTile"
-        },
-        new[]
-        {
-            "PreDraw",
-            "DrawEffects"
-        },
-        new[]
-        {
-            "RightClick"
-        },
-        new[]
-        {
-            "MouseOver"
-        },
-        new[]
-        {
-            "MouseOverFar"
-        },
-        new[]
-        {
-            "TileFrame"
-        },
-        new[]
-        {
-            "Slope"
-        },
-        new[]
-        {
-            "IsTileDangerous"
-        },
-        new[]
-        {
-            "IsTileSpelunkable"
-        },
-        new[]
-        {
-            "CanReplace"
-        },
-        new[]
-        {
-            "KillSound"
-        },
-        new[]
-        {
-            "PostDraw",
-            "DrawEffects",
-            "SpecialDraw",
-            "EmitParticles"
-        },
+        new[] { "KillTile" },
+        new[] { "CanKillTile" },
+        new[] { "CanPlace" },
+        new[] { "PlaceInWorld" },
+        new[] { "NumDust" },
+        new[] { "CreateDust" },
+        new[] { "CanDrop", "Drop", "GetItemDrops" },
+        new[] { "HitWire", "PreHitWire" },
+        new[] { "RandomUpdate" },
+        new[] { "NearbyEffects" },
+        new[] { "ModifyLight" },
+        new[] { "AnimateTile" },
+        new[] { "SetSpriteEffects", "SetDrawPositions", "AnimateIndividualTile" },
+        new[] { "PreDraw", "DrawEffects" },
+        new[] { "RightClick" },
+        new[] { "MouseOver" },
+        new[] { "MouseOverFar" },
+        new[] { "TileFrame" },
+        new[] { "Slope" },
+        new[] { "IsTileDangerous" },
+        new[] { "IsTileSpelunkable" },
+        new[] { "CanReplace" },
+        new[] { "KillSound" },
+        new[] { "PostDraw", "DrawEffects", "SpecialDraw", "EmitParticles" },
         Array.Empty<string>(),
-        new[]
-        {
-            "CanExplode"
-        },
-        new[]
-        {
-            "AdjTiles"
-        },
-        new[]
-        {
-            "HasSmartInteract",
-            "RightClick"
-        }
+        new[] { "CanExplode" },
+        new[] { "AdjTiles" },
+        new[] { "HasSmartInteract", "RightClick" }
     };
 
     public static int TileCount => tiles.Length;
 
-    public static bool CanGrowModCactus(int type) => PlantLoader.Exists(TileID.Cactus, type);
-
-    public static Texture2D? GetCactusTexture(int type) => PlantLoader.Get<ModCactus>(TileID.Cactus, type)?.GetTexture().Value;
-
     public static ModTile? GetTile(int type) => (uint)type < (uint)tiles.Length ? tiles[type] : null;
 
     internal static ModTile? At(int i, int j) => GetTile(Main.tile[i, j].type);
-
-    static bool[] emitters = Array.Empty<bool>();
 
     internal static bool EmitsParticles(int type) => (uint)type < (uint)emitters.Length && emitters[type];
 
@@ -171,7 +80,7 @@ public static unsafe partial class TileLoader
 
     internal static bool Overrides(ModType value, string name)
     {
-        foreach (var method in value.GetType().GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+        foreach (var method in value.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance))
         {
             if (method.Name != name)
                 continue;
@@ -181,6 +90,24 @@ public static unsafe partial class TileLoader
         }
 
         return false;
+    }
+
+    internal static bool Multi(int type)
+    {
+        var d = TileObjectData.GetTileData(type, 0, 0);
+        return !d.IsNull && (d.Width > 1 || d.Height > 1);
+    }
+
+    internal static int StyleAt(int i, int j) => StyleOf(Main.tile[i, j]);
+
+    internal static int StyleOf(Tile tile)
+    {
+        var data = TileObjectData.GetTileData(tile.type, 0, 0);
+        if (data.IsNull)
+            return 0;
+
+        int x = tile.frameX / Math.Max(1, data.CoordinateFullWidth), y = tile.frameY / Math.Max(1, data.CoordinateFullHeight);
+        return (data.StyleHorizontal ? y / Math.Max(1, data.StyleLineSkip) * Math.Max(1, data.StyleWrapLimit) + x : x / Math.Max(1, data.StyleLineSkip) * Math.Max(1, data.StyleWrapLimit) + y) / Math.Max(1, data.StyleMultiplier);
     }
 
     internal static void Register(ModTile tile)
@@ -232,12 +159,6 @@ public static unsafe partial class TileLoader
             PylonHooks.Add(pylon);
     }
 
-    internal static void Mark(int type, uint flag)
-    {
-        if (Host.Native()->TileEvents(type, flag, &Event) == 0)
-            throw new InvalidOperationException($"tile {type}: native tile hooks could not be installed");
-    }
-
     internal static void Register(GlobalTile tile)
     {
         globals.Add(tile);
@@ -250,6 +171,12 @@ public static unsafe partial class TileLoader
         TileHooks.Install(flags, false);
     }
 
+    internal static void Mark(int type, uint flag)
+    {
+        if (Host.Native()->TileEvents(type, flag, &Event) == 0)
+            throw new InvalidOperationException($"tile {type}: native tile hooks could not be installed");
+    }
+
     static uint Flags(ModType tile)
     {
         uint flags = 0;
@@ -257,40 +184,6 @@ public static unsafe partial class TileLoader
             if (Events[i].Any(name => Overrides(tile, name)))
                 flags |= 1u << i;
         return flags;
-    }
-
-    static void ResetTables(int type)
-    {
-        Main.tileFrameImportant[type] = false;
-        Main.tileSolid[type] = false;
-        Main.tileSolidTop[type] = false;
-        Main.tileNoAttach[type] = false;
-        Main.tileLavaDeath[type] = false;
-        Main.tileWaterDeath[type] = false;
-        Main.tileCut[type] = false;
-        Main.tileTable[type] = false;
-        Main.tileBlockLight[type] = false;
-        Main.tileNoSunLight[type] = false;
-        Main.tileLighted[type] = false;
-        Main.tileNoFail[type] = false;
-        Main.tileObsidianKill[type] = false;
-        Main.tileMergeDirt[type] = false;
-        Main.tileBrick[type] = false;
-    }
-
-    public static void ModifySmartInteractCoords(int type, ref int width, ref int height, ref int frameWidth, ref int frameHeight, ref int extraY)
-    {
-        if (GetTile(type) is not ModTile tile)
-            return;
-        TileObjectData data = TileObjectData.GetTileData(type, 0);
-        if (data.IsNull)
-            return;
-        width = data.Width;
-        height = data.Height;
-        frameWidth = data.CoordinateWidth + data.CoordinatePadding;
-        frameHeight = data.CoordinateHeights[0] + data.CoordinatePadding;
-        extraY = data.CoordinateFullHeight % frameHeight;
-        tile.ModifySmartInteractCoords(ref width, ref height, ref frameWidth, ref frameHeight, ref extraY);
     }
 
     [UnmanagedCallersOnly]
@@ -322,7 +215,7 @@ public static unsafe partial class TileLoader
                 if (TileID.Sets.HasOutlines[i])
                 {
                     string? path = tile.Mod.ResolveFile(tile.HighlightTexture.StartsWith(tile.Mod.Name + "/", StringComparison.Ordinal) ? tile.HighlightTexture[(tile.Mod.Name.Length + 1)..] + ".png" : tile.HighlightTexture + ".png");
-                    if (path != null && System.IO.File.Exists(path))
+                    if (path != null && File.Exists(path))
                         TextureAssets.HighlightMask[i] = ModContent.Request<Texture2D>(tile.HighlightTexture);
                     else
                         TileID.Sets.HasOutlines[i] = false;
@@ -341,7 +234,37 @@ public static unsafe partial class TileLoader
                 ItemHooks.Report(tile.FullName + ".SetStaticDefaults", e);
             }
         }
+
         FitPylonSceneMetrics();
+    }
+
+    static void ResetTables(int type)
+    {
+        Main.tileFrameImportant[type] = false;
+        Main.tileSolid[type] = false;
+        Main.tileSolidTop[type] = false;
+        Main.tileNoAttach[type] = false;
+        Main.tileLavaDeath[type] = false;
+        Main.tileWaterDeath[type] = false;
+        Main.tileCut[type] = false;
+        Main.tileTable[type] = false;
+        Main.tileBlockLight[type] = false;
+        Main.tileNoSunLight[type] = false;
+        Main.tileLighted[type] = false;
+        Main.tileNoFail[type] = false;
+        Main.tileObsidianKill[type] = false;
+        Main.tileMergeDirt[type] = false;
+        Main.tileBrick[type] = false;
+    }
+
+    static void RoomNeed(GameArray<bool> flags, ref GameArray<int> list, int type)
+    {
+        if (!flags[type] || list.AsSpan().Contains(type))
+            return;
+
+        int length = list.Length;
+        list = list.Resized(length + 1);
+        list[length] = type;
     }
 
     static void FitPylonSceneMetrics()
@@ -349,24 +272,17 @@ public static unsafe partial class TileLoader
         TeleportPylonsSystem pylons = Main.PylonSystem;
         if (pylons.IsNull)
             return;
+
         SceneMetrics metrics = pylons._sceneMetrics;
         if (!metrics.IsNull && !metrics._tileCounts.IsNull && metrics._tileCounts.Length < TileCount)
             metrics._tileCounts = metrics._tileCounts.Resized(TileCount);
-    }
-
-    static void RoomNeed(GameArray<bool> flags, ref GameArray<int> list, int type)
-    {
-        if (!flags[type] || list.AsSpan().Contains(type))
-            return;
-        int length = list.Length;
-        list = list.Resized(length + 1);
-        list[length] = type;
     }
 
     internal static void ContentReady()
     {
         if (ready || (!subscribed && globals.Count == 0))
             return;
+
         ready = true;
         CacheGlobalHooks();
         bool locked = TileObjectData.readOnlyData;
@@ -397,6 +313,43 @@ public static unsafe partial class TileLoader
             Log.Warn("tiles: RandomUpdate is not batched; it runs once per updated tile");
     }
 
+    static void CacheGlobalHooks()
+    {
+        Hooks.AdjTiles = globals.Where(g => Overrides(g, nameof(GlobalTile.AdjTiles))).ToArray();
+        Hooks.AnimateTile = globals.Where(g => Overrides(g, nameof(GlobalTile.AnimateTile))).ToArray();
+        Hooks.CanDrop = globals.Where(g => Overrides(g, nameof(GlobalTile.CanDrop))).ToArray();
+        Hooks.CanExplode = globals.Where(g => Overrides(g, nameof(GlobalTile.CanExplode))).ToArray();
+        Hooks.CanKillTile = globals.Where(g => Overrides(g, nameof(GlobalTile.CanKillTile))).ToArray();
+        Hooks.CanPlace = globals.Where(g => Overrides(g, nameof(GlobalTile.CanPlace))).ToArray();
+        Hooks.CanReplace = globals.Where(g => Overrides(g, nameof(GlobalTile.CanReplace))).ToArray();
+        Hooks.CreateDust = globals.Where(g => Overrides(g, nameof(GlobalTile.CreateDust))).ToArray();
+        Hooks.DrawEffects = globals.Where(g => Overrides(g, nameof(GlobalTile.DrawEffects))).ToArray();
+        Hooks.Drop = globals.Where(g => Overrides(g, nameof(GlobalTile.Drop))).ToArray();
+        Hooks.HitWire = globals.Where(g => Overrides(g, nameof(GlobalTile.HitWire))).ToArray();
+        Hooks.IsTileDangerous = globals.Where(g => Overrides(g, nameof(GlobalTile.IsTileDangerous))).ToArray();
+        Hooks.IsTileSpelunkable = globals.Where(g => Overrides(g, nameof(GlobalTile.IsTileSpelunkable))).ToArray();
+        Hooks.KillSound = globals.Where(g => Overrides(g, nameof(GlobalTile.KillSound))).ToArray();
+        Hooks.KillTile = globals.Where(g => Overrides(g, nameof(GlobalTile.KillTile))).ToArray();
+        Hooks.ModifyLight = globals.Where(g => Overrides(g, nameof(GlobalTile.ModifyLight))).ToArray();
+        Hooks.MouseOver = globals.Where(g => Overrides(g, nameof(GlobalTile.MouseOver))).ToArray();
+        Hooks.MouseOverFar = globals.Where(g => Overrides(g, nameof(GlobalTile.MouseOverFar))).ToArray();
+        Hooks.NearbyEffects = globals.Where(g => Overrides(g, nameof(GlobalTile.NearbyEffects))).ToArray();
+        Hooks.NumDust = globals.Where(g => Overrides(g, nameof(GlobalTile.NumDust))).ToArray();
+        Hooks.PlaceInWorld = globals.Where(g => Overrides(g, nameof(GlobalTile.PlaceInWorld))).ToArray();
+        Hooks.PreShakeTree = globals.Where(g => Overrides(g, nameof(GlobalTile.PreShakeTree))).ToArray();
+        Hooks.ShakeTree = globals.Where(g => Overrides(g, nameof(GlobalTile.ShakeTree))).ToArray();
+        Hooks.EmitParticles = globals.Where(g => Overrides(g, nameof(GlobalTile.EmitParticles))).ToArray();
+        Hooks.PostDraw = globals.Where(g => Overrides(g, nameof(GlobalTile.PostDraw))).ToArray();
+        Hooks.PreDraw = globals.Where(g => Overrides(g, nameof(GlobalTile.PreDraw))).ToArray();
+        Hooks.PreHitWire = globals.Where(g => Overrides(g, nameof(GlobalTile.PreHitWire))).ToArray();
+        Hooks.RandomUpdate = globals.Where(g => Overrides(g, nameof(GlobalTile.RandomUpdate))).ToArray();
+        Hooks.RightClick = globals.Where(g => Overrides(g, nameof(GlobalTile.RightClick))).ToArray();
+        Hooks.SetSpriteEffects = globals.Where(g => Overrides(g, nameof(GlobalTile.SetSpriteEffects))).ToArray();
+        Hooks.Slope = globals.Where(g => Overrides(g, nameof(GlobalTile.Slope))).ToArray();
+        Hooks.SpecialDraw = globals.Where(g => Overrides(g, nameof(GlobalTile.SpecialDraw))).ToArray();
+        Hooks.TileFrame = globals.Where(g => Overrides(g, nameof(GlobalTile.TileFrame))).ToArray();
+    }
+
     internal static void AddMapEntry(ModTile tile, Color color, LocalizedText name, Func<string, int, int, string>? nameFunc)
     {
         if (nameFunc != null)
@@ -413,27 +366,9 @@ public static unsafe partial class TileLoader
         }
     }
 
-    public static string DefaultContainerName(int type, int frameX, int frameY) =>
-        GetTile(type) is ModTile tile && tile.DefaultContainerName(frameX, frameY) is { IsNull: false } name ? name.Value ?? string.Empty : string.Empty;
+    public static bool CanGrowModCactus(int type) => PlantLoader.Exists(TileID.Cactus, type);
 
-    public static bool CanExplode(int i, int j)
-    {
-        int type = Main.tile[i, j].type;
-        if (GetTile(type)?.CanExplode(i, j) == false)
-            return false;
-        foreach (GlobalTile g in Hooks.CanExplode)
-            if (!g.CanExplode(i, j, type))
-                return false;
-        return true;
-    }
-
-    public static bool IsLockedChest(int i, int j, int type) => GetTile(type)?.IsLockedChest(i, j) ?? false;
-
-    public static bool UnlockChest(int i, int j, int type, ref short frameXAdjustment, ref int dustType, ref bool manual) =>
-        GetTile(type)?.UnlockChest(i, j, ref frameXAdjustment, ref dustType, ref manual) ?? false;
-
-    public static bool LockChest(int i, int j, int type, ref short frameXAdjustment, ref bool manual) =>
-        GetTile(type)?.LockChest(i, j, ref frameXAdjustment, ref manual) ?? false;
+    public static Texture2D? GetCactusTexture(int type) => PlantLoader.Get<ModCactus>(TileID.Cactus, type)?.GetTexture().Value;
 
     internal static void RegisterItemDrop(int type, int item, int[] styles)
     {
@@ -446,20 +381,55 @@ public static unsafe partial class TileLoader
 
     public static int GetItemDropFromTypeAndStyle(int type, int style = 0) => DropType(type, style);
 
-    public static void SetDrawPositions(int i, int j, ref int width, ref int offsetY, ref int height, ref short tileFrameX, ref short tileFrameY)
+    internal static int DropType(int type, int style)
     {
-        Tile tile = Main.tile[i, j];
-        int type = tile.type;
-        GetTile(type)?.SetDrawPositions(i, j, ref width, ref offsetY, ref height, ref tileFrameX, ref tileFrameY);
+        return drops.GetValueOrDefault((type, style), drops.GetValueOrDefault((type, -1)));
     }
 
-    public static void SetAnimationFrame(int type, int i, int j, ref int frameXOffset, ref int frameYOffset)
+    internal static IEnumerable<Item> DefaultDrops(ModTile tile, int i, int j)
+    {
+        int item = DropType(tile.Type, StyleAt(i, j));
+        if (item > 0)
+            yield return new Item(item);
+    }
+
+    public static bool CanExplode(int i, int j)
+    {
+        int type = Main.tile[i, j].type;
+        if (GetTile(type)?.CanExplode(i, j) == false)
+            return false;
+        foreach (GlobalTile g in Hooks.CanExplode)
+            if (!g.CanExplode(i, j, type))
+                return false;
+        return true;
+    }
+
+    public static void ModifySmartInteractCoords(int type, ref int width, ref int height, ref int frameWidth, ref int frameHeight, ref int extraY)
     {
         if (GetTile(type) is not ModTile tile)
             return;
-        frameYOffset = tile.AnimationFrameHeight * Main.tileFrame[type];
-        tile.AnimateIndividualTile(type, i, j, ref frameXOffset, ref frameYOffset);
+        TileObjectData data = TileObjectData.GetTileData(type, 0);
+        if (data.IsNull)
+            return;
+
+        width = data.Width;
+        height = data.Height;
+        frameWidth = data.CoordinateWidth + data.CoordinatePadding;
+        frameHeight = data.CoordinateHeights[0] + data.CoordinatePadding;
+        extraY = data.CoordinateFullHeight % frameHeight;
+        tile.ModifySmartInteractCoords(ref width, ref height, ref frameWidth, ref frameHeight, ref extraY);
     }
+
+    public static string DefaultContainerName(int type, int frameX, int frameY) =>
+        GetTile(type) is ModTile tile && tile.DefaultContainerName(frameX, frameY) is { IsNull: false } name ? name.Value ?? string.Empty : string.Empty;
+
+    public static bool IsLockedChest(int i, int j, int type) => GetTile(type)?.IsLockedChest(i, j) ?? false;
+
+    public static bool UnlockChest(int i, int j, int type, ref short frameXAdjustment, ref int dustType, ref bool manual) =>
+        GetTile(type)?.UnlockChest(i, j, ref frameXAdjustment, ref dustType, ref manual) ?? false;
+
+    public static bool LockChest(int i, int j, int type, ref short frameXAdjustment, ref bool manual) =>
+        GetTile(type)?.LockChest(i, j, ref frameXAdjustment, ref manual) ?? false;
 
     public static int OpenDoorID(Tile tile)
     {
@@ -479,33 +449,20 @@ public static unsafe partial class TileLoader
 
     public static bool IsClosedDoor(int type) => GetTile(type) != null ? TileID.Sets.OpenDoorID[type] > -1 : type == TileID.ClosedDoor;
 
-    internal static int DropType(int type, int style)
+    public static void SetDrawPositions(int i, int j, ref int width, ref int offsetY, ref int height, ref short tileFrameX, ref short tileFrameY)
     {
-        return drops.GetValueOrDefault((type, style), drops.GetValueOrDefault((type, -1)));
+        Tile tile = Main.tile[i, j];
+        int type = tile.type;
+        GetTile(type)?.SetDrawPositions(i, j, ref width, ref offsetY, ref height, ref tileFrameX, ref tileFrameY);
     }
 
-    internal static IEnumerable<Item> DefaultDrops(ModTile tile, int i, int j)
+    public static void SetAnimationFrame(int type, int i, int j, ref int frameXOffset, ref int frameYOffset)
     {
-        int item = DropType(tile.Type, StyleAt(i, j));
-        if (item > 0)
-            yield return new Item(item);
-    }
+        if (GetTile(type) is not ModTile tile)
+            return;
 
-    internal static int StyleAt(int i, int j) => StyleOf(Main.tile[i, j]);
-
-    internal static int StyleOf(Tile tile)
-    {
-        var data = TileObjectData.GetTileData(tile.type, 0, 0);
-        if (data.IsNull)
-            return 0;
-        int x = tile.frameX / Math.Max(1, data.CoordinateFullWidth), y = tile.frameY / Math.Max(1, data.CoordinateFullHeight);
-        return (data.StyleHorizontal ? y / Math.Max(1, data.StyleLineSkip) * Math.Max(1, data.StyleWrapLimit) + x : x / Math.Max(1, data.StyleLineSkip) * Math.Max(1, data.StyleWrapLimit) + y) / Math.Max(1, data.StyleMultiplier);
-    }
-
-    internal static bool Multi(int type)
-    {
-        var d = TileObjectData.GetTileData(type, 0, 0);
-        return !d.IsNull && (d.Width > 1 || d.Height > 1);
+        frameYOffset = tile.AnimationFrameHeight * Main.tileFrame[type];
+        tile.AnimateIndividualTile(type, i, j, ref frameXOffset, ref frameYOffset);
     }
 
     internal static void Animate()
@@ -514,6 +471,67 @@ public static unsafe partial class TileLoader
             tile.AnimateTile(ref Main.tileFrame[tile.Type], ref Main.tileFrameCounter[tile.Type]);
         foreach (GlobalTile global in Hooks.AnimateTile)
             global.AnimateTile();
+    }
+
+    public delegate bool ConvertTile(int i, int j, int type, int conversionType);
+
+    public static void RegisterConversion(int tileType, int conversionType, ConvertTile conversionDelegate) =>
+        Conversions.Add(tileType, conversionType, (i, j, type, conversion) => conversionDelegate(i, j, type, conversion));
+
+    public static void RegisterConversion(int tileType, int conversionType, int toType) =>
+        RegisterConversion(tileType, conversionType, (i, j, type, conversion) =>
+        {
+            WorldGen.ConvertTile(i, j, toType);
+            return false;
+        });
+
+    public static void RegisterSimpleConversion(int tileType, int conversionType, int toType, bool purification = true)
+    {
+        RegisterConversion(tileType, conversionType, toType);
+        RegisterConversionFallback(toType, tileType, conversionType);
+        if (!purification)
+            return;
+
+        RegisterConversion(toType, BiomeConversionID.Purity, tileType);
+        RegisterConversion(toType, BiomeConversionID.PurificationPowder, tileType);
+        if (conversionType != BiomeConversionID.Hallow)
+            RegisterConversion(toType, BiomeConversionID.ChlorophyteSpread, tileType);
+    }
+
+    public static void RegisterConversionFallback(int tileType, int fallbackType, params int[] exceptForConversionTypes) =>
+        Conversions.AddFallback(tileType, fallbackType, exceptForConversionTypes);
+
+    public static void SetConversionFallback(int tileType, int conversionType, int fallbackType) =>
+        Conversions.SetFallback(tileType, conversionType, fallbackType);
+
+    public static bool TryGetConversionFallback(int tileType, int conversionType, out int fallbackType) =>
+        Conversions.TryGetFallback(tileType, conversionType, out fallbackType);
+
+    public static bool Convert(int i, int j, int conversionType)
+    {
+        using var depth = new TileConversionHooks.Depth();
+        Tile tile = Main.tile[i, j];
+        int type = tile.type;
+        if (!Conversions.Run(i, j, type, conversionType))
+            return false;
+
+        GetTile(type)?.Convert(i, j, conversionType);
+        if (tile.type == type && TryGetConversionFallback(type, conversionType, out int fallback))
+        {
+            tile.type = (ushort)fallback;
+            WorldGen.Convert(i, j, conversionType, walls: false);
+            if (tile.type == fallback)
+                tile.type = (ushort)type;
+            return false;
+        }
+
+        return tile.type == type;
+    }
+
+    internal static void OnTileConverted(int i, int j, int fromType, int toType, int conversionType)
+    {
+        foreach (GlobalTile global in globals)
+            global.OnTileConverted(i, j, fromType, toType, conversionType);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -627,5 +645,74 @@ public static unsafe partial class TileLoader
         }
 
         return 1;
+    }
+
+    internal static class Hooks
+    {
+        internal static GlobalTile[] AdjTiles = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] AnimateTile = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] CanDrop = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] CanExplode = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] CanKillTile = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] CanPlace = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] CanReplace = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] CreateDust = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] DrawEffects = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] EmitParticles = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] PreShakeTree = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] ShakeTree = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] Drop = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] HitWire = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] IsTileDangerous = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] IsTileSpelunkable = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] KillSound = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] KillTile = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] ModifyLight = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] MouseOver = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] MouseOverFar = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] NearbyEffects = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] NumDust = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] PlaceInWorld = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] PostDraw = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] PreDraw = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] PreHitWire = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] RandomUpdate = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] RightClick = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] SetSpriteEffects = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] Slope = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] SpecialDraw = Array.Empty<GlobalTile>();
+
+        internal static GlobalTile[] TileFrame = Array.Empty<GlobalTile>();
     }
 }
