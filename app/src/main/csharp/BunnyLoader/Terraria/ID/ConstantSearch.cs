@@ -40,18 +40,3 @@ internal static class ConstantSearch
         return search;
     }
 }
-
-public readonly partial struct ItemUseStyleID
-{
-    public static readonly IdDictionary Search = ConstantSearch.Build(typeof(ItemUseStyleID), typeof(int));
-}
-
-public readonly partial struct ItemHoldStyleID
-{
-    public static readonly IdDictionary Search = ConstantSearch.Build(typeof(ItemHoldStyleID), typeof(int));
-}
-
-public readonly partial struct PrefixID
-{
-    public static readonly IdDictionary Search = ConstantSearch.Build(typeof(PrefixID), typeof(int));
-}
