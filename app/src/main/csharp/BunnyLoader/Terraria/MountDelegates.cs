@@ -1,40 +1,11 @@
 using System;
+using System.Runtime.InteropServices;
 using BunnyLoader;
 using BunnyLoader.Interop;
 using Microsoft.Xna.Framework;
 using Terraria.ID;
 
 namespace Terraria;
-
-public readonly partial struct Mount
-{
-    public readonly partial struct MountDelegatesData
-    {
-        public Action<Vector2>? MinecartDust
-        {
-            get => MountDelegates.Dust(MinecartDust_);
-            set => MinecartDust_ = MountDelegates.Dust(value);
-        }
-
-        public Action<Player, Vector2, int, int>? MinecartJumpingSound
-        {
-            get => MountDelegates.Sound(MinecartJumpingSound_);
-            set => MinecartJumpingSound_ = MountDelegates.Sound(value);
-        }
-
-        public Action<Player, Vector2, int, int>? MinecartLandingSound
-        {
-            get => MountDelegates.Sound(MinecartLandingSound_);
-            set => MinecartLandingSound_ = MountDelegates.Sound(value);
-        }
-
-        public Action<Player, Vector2, int, int>? MinecartBumperSound
-        {
-            get => MountDelegates.Sound(MinecartBumperSound_);
-            set => MinecartBumperSound_ = MountDelegates.Sound(value);
-        }
-    }
-}
 
 internal static unsafe class MountDelegates
 {
@@ -63,14 +34,14 @@ internal static unsafe class MountDelegates
         return new GameObject(GameDelegates.Create(handler, klass, (IntPtr)(delegate* unmanaged<long, long, float, float, long, long, long, void>)&SoundInvoke));
     }
 
-    [System.Runtime.InteropServices.UnmanagedCallersOnly]
+    [UnmanagedCallersOnly]
     static void DustInvoke(long target, float x, float y, long method)
     {
         try { GameDelegates.Get<Action<Vector2>>((IntPtr)target)?.Invoke(new Vector2(x, y)); }
         catch (Exception e) { GameDelegates.Report("delegate Action<Vector2>", e); }
     }
 
-    [System.Runtime.InteropServices.UnmanagedCallersOnly]
+    [UnmanagedCallersOnly]
     static void SoundInvoke(long target, long player, float x, float y, long width, long height, long method)
     {
         try { GameDelegates.Get<Action<Player, Vector2, int, int>>((IntPtr)target)?.Invoke(new Player((IntPtr)player), new Vector2(x, y), (int)width, (int)height); }

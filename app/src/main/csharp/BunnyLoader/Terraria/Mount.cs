@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BunnyLoader.Interop;
-using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
+using Microsoft.Xna.Framework;
 
 namespace Terraria;
 
@@ -46,6 +45,33 @@ public readonly partial struct Mount
                 value.AsSpan().CopyTo(offsets.AsSpan());
                 playerYOffsets_ = offsets;
             }
+        }
+    }
+
+    public readonly partial struct MountDelegatesData
+    {
+        public Action<Vector2>? MinecartDust
+        {
+            get => MountDelegates.Dust(MinecartDust_);
+            set => MinecartDust_ = MountDelegates.Dust(value);
+        }
+
+        public Action<Player, Vector2, int, int>? MinecartJumpingSound
+        {
+            get => MountDelegates.Sound(MinecartJumpingSound_);
+            set => MinecartJumpingSound_ = MountDelegates.Sound(value);
+        }
+
+        public Action<Player, Vector2, int, int>? MinecartLandingSound
+        {
+            get => MountDelegates.Sound(MinecartLandingSound_);
+            set => MinecartLandingSound_ = MountDelegates.Sound(value);
+        }
+
+        public Action<Player, Vector2, int, int>? MinecartBumperSound
+        {
+            get => MountDelegates.Sound(MinecartBumperSound_);
+            set => MinecartBumperSound_ = MountDelegates.Sound(value);
         }
     }
 }
