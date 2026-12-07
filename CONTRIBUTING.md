@@ -21,6 +21,10 @@ welcome.
 - Code style: identifiers, logs and messages shown to modders in English;
   app text through the translation files in `app/src/main/assets/localization/`
   ([Translating the app](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Translating-the-App)). Commit messages in English.
+- No comments in the code, in any language: the why goes in the wiki and in
+  the commit message. Two exceptions: the license headers of third-party code
+  (FNA), and `samples/ExampleModCSharp`, which teaches the way tModLoader's
+  ExampleMod does.
 
 ## Project layout
 
