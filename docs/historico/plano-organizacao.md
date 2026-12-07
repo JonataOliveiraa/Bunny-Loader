@@ -401,6 +401,10 @@ the layout check and the `tools/mods` tests. Along the way:
 - Two phase 6 leftovers spelled the old path in pieces: `tests/mp/mp.py` and
   `tools/mods/csharp_build.py`. `tools/mods/test_publish.py` was failing before
   this phase because `publish()` now prepares the C# build before packing.
+- `tools/mods/tmod.py` refused anything but Windows before reading its
+  arguments, so two of its tests failed on the CI's Linux. The check moved to
+  where the Windows tools (SteamCMD, tModUnpacker) are prepared, which the tests
+  replace; on Linux the script still stops with the same message.
 - `docs/historico`: the eight uppercase names are lowercase, `dados/` has one
   folder per subject, and the README lists every document plus a table of old
   names. Links to code removed with JavaScript point at the `js-final` tag on

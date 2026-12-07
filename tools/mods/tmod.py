@@ -224,7 +224,13 @@ def executable(value: Path | None, default: Path) -> Path:
     return path
 
 
+def require_windows() -> None:
+    if os.name != "nt":
+        raise ToolError("Este script usa as versões Windows do SteamCMD e tModUnpacker.")
+
+
 def ensure_steamcmd(cache: Path, supplied: Path | None) -> Path:
+    require_windows()
     exe = executable(supplied, cache / "steamcmd" / "steamcmd.exe")
     if exe.is_file():
         return exe
@@ -244,6 +250,7 @@ def ensure_steamcmd(cache: Path, supplied: Path | None) -> Path:
 
 
 def ensure_unpacker(cache: Path, supplied: Path | None) -> Path:
+    require_windows()
     exe = executable(supplied, cache / "unpacker-1.3" / "tModUnpacker.exe")
     if exe.is_file():
         return exe
@@ -401,8 +408,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Informe um link/ID ou --local ARQUIVO.tmod.")
     if args.timeout <= 0:
         parser.error("--timeout precisa ser positivo.")
-    if os.name != "nt":
-        parser.error("Este script usa as versões Windows do SteamCMD e tModUnpacker.")
     try:
         items = list(dict.fromkeys(workshop_id(link) for link in args.links))
         local_files = [p.expanduser().resolve() for p in args.local]
