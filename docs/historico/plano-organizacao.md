@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0 to 7 are done, except removing the old worktrees and branches, which waits for an OK.
+Status: phases 0 to 7 are done.
 
 ## 1. What the repository holds today
 
@@ -409,6 +409,13 @@ the layout check and the `tools/mods` tests. Along the way:
   folder per subject, and the README lists every document plus a table of old
   names. Links to code removed with JavaScript point at the `js-final` tag on
   GitHub.
+- With the OK, four worktrees went away (7 GB): the three detached Claude worktrees,
+  whose commits are on `master`, and `Bunny Loader-codex`, whose 83 uncommitted
+  changes from 2026-11-03 are kept as a patch and a tarball in
+  `local/codex-examplemod-tml-wip`. The merged local branches (`codex/examplemod-tml`,
+  `cpp-cleanup`, the stale local `main`, `fase4-*`, `fase5-*`), the `pr/9` ref and
+  the remote `ccr-0c41cb5a-xqslqo` went too. `fun/cheat-menu-skin` with its
+  worktree, `release-js` and `mods-index` stay.
 
 ## 6. Open decisions
 
