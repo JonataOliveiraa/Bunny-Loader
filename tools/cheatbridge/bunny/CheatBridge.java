@@ -64,88 +64,44 @@ import java.util.concurrent.LinkedBlockingDeque;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/**
- * Mod Menu do Bunny Loader: as ferramentas de dentro do jogo.
- *
- * Um overlay de Views do Android sobre a Activity — o mesmo mecanismo do botao
- * flutuante, que ja se provou sem root. UI do Android por cima da SurfaceView
- * independe de GLES/Vulkan e o input funciona sozinho.
- *
- * Duas colunas: a da esquerda lista as secoes, a da direita mostra o conteudo
- * da secao escolhida. E a forma que um menu de ferramentas com dez secoes pede
- * — a lista unica anterior ja nao cabia na tela com dezesseis itens, quanto
- * mais com cento e cinquenta.
- *
- * As cores sao as do painel do proprio jogo (#3f5297 com contorno #131625),
- * para o menu parecer parte do Terraria e nao uma janela do Android por cima.
- *
- * Compilada para um dex embutido na libbunny (tools/build-cheatbridge-dex.sh).
- */
 public class CheatBridge {
 
     static String tr(String key, Object... args) { return MenuLocalization.text(key, args); }
 
-    // Implementados em C++ -> bl::runtime::requestGive / requestSpawn.
     public static native void nOnGive(int type, int stack);
     public static native void nOnSpawn(int type, int count);
-    /** Nomes vindos da Localization do jogo. null enquanto ainda moem. */
     public static native String[] nItemNames();
     public static native String[] nNpcNames();
-    /** Sobe quando a troca de idioma do jogo rele os nomes; negativa enquanto rele. */
     public static native int nNamesGeneration();
-    /** Quadros da tira de cada NPC (Main.npcFrameCount). */
     public static native int[] nNpcFrames();
-    /** Secao de cada item, pelos campos do jogo (runtime::ItemClass). */
     public static native byte[] nItemClasses();
-    /** NPCID.Count: daqui para cima e NPC de mod. */
     public static native int nVanillaNpcCount();
-    /** O PNG de cada NPC de mod, na ordem do tipo. */
     public static native String[] nModNpcTextures();
-    /** Teto de pilha de cada item: 1 para arma e equipamento (runtime::itemMaxStacks). */
-    /** bl::runtime::setPower — o nivel de um superpoder, 0 = desligado. */
     public static native void nSetPower(int id, int level);
-    /** bl::runtime::inWorld — o jogador esta num mundo (nao na tela de titulo). */
     public static native boolean nInWorld();
     public static native boolean nCheatsBlocked();
-    /** bl::runtime::setTimeOfDay — 0 amanhecer, 1 meio-dia, 2 anoitecer, 3 meia-noite. */
     public static native void nSetTimeOfDay(int which);
-    /** {hardmode, modo, minuto 0..1439, chuva 0..100, vento 0..100}; -1 fora do mundo. */
     public static native int[] nWorldState();
-    /** ItemID.Count: dali para cima, o id e de item de mod. */
     public static native int nVanillaItemCount();
-    /** PNG de cada item de mod, indice = tipo - nVanillaItemCount(). */
     public static native String[] nModItemTextures();
     public static native int[] nItemTextureCopies();
     public static native int[] nItemAnimations();
-    /** Categorias do catalogo de mod, achatadas: nome, icone, nome, icone... */
     public static native String[] nModCategories();
     public static native int[] nModCategoryItems(int category);
-    /** Subcategoria de cada item dentro da secao (runtime::subOf; 0 = Outros). */
     public static native byte[] nItemSubClasses();
-    /** Classe de cada NPC (runtime::NpcClass). */
     public static native byte[] nNpcClasses();
-    /** Nome de cada buff (Lang.GetBuffName); [0] vazio. */
     public static native String[] nBuffNames();
-    /** Classe de cada buff (runtime::BuffClass). */
     public static native byte[] nBuffClasses();
-    /** O buff `type` no jogador local por `seconds`. */
     public static native void nOnBuff(int type, int seconds);
-    /** BuffID.Count: dali para cima, buff de mod. */
     public static native int nVanillaBuffCount();
-    /** PNG de cada buff de mod, indice = tipo - nVanillaBuffCount(). */
     public static native String[] nModBuffTextures();
-    /** Editor de C#: o codigo roda no proximo quadro, na thread do jogo (script/api/Console.h). */
     public static native void nConsoleRun(String code);
-    /** A saida do console desde a ultima vez; a especie no primeiro caractere (Console.h). */
     public static native String[] nConsoleTake();
     public static native void nConsoleComplete(String code, int cursor, int serial);
-    /** Reiniciar o jogo: pede (salvando antes, se `save`) e pergunta se ja pode fechar. */
     public static native void nRequestRestart(boolean save);
-    /** Editor em tela cheia: o mundo para (Main.CanPauseGame, menu/DevTools.h). */
     public static native void nSetGameFrozen(boolean on);
     public static native boolean nRestartReady();
 
-    // --- paleta ---
     static final int PANEL      = 0xFF3F5297;
     static final int PANEL_DARK = 0xFF2C3A6B;
     static final int PANEL_LIT  = 0xFF5468B4;
@@ -155,8 +111,6 @@ public class CheatBridge {
     static final int INK        = 0xFFFFFFFF;
     static final int INK_DIM    = 0xFFC3CBEA;
     static final int SCRIM      = 0xC0000000;
-    // Botao de acao (o +, a bandeira, os da coluna do X): um tom acima do
-    // painel, com borda clara. No escuro de antes ele sumia no fundo.
     static final int BUTTON      = 0xFF5268B6;
     static final int WELL = 0xFF2C3A6B;
     static final int GOLD = 0xFFE9B43A, GOLD_OUTLINE = 0xFF3A2608;
@@ -165,59 +119,30 @@ public class CheatBridge {
     private static Activity sActivity;
     static View sOverlay;
 
-    // ------------------------------ catalogo ------------------------------
-    //
-    // Tudo que as listas leem do jogo, montado UMA vez por partida numa thread
-    // de fundo e guardado: nomes, pilhas, os ids de cada secao ja separados e
-    // o texto de busca ja sem acento.
-    //
-    // Antes cada secao montava a sua na UI thread, na hora do toque: uma
-    // passada por 6146 itens por secao, ~6800 strings atravessando o JNI e a
-    // normalizacao da busca inteira na primeira tecla. Num aparelho fraco,
-    // cada uma dessas era um engasgo com o menu na mao.
-
-    // Contrato com runtime::ItemClass (Cheats.h).
     private static final int CL_OTHER = 0, CL_MELEE = 1, CL_RANGED = 2,
         CL_MAGIC = 3, CL_SUMMON = 4, CL_AMMO = 5, CL_TOOL = 6,
         CL_ACCESSORY = 7, CL_ARMOR = 8, CL_POTION = 9, CL_BLOCK = 10;
     private static final int N_CLASSES = 11;
-    /** Sem filtro de classe: o catalogo inteiro. */
     private static final int ALL_CLASSES = -1;
 
-    /**
-     * O que o menu sabe do jogo. Nao muda depois de montado: a troca de idioma
-     * monta outro (ver isStale).
-     */
     private static final class Catalog {
-        /** nNamesGeneration de quando os nomes foram copiados. */
         int generation;
         String[] itemNames, npcNames;
-        /** Os mesmos nomes, minusculos e sem acento, para a busca. */
         String[] itemSearch, npcSearch;
-        /** Ids de cada secao de item (indice = CL_*), na ordem do jogo. */
         int[][] byClass;
         int[] allItems, allNpcs;
-        /** Quadros da tira de cada NPC (Main.npcFrameCount). */
         int[] npcFrames;
-        /** [classe][subcategoria] -> ids (runtime::subOf). */
         int[][][] bySub;
-        /** [classe de NPC] -> ids (runtime::NpcClass). */
         int[][] npcByClass;
         String[] buffNames, buffSearch;
         int[] allBuffs;
-        /** [classe de buff] -> ids (runtime::BuffClass). */
         int[][] buffByClass;
     }
 
-    // Contrato com runtime::NpcClass e runtime::BuffClass (MenuCatalog.h).
     private static final int NPC_OTHER = 0, NPC_BOSS = 1, NPC_MONSTER = 2, NPC_TOWN = 3,
         NPC_CRITTER = 4, N_NPC_CLASSES = 5;
     private static final int N_BUFF_CLASSES = 7;
 
-    /**
-     * O nome de cada subcategoria, por secao (indice = o numero que o nativo
-     * da, runtime::subOf). A [0] e sempre "Outros" e vai por ultimo na tela.
-     */
     private static final String[][] SUB_NAMES = new String[N_CLASSES][];
     static {
         SUB_NAMES[CL_OTHER] = new String[] {"Other", "Materials", "PaintsAndDyes", "Bait",
@@ -242,14 +167,9 @@ public class CheatBridge {
         "Flasks", "PetsAndLights", "SummonsAndMounts"};
 
     private static volatile Catalog sCatalog;
-    /** Quem espera o catalogo. So a UI thread mexe. */
     private static final ArrayList<Runnable> sOnCatalogReady = new ArrayList<Runnable>();
     private static boolean sCatalogLoading;
 
-    /**
-     * Garante o catalogo e chama `pronto` na UI thread quando ele existir — na
-     * hora, se ja existe. Pedir duas vezes nao monta duas vezes.
-     */
     private static void withCatalog(final Activity act, Runnable onReady) {
         if (sCatalog != null) {
             if (onReady != null) onReady.run();
@@ -277,21 +197,10 @@ public class CheatBridge {
         t.start();
     }
 
-    /**
-     * Espera o nativo terminar os nomes e monta tudo de uma vez.
-     *
-     * Roda fora da UI thread. As chamadas nativas daqui so copiam tabelas ja
-     * prontas — nenhuma toca o il2cpp, que e da thread do jogo. O primeiro
-     * pedido e o gatilho: o nativo so comeca a ler os nomes quando alguem
-     * pergunta, e le num orcamento de tempo por quadro, entao num aparelho
-     * lento isto demora mais em vez de engasgar o jogo.
-     */
     private static Catalog buildCatalog() {
         final long t0 = SystemClock.elapsedRealtime();
         String[] items, npcs, buffs;
         int generation;
-        // Uma releitura (troca de idioma) no meio da copia misturaria idiomas:
-        // copia de novo ate a geracao ser a mesma antes e depois.
         do {
             while ((generation = nNamesGeneration()) < 0) sleepQuietly(80);
             while ((items = nItemNames()) == null) sleepQuietly(80);
@@ -320,28 +229,21 @@ public class CheatBridge {
         return c;
     }
 
-    /** O idioma do jogo mudou depois que o catalogo foi montado. */
     private static boolean isStale() {
         Catalog c = sCatalog;
         return c != null && c.generation != nNamesGeneration();
     }
 
     private static void sleepQuietly(long ms) {
-        try { Thread.sleep(ms); } catch (InterruptedException e) { /* segue */ }
+        try { Thread.sleep(ms); } catch (InterruptedException e) {}
     }
 
-    /** 1..n-1: o id 0 e "nada" nos dois catalogos (era uma linha "#0" no topo). */
     private static int[] sequence(int n) {
         int[] v = new int[Math.max(0, n - 1)];
         for (int k = 0; k < v.length; k++) v[k] = k + 1;
         return v;
     }
 
-    /**
-     * Os ids de cada classe numa passada so: conta, aloca, preenche. Id sem
-     * nome e buraco da tabela e fica de fora. Sem classes (o jogo nao as
-     * entregou) as secoes saem vazias e "Todos os itens" continua.
-     */
     private static int[][] splitByClass(byte[] cls, String[] names) {
         int[] counts = new int[N_CLASSES];
         int end = cls == null ? 0 : Math.min(cls.length, names.length);
@@ -359,7 +261,6 @@ public class CheatBridge {
         return out;
     }
 
-    /** [classe][sub] -> ids, numa passada por classe. Sem subcategorias, tudo vazio. */
     private static int[][][] splitBySub(byte[] cls, byte[] sub, String[] names) {
         int[][][] out = new int[N_CLASSES][][];
         for (int c = 0; c < N_CLASSES; c++) {
@@ -384,7 +285,6 @@ public class CheatBridge {
         return out;
     }
 
-    /** ids com nome, separados pela classe de cada um (NPC, buff). */
     private static int[][] splitGroups(byte[] cls, String[] names, int n) {
         int[] counts = new int[n];
         int end = cls == null ? 0 : Math.min(cls.length, names.length);
@@ -402,7 +302,6 @@ public class CheatBridge {
         return out;
     }
 
-    /** Os ids 1..n-1 que tem nome. */
     private static int[] named(String[] names) {
         int n = 0;
         for (int i = 1; i < names.length; i++) if (names[i] != null) n++;
@@ -418,11 +317,6 @@ public class CheatBridge {
         return b;
     }
 
-    // ---- itens de mod ----
-    //
-    // Registrados no boot, antes de o menu existir, entao as tabelas daqui sao
-    // lidas uma vez so e na hora: nao tocam o il2cpp, so copiam listas.
-
     private static int sVanilla = -1, sVanillaNpc = -1, sVanillaBuff = -1;
     private static String[] sModTextures, sModNpcTextures, sModBuffTextures;
 
@@ -436,7 +330,6 @@ public class CheatBridge {
         sModBuffTextures = nModBuffTextures();
     }
 
-    // O que um sprite mostra: define a pasta do PNG e a tabela de mod.
     private static final int SPR_ITEM = 0, SPR_NPC = 1, SPR_BUFF = 2;
     private static final String[] SPR_DIR = {"item/", "npc/", "buff/"};
 
@@ -489,7 +382,6 @@ public class CheatBridge {
     private static final Map<Bitmap, Integer> sItemOfBitmap =
         Collections.synchronizedMap(new java.util.WeakHashMap<Bitmap, Integer>());
 
-    /** O PNG do item, NPC ou buff de mod `id`, ou null se o id e do jogo. */
     private static String modTexture(int kind, int id) {
         int vanilla = kind == SPR_NPC ? sVanillaNpc : kind == SPR_BUFF ? sVanillaBuff : sVanilla;
         String[] files = kind == SPR_NPC ? sModNpcTextures : kind == SPR_BUFF ? sModBuffTextures : sModTextures;
@@ -498,13 +390,8 @@ public class CheatBridge {
         return i < files.length ? files[i] : null;
     }
 
-    /** Campos por pasta em nModCategories: uid, nome do mod, icone do mod, pasta, icone, tipo. */
     private static final int FOLDER_FIELDS = 6;
 
-    /**
-     * Uma entrada por mod, com as pastas dele dentro ("Itens", "NPCs" e as que
-     * o mod criou). O nativo manda as pastas ja agrupadas por mod.
-     */
     private static void addModSections(ArrayList<Section> l) {
         String[] f = nModCategories();
         if (f == null) return;
@@ -528,39 +415,24 @@ public class CheatBridge {
         }
     }
 
-    // ------------------------------ secoes ------------------------------
-
-    /**
-     * Uma secao do menu: lista de item, lista de NPC, a grade de poderes, ou a
-     * entrada de um mod (FOLDERS), que abre as pastas dele.
-     */
     private static final class Section {
         static final int ITEM = 0, NPC = 1, POWER = 2, FOLDERS = 3, BUFF = 4;
 
         final String title;
         final int kind;
-        /** Item: a classe do jogo que entra aqui, ou ALL_CLASSES. */
         final int itemClass;
-        /** Lista escolhida a mao (chefes, moradores). null = vem do catalogo. */
         final String[] fixedNames;
         final int[] fixedIds;
-        /** Icone: drawable do app, ou sprite de item quando nao ha drawable. */
         final String icon;
         int iconItem;
-        /** Ou um PNG em disco (o icone que um mod deu a categoria dele). */
         String iconFile;
-        /** De que e o sprite do icone (SPR_*; iconItem e o id). */
         int iconKind = SPR_ITEM;
-        /** Item: a subcategoria (-1 = a classe toda). NPC e buff: a classe (-1 = todos). */
         int subClass = -1;
-        /** Onde o slider comeca. Espada vem uma; bloco vem a pilha. */
         final int defaultQty;
-        /** FOLDERS: as pastas do mod. */
         Section[] children;
         int tab;
         boolean iconTabs, modsRoot;
 
-        /** Os ids que a lista mostra, na ordem. Do catalogo, sem copia. */
         int[] ids;
         private String[] fixedSearch;
 
@@ -576,14 +448,12 @@ public class CheatBridge {
             return new Section(title, ITEM, itemClass, null, null, icon, iconItem, qty);
         }
 
-        /** Uma subcategoria de item (sub = -1: a classe inteira, "Todos"). */
         static Section itemSub(String title, int itemClass, int sub, int qty) {
             Section s = new Section(title, ITEM, itemClass, null, null, null, 0, qty);
             s.subClass = sub;
             return s;
         }
 
-        /** Classe de NPC (-1 = todos). */
         static Section npcClass(String title, int cls) {
             Section s = new Section(title, NPC, ALL_CLASSES, null, null, null, 0, 1);
             s.subClass = cls;
@@ -591,7 +461,6 @@ public class CheatBridge {
             return s;
         }
 
-        /** Classe de buff (-1 = todos). */
         static Section buffClass(String title, int cls) {
             Section s = new Section(title, BUFF, ALL_CLASSES, null, null, null, 0, 5);
             s.subClass = cls;
@@ -599,11 +468,6 @@ public class CheatBridge {
             return s;
         }
 
-        /**
-         * Uma entrada da coluna que abre subcategorias (Corpo a corpo -> Todos,
-         * Espadas...). As listas vem do catalogo: as vazias somem quando ele fica
-         * pronto.
-         */
         static Section group(String title, String icon, int iconItem, int iconKind,
                              Section[] children) {
             Section s = new Section(title, FOLDERS, ALL_CLASSES, null, null, icon, iconItem, 0);
@@ -615,12 +479,9 @@ public class CheatBridge {
             return s;
         }
 
-        /** FOLDERS cujas pastas vem do catalogo (e nao de um mod). */
         boolean fromCatalog;
-        /** FOLDERS: as chaves que contam o que tem dentro ("1 pasta", "3 pastas"). */
         String childOne = "FolderCountOne", childMany = "FolderCountOther";
 
-        /** A entrada "Mods": um por linha. Icone do primeiro mod. */
         static Section mods(Section[] mods) {
             Section first = mods[0];
             Section s = new Section(tr("Mods"), FOLDERS, ALL_CLASSES, null, null, "ic_folder", first.iconItem, 0);
@@ -635,7 +496,6 @@ public class CheatBridge {
             return new Section(title, NPC, ALL_CLASSES, n, i, icon, 0, 1);
         }
 
-        /** POWER: os grupos de POWER_GROUPS que a pagina mostra. */
         int[] powerGroups;
 
         static Section powers(String title, int iconItem, int... groups) {
@@ -644,7 +504,6 @@ public class CheatBridge {
             return s;
         }
 
-        /** Uma pasta de mod: os itens (NPCs, buffs) que estao nela. */
         static Section modFolder(String title, String icon, int kind, int[] ids) {
             Section s = new Section(title, kind, ALL_CLASSES, null, ids,
                 null, ids[0], kind == BUFF ? 5 : 1);
@@ -653,7 +512,6 @@ public class CheatBridge {
             return s;
         }
 
-        /** A entrada do mod na coluna: abre as pastas. Icone do mod, ou o da 1a pasta. */
         static Section modGroup(String title, String icon, Section[] folders) {
             Section first = folders[0];
             Section s = new Section(title, FOLDERS, ALL_CLASSES, null, null, null,
@@ -666,10 +524,8 @@ public class CheatBridge {
 
         boolean npc() { return kind == NPC; }
         boolean buff() { return kind == BUFF; }
-        /** De que e o sprite de cada linha. */
         int spriteKind() { return npc() ? SPR_NPC : buff() ? SPR_BUFF : SPR_ITEM; }
 
-        /** Posicoes visiveis depois do filtro. null = todas. */
         int[] filtered;
 
         int total() { return ids == null ? 0 : ids.length; }
@@ -689,19 +545,11 @@ public class CheatBridge {
             return (npc() ? sCatalog.npcSearch : buff() ? sCatalog.buffSearch : sCatalog.itemSearch)[ids[k]];
         }
 
-        /**
-         * Filtra por nome OU por id, e poe o que COMECA com o termo na frente.
-         *
-         * Procurar "espada" com 6147 itens devolve dezenas; quem digitou quer
-         * "Espada Larga" antes de "Suporte de Espada". Duas passadas resolvem,
-         * sem ordenar nada. O id e comparado como numero: converter cada id em
-         * texto a cada tecla eram 6000 strings jogadas fora.
-         */
         void applyFilter(String term) {
             String t = foldAccents(term).trim();
             if (t.length() == 0) { filtered = null; return; }
             int id = -1;
-            try { id = Integer.parseInt(t); } catch (NumberFormatException e) { /* nao e id */ }
+            try { id = Integer.parseInt(t); } catch (NumberFormatException e) {}
 
             final int total = total();
             int[] hits = new int[total];
@@ -718,10 +566,6 @@ public class CheatBridge {
             filtered = Arrays.copyOf(hits, n);
         }
 
-        /**
-         * Pega a lista no catalogo. false enquanto ele monta — ate as listas a
-         * mao esperam, porque o recorte do sprite de NPC vem de la.
-         */
         boolean load() {
             if (ids != null) return true;
             Catalog c = sCatalog;
@@ -733,16 +577,11 @@ public class CheatBridge {
             else if (itemClass == ALL_CLASSES) ids = c.allItems;
             else ids = subClass < 0 ? c.byClass[itemClass] : c.bySub[itemClass][subClass];
             if (ids == null) ids = new int[0];
-            // Subcategoria sem icone proprio: o primeiro da lista.
             if (icon == null && iconFile == null && iconItem == 0 && ids.length > 0) iconItem = ids[0];
             return true;
         }
     }
 
-    /**
-     * Chefes: a lista a mao do jogo (so a cabeca de quem tem partes, e o que
-     * da para invocar) e os NPCs de mod com a flag boss.
-     */
     private static int[] bosses(Catalog c) {
         int[] fixed = CheatData.BOSSES_I;
         int[] mod = c.npcByClass[NPC_BOSS];
@@ -754,11 +593,8 @@ public class CheatBridge {
         return out;
     }
 
-    /** Minuscula e sem acento: "Poção" acha com "pocao". */
     private static String foldAccents(String s) {
         if (s == null) return "";
-        // Sem nada fora do ASCII nao ha acento a tirar, e o Normalizer era a
-        // maior parte do custo de montar a busca de ~6800 nomes.
         boolean ascii = true;
         for (int i = 0; i < s.length() && ascii; i++) ascii = s.charAt(i) < 128;
         if (ascii) return s.toLowerCase(Locale.ROOT);
@@ -771,16 +607,8 @@ public class CheatBridge {
         return b.toString().toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * O aside: Superpoderes, Eventos, Itens, NPCs, Buffs e Mods. Cada um abre as
-     * categorias dele, e uma categoria pode abrir subcategorias (Itens ->
-     * Corpo a corpo -> Espadas; Mods -> o mod -> as pastas dele). "Todos"
-     * fica NA categoria, em cima: e a mesma lista das de baixo, sem filtro.
-     */
     private static Section[] sections() {
         ArrayList<Section> l = new ArrayList<Section>();
-        // Sigilo Celestial. A Estrela Cadente era a primeira ideia, mas o PNG
-        // dela e uma tira de 8 quadros e saia como um risco.
         l.add(Section.powers(tr("Superpowers"), 3601, G_PLAYER, G_WORLD, G_EVENTS));
 
         Section[] items = {
@@ -789,13 +617,13 @@ public class CheatBridge {
             classGroup(tr("Ranged"), CL_RANGED, "ic_sec_ranged", 0, 1),
             classGroup(tr("Magic"), CL_MAGIC, "ic_sec_magia", 0, 1),
             classGroup(tr("Summoning"), CL_SUMMON, "ic_sec_invoc", 0, 1),
-            classGroup(tr("Ammo"), CL_AMMO, null, 40, 9999),          // Flecha de Madeira
-            classGroup(tr("Tools"), CL_TOOL, null, 3521, 1),       // Picareta de Ouro
+            classGroup(tr("Ammo"), CL_AMMO, null, 40, 9999),
+            classGroup(tr("Tools"), CL_TOOL, null, 3521, 1),
             classGroup(tr("Accessories"), CL_ACCESSORY, "ic_sec_acess", 0, 1),
-            classGroup(tr("Armor"), CL_ARMOR, null, 231, 1),         // Elmo Derretido
+            classGroup(tr("Armor"), CL_ARMOR, null, 231, 1),
             classGroup(tr("PotionsAndFood"), CL_POTION, "ic_sec_util", 0, 9999),
             classGroup(tr("BlocksAndFurniture"), CL_BLOCK, "ic_sec_blocos", 0, 9999),
-            classGroup(tr("Other"), CL_OTHER, null, 29, 9999),          // Cristal de Vida
+            classGroup(tr("Other"), CL_OTHER, null, 29, 9999),
         };
         Section itemGroup = Section.group(tr("Items"), "ic_sec_tudo_item", 0, SPR_ITEM, items);
         itemGroup.iconTabs = true;
@@ -812,16 +640,14 @@ public class CheatBridge {
         buffs[0] = Section.buffClass(tr("FilterAll"), -1);
         for (int c = 1; c < BUFF_CLASS_NAMES.length; c++) buffs[c] = Section.buffClass(tr(BUFF_CLASS_NAMES[c]), c);
         buffs[BUFF_CLASS_NAMES.length] = Section.buffClass(tr(BUFF_CLASS_NAMES[0]), 0);
-        l.add(Section.group(tr("Buffs"), null, 3, SPR_BUFF, buffs));   // Regeneracao
+        l.add(Section.group(tr("Buffs"), null, 3, SPR_BUFF, buffs));
 
-        // O que os mods trouxeram: um por linha, cada um com as pastas dele.
         ArrayList<Section> mods = new ArrayList<Section>();
         addModSections(mods);
         if (!mods.isEmpty()) l.add(Section.mods(mods.toArray(new Section[0])));
         return l.toArray(new Section[0]);
     }
 
-    /** Uma classe de item como entrada: Todos, e as subcategorias; "Outros" por ultimo. */
     private static Section classGroup(String title, int cls, String icon, int iconItem, int qty) {
         String[] names = SUB_NAMES[cls];
         Section[] children = new Section[names.length + 1];
@@ -830,10 +656,6 @@ public class CheatBridge {
         children[names.length] = Section.itemSub(tr(names[0]), cls, 0, qty);
         return Section.group(title, icon, iconItem, SPR_ITEM, children);
     }
-
-    // ------------------------------ poderes ------------------------------
-    //
-    // A ordem e o contrato com bl::runtime::Power (Powers.h).
 
     private static final String[] POWER_NAME = {
         "ExtraDamage", "SuperSpeed", "SuperJump", "FreezeTime", "Invincible",
@@ -884,61 +706,58 @@ public class CheatBridge {
         "PartyDescription",
         "SandstormDescription",
     };
-    /** Rotulo de cada nivel. Um so = liga/desliga; nenhum = acao (ver isAction). */
     private static final String[][] POWER_LEVELS = {
         {"x2", "x5", "x10"}, {"x2", "x3"}, {"x2", "x3"},
         {"On"}, {"On"}, {"On"}, {"On"}, {"On"}, {"On"},
         {"SpeedNormal", "SpeedFast"}, {"On"}, {"On"},
-        {"On"}, {"On"},     // chuva e vento: barras (isSlider)
+        {"On"}, {"On"},
         {},
-        {"On"}, {"On"}, {}, {},   // inimigos: barra
+        {"On"}, {"On"}, {}, {},
         {"On"}, {"Classic", "Expert", "Master", "Journey"},
         {"On"},
         {},
-        {"On"}, {},                  // infeccao: estado do mundo; parar eventos: acao
-        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},   // eventos: acoes
+        {"On"}, {},
+        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     };
-    /** Sprite de item que representa cada poder. */
     private static final int[] POWER_ICON = {
-        1301,   // Emblema do Destruidor
-        54,     // Botas de Hermes
-        2423,   // Perna de Sapo
-        3099,   // Cronometro
-        58,     // Coracao
-        109,    // Cristal de Mana
-        53,     // Nuvem na Garrafa
-        1294,   // Picosserra
-        296,    // Pocao de Espeleologo
-        493,    // Asas de Anjo
-        298,    // Pocao de Brilho
-        1158,   // Colar Pigmeu
-        1244,   // Cetro Nimbus
-        4367,   // Pipa Azul
-        3095,   // Contador de Abates
-        0,      // (a taxa de inimigos da Jornada: POWER_RES)
-        2997,   // Pocao de Buraco de Minhoca
-        348,    // Lixeira
-        1315,   // Mapa do Tesouro
-        367,    // Martelo Pwn
-        3335,   // (trocado pelo icone do modo: GAME_MODE_ICON)
-        1291,   // Fruta da Vida
-        0,      // (acao da barra de inimigos, sem cartao)
-        66,     // Po de Purificacao
-        3117,   // Vela da Paz
-        4271,   // Lagrima Sangrenta
-        2767,   // Tabua Solar
-        23,     // Gel
-        361,    // Estandarte de Batalha Goblin
-        602,    // Globo de Neve
-        672,    // Cutelo
-        2749,   // Cajado Xeno
-        1844,   // Medalhao da Lua de Abobora
-        1958,   // Presente Travesso
-        3749,   // Presente de Festa
-        857,    // Tempestade de Areia na Garrafa
+        1301,
+        54,
+        2423,
+        3099,
+        58,
+        109,
+        53,
+        1294,
+        296,
+        493,
+        298,
+        1158,
+        1244,
+        4367,
+        3095,
+        0,
+        2997,
+        348,
+        1315,
+        367,
+        3335,
+        1291,
+        0,
+        66,
+        3117,
+        4271,
+        2767,
+        23,
+        361,
+        602,
+        672,
+        2749,
+        1844,
+        1958,
+        3749,
+        857,
     };
 
-    // Ids que o Java precisa conhecer, na ordem de bl::runtime::Power.
     private static final int P_NO_SPAWNS = 15;
     private static final int P_HARDMODE = 19;
     private static final int P_DIFFICULTY = 20;
@@ -948,10 +767,6 @@ public class CheatBridge {
     private static final int P_CLEAR_ENEMIES = 22;
     private static final int P_STOP_INFECTION = 23;
 
-    /**
-     * Poder que e uma BARRA da coluna do X (chuva, vento, inimigos): o nivel e
-     * a posicao 0..100 mais um, e 0 devolve ao jogo (Powers.h, kSliderLevels).
-     */
     private static final int SLIDER_LEVELS = 101;
 
     private static boolean isSlider(int id) {
@@ -962,54 +777,30 @@ public class CheatBridge {
         return isSlider(id) ? SLIDER_LEVELS : POWER_LEVELS[id].length;
     }
 
-    /**
-     * A grade em duas partes, na ordem mostrada. Chuva, vento, inimigos e tempo
-     * parado nao estao aqui: ficam na coluna do X, junto da hora do dia.
-     */
-    /**
-     * Os grupos, cada um com o seu titulo. Superpoderes mostra Jogador e
-     * Mundo; Eventos e outra entrada da coluna (sections()).
-     */
     private static final int G_PLAYER = 0, G_WORLD = 1, G_EVENTS = 2;
     private static final String[] POWER_GROUP_NAME = {"Player", "World", "Events"};
     private static final int[][] POWER_GROUPS = {
-        // Imortal, Reviver rapido, Dano, Velocidade, Super pulo, Pulo infinito,
-        // Voar, Mana, Lacaios, Mineracao, Visao total, Raio-X, Teleporte, Limpar
         {4, 21, 0, 1, 2, 6, 9, 5, 11, 7, 8, 10, 16, 17},
-        // Revelar mapa, Bestiario, Hardmode, Dificuldade, Parar infeccao
         {18, 14, 19, 20, 23},
-        // Parar eventos; Lua de Sangue, Eclipse, Chuva de slime, Goblins,
-        // Legiao gelida, Piratas, Marcianos, Lua de abobora, Lua gelida,
-        // Festa, Tempestade de areia
         {24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35},
     };
 
-    /** Poder com icone de interface do jogo em vez de sprite de item. */
     private static String powerRes(int id) {
         return id == P_NO_SPAWNS ? "ic_poder_spawn" : null;
     }
 
-    /**
-     * Poder que e o ESTADO do mundo (hardmode, dificuldade, infeccao parada):
-     * o cartao mostra o que o mundo esta agora, e tocar manda mudar. Nao conta
-     * como ligado, e o "Desligar tudo" nao mexe — desligar o hardmode e
-     * decisao, nao faxina. A infeccao parada e salva no mundo pelo jogo.
-     */
     private static boolean isWorldState(int id) {
         return id == P_HARDMODE || id == P_DIFFICULTY || id == P_STOP_INFECTION;
     }
 
-    /** A posicao de cada estado do mundo em sWorld (e em nWorldState: 0, 1 e 5). */
     private static int worldSlot(int id) {
         return id == P_HARDMODE ? 0 : id == P_DIFFICULTY ? 1 : 2;
     }
 
     private static final String[] GAME_MODE = {"Classic", "Expert", "Master", "Journey"};
-    /** O icone de cada modo, o da criacao de mundo (UI/WorldCreation). */
     private static final String[] GAME_MODE_ICON = {
         "ic_dif_normal", "ic_dif_expert", "ic_dif_master", "ic_dif_creative",
     };
-    /** A ultima leitura de nWorldState (hardmode, modo, infeccao), corrigida na hora pelo toque. */
     private static int[] sWorld = {-1, -1, -1};
 
     private static void readWorldState() {
@@ -1017,16 +808,10 @@ public class CheatBridge {
         if (w != null && w.length >= 2) sWorld = new int[] {w[0], w[1], w.length > 5 ? w[5] : -1};
     }
 
-    /**
-     * Poder que e uma ACAO: roda uma vez no jogo e acabou, nao fica ligado. O
-     * nativo zera o nivel sozinho depois de executar; aqui ele nunca entra em
-     * sPowerLevels, entao nao conta como ligado nem no "Desligar tudo".
-     */
     private static boolean isAction(int id) {
         return POWER_LEVELS[id].length == 0;
     }
 
-    /** Toque num cartao de estado do mundo: pede a mudanca e ja mostra o resultado. */
     private static void toggleWorldState(Activity act, int id) {
         if (id == P_HARDMODE || id == P_STOP_INFECTION) {
             int slot = worldSlot(id);
@@ -1047,18 +832,8 @@ public class CheatBridge {
         Toast.makeText(act, msg, Toast.LENGTH_SHORT).show();
     }
 
-    /** Quanto tempo o cartao de uma acao fica verde, dizendo que foi. */
     private static final long ACTION_FLASH_MS = 1500;
-    /** Nivel atual. O processo do jogo morre junto com o nativo, entao os dois
-     *  nascem desligados e so este lado escreve. */
     private static final int[] sPowerLevels = new int[POWER_NAME.length];
-
-    // ---- poderes salvos ----
-    //
-    // O que estava ligado volta ligado na proxima vez que o jogo abre, sem
-    // precisar abrir o menu: o nativo guarda o nivel e aplica quando entra no
-    // mundo. Acao (roda uma vez) e estado do mundo (hardmode, dificuldade) nao
-    // entram: sao pedidos, nao interruptores.
 
     private static final String POWER_PREFS = "bunny_powers";
 
@@ -1066,7 +841,6 @@ public class CheatBridge {
         return !isAction(id) && !isWorldState(id);
     }
 
-    /** A barra guarda em "s": um "p" de antes era um nivel de 1 a 3, nao uma posicao. */
     private static String prefKey(int id) {
         return (isSlider(id) ? "s" : "p") + id;
     }
@@ -1093,35 +867,9 @@ public class CheatBridge {
         e.apply();
     }
 
-    // ------------------------------ desenho ------------------------------
-
-    /**
-     * A unidade de medida do menu, em pixels. Tres regras, nesta ordem:
-     *
-     * PROPORCIONAL: 1/560 do lado menor da tela. E como o jogo escala a propria
-     * interface — o padrao dele e altura/1080 vezes uma constante
-     * (Main.TryPickingDefaultUIScale) —, entao o menu ocupa a mesma fracao da
-     * tela que a interface do jogo.
-     *
-     * PISO FISICO: nunca menos que 0,95 dp. So a proporcao encolhia demais num
-     * celular: 1080 px numa tela de 6,5" sao ~410 dp, e 1/560 disso da 0,7 dp
-     * por unidade — letra de 3 mm e alvo de toque menor que o dedo. Medido em dp
-     * puro (1,3 dp) era grande demais; o piso fica entre os dois.
-     *
-     * TETO: a largura tem de caber 760 unidades, que e o que o menu ocupa de
-     * ponta a ponta (coluna, busca, barra, X). Em tela estreita o piso nao pode
-     * empurrar metade do menu para fora.
-     *
-     * No MuMu (900 px a 240 dpi) vale a proporcao; num celular, o piso.
-     */
     private static final float UNITS_TALL = 560f;
     private static final float MIN_DP = 0.95f;
     private static final float UNITS_WIDE = 760f;
-    /**
-     * Texto em relacao as medidas. O texto precisou crescer mais que as caixas
-     * para alcancar o do jogo (medido: nome de item com a altura do menor texto
-     * que o Terraria desenha); essa proporcao continua valendo.
-     */
     private static final float TEXT_SCALE = 1.46f;
 
     private static float sUnit;
@@ -1141,13 +889,6 @@ public class CheatBridge {
         return Math.round(u * unit(a));
     }
 
-    // ---- o que cabe lado a lado ----
-    //
-    // A unidade acerta o TAMANHO; a largura em unidades muda de aparelho para
-    // aparelho (o MuMu tem ~1000, um celular 19,5:9 no piso tem ~940, uma tela
-    // estreita bem menos). O que fica lado a lado se ajusta a ela.
-
-    /** Largura da tela, em unidades. */
     private static float widthUnits(Activity a) {
         DisplayMetrics m = a.getResources().getDisplayMetrics();
         return Math.max(m.widthPixels, m.heightPixels) / unit(a);
@@ -1158,11 +899,6 @@ public class CheatBridge {
     }
 
 
-    /**
-     * Tamanho de texto em pixels, e nao em sp: sp soma a escala de fonte do
-     * sistema, e o jogo nao soma. Com a fonte do aparelho em "grande", o menu
-     * crescia e o jogo em volta nao.
-     */
     static void applyTextSize(Activity a, TextView t, float size) {
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * TEXT_SCALE * unit(a));
     }
@@ -1295,35 +1031,18 @@ public class CheatBridge {
         return v;
     }
 
-    /**
-     * Texto com contorno preto, como o do jogo.
-     *
-     * Desenha a mesma linha duas vezes — uma em STROKE preto, uma em FILL na
-     * cor — em vez de mexer no setTextColor no meio do onDraw, que chama
-     * invalidate() e poe a View a se redesenhar para sempre.
-     *
-     * Quebra de linha cai no desenho normal do TextView: contornar texto
-     * multilinha na mao pediria refazer o layout inteiro, e aqui multilinha e
-     * so a descricao de poder, que nao precisa.
-     */
     private static final class OutlinedText extends TextView {
         private final float strokeWidth;
 
         OutlinedText(Activity a) {
             super(a);
             strokeWidth = px(a, 2);
-            // O TextView mede o texto em FILL; o contorno e STROKE e passa
-            // metade da espessura para FORA do glifo, nos quatro lados. Sem
-            // esta folga a ultima letra e as descidas (g, p, q) saiam raspadas.
             int inset = (int) Math.ceil(strokeWidth / 2f) + 1;
             setPadding(inset, inset, inset, inset);
             setIncludeFontPadding(true);
         }
 
         @Override public void setText(CharSequence text, BufferType type) {
-            // Andy tem os acentos, mas nao as setas, o cirilico, o tailandes
-            // nem o chines. O Layout preserva a fonte de apoio destes glifos
-            // inclusive quando o valor da barra muda.
             SpannableStringBuilder styled = null;
             if (text != null) {
                 for (int i = 0; i < text.length(); i++) {
@@ -1373,17 +1092,6 @@ public class CheatBridge {
         return t;
     }
 
-    /**
-     * A fonte do Terraria, a mesma do launcher.
-     *
-     * Vem dos assets e nao de res/font: este menu roda de um dex carregado em
-     * memoria, sem a classe R do app, e `Resources.getFont` so existe da API 26
-     * para cima enquanto o app vai ate a 24.
-     *
-     * Em vietnamita o menu inteiro usa a fonte do sistema: Andy nao tem
-     * as vogais com breve e chifre, o d cortado nem os tons com gancho e
-     * ponto, e a troca por letra partia as palavras ao meio.
-     */
     private static Typeface sFont;
 
     static Typeface font(Activity a) {
@@ -1398,12 +1106,6 @@ public class CheatBridge {
         return sFont;
     }
 
-    /**
-     * Sprite do res/drawable do app — o jogo roda no NOSSO processo.
-     *
-     * Decodificado uma vez e guardado: o + e o invocar eram decodificados de
-     * novo a CADA linha que a lista montava ou reciclava.
-     */
     private static final HashMap<String, Bitmap> sRes = new HashMap<String, Bitmap>();
 
     static Bitmap sprite(Activity a, String name) {
@@ -1414,7 +1116,7 @@ public class CheatBridge {
             int id = r.getIdentifier(name, "drawable", a.getPackageName());
             if (id != 0) {
                 BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inScaled = false;   // pixel art nao escala no decode
+                o.inScaled = false;
                 b = BitmapFactory.decodeResource(r, id, o);
             }
         } catch (Throwable t) {
@@ -1424,17 +1126,6 @@ public class CheatBridge {
         return b;
     }
 
-    /**
-     * Sprites do jogo por ID, de assets/sprites/{item,npc}/<id>.png.
-     *
-     * Vem de arquivo porque nao da para vir do jogo: as texturas dele estao so
-     * na GPU (medido — o atlas e 2048x2048 com isReadable = 0, e Blit/
-     * ReadPixels/GetNativeTexturePtr sairam deste binario no strip do IL2CPP).
-     *
-     * O cache e pequeno de proposito: a lista recicla, entao o que importa e
-     * nao redecodificar o que esta na tela agora. Segurar 6000 bitmaps seria
-     * trocar um engasgo por um estouro de memoria. So a UI thread mexe nele.
-     */
     private static final int CACHE_SPRITES = 192;
     private static final Map<String, Bitmap> sCache =
         new LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
@@ -1447,24 +1138,21 @@ public class CheatBridge {
         return SPR_DIR[kind] + id;
     }
 
-    /** Quadros da tira do NPC, do catalogo. 1 enquanto ele nao existe. */
     private static int framesOf(int id) {
         Catalog c = sCatalog;
         if (c == null || c.npcFrames == null || id < 0 || id >= c.npcFrames.length) return 1;
         return c.npcFrames[id] < 1 ? 1 : c.npcFrames[id];
     }
 
-    /** Abre e descomprime um sprite. Pode rodar em qualquer thread. */
     private static Bitmap decode(Activity a, String key) {
         final boolean npc = key.startsWith("npc/");
         final int kind = npc ? SPR_NPC : key.startsWith("buff/") ? SPR_BUFF : SPR_ITEM;
         Bitmap bmp = null;
         try {
-            // Item, NPC e buff de mod nao tem sprite no APK: vem do PNG do proprio mod.
             int id = Integer.parseInt(key.substring(SPR_DIR[kind].length()));
             String file = modTexture(kind, id);
             BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inScaled = false;   // pixel art nao escala no decode
+            o.inScaled = false;
             String vanilla = file != null ? vanillaSpriteKey(file) : null;
             if (vanilla != null) {
                 bmp = openSprite(a, vanilla, o);
@@ -1474,9 +1162,6 @@ public class CheatBridge {
                 bmp = openSprite(a, key, o);
             }
             if (bmp != null && kind == SPR_ITEM) sItemOfBitmap.put(bmp, id);
-            // O PNG de NPC e uma TIRA VERTICAL de quadros. Mostrar a tira
-            // inteira espremida num quadradinho deixava a Geleia Azul com duas
-            // cabecas. Fica so o primeiro quadro.
             if (bmp != null && npc) {
                 int q = framesOf(Integer.parseInt(key.substring(4)));
                 int frameH = bmp.getHeight() / q;
@@ -1487,15 +1172,11 @@ public class CheatBridge {
                 }
             }
         } catch (Throwable t) {
-            bmp = null;           // id sem sprite: a linha fica so com o nome
+            bmp = null;
         }
         return bmp;
     }
 
-    /**
-     * Na hora, na UI thread. So para os poucos icones fixos (coluna, cartoes
-     * de poder), que aparecem uma vez; a lista usa `requestSprite`.
-     */
     private static Bitmap spriteJa(Activity a, int kind, int id) {
         String k = spriteKey(kind, id);
         if (sCache.containsKey(k)) return sCache.get(k);
@@ -1504,27 +1185,13 @@ public class CheatBridge {
         return b;
     }
 
-    // ---- sprites da lista, fora da UI thread ----
-    //
-    // Decodificar PNG na UI thread era o custo de ROLAR: cada linha nova que
-    // entrava na tela abria e descomprimia um arquivo antes de desenhar. Numa
-    // rolada rapida por "Todos os itens" sao dezenas por segundo.
-    //
-    // Agora a linha aparece na hora, sem sprite, e uma thread de fundo o
-    // decodifica. A fila sai pelo pedido MAIS NOVO (o que acabou de entrar na
-    // tela), e a cada pedido o que ninguem mais esta mostrando e jogado fora —
-    // numa rolada longa, a fila nao acumula as centenas de linhas que so
-    // passaram.
-
     private static final LinkedBlockingDeque<String> sQueue = new LinkedBlockingDeque<String>();
     private static final Set<String> sQueued =
         Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
-    /** Quem espera cada sprite. A ImageView guarda na tag o que quer AGORA. */
     private static final HashMap<String, ArrayList<ImageView>> sWaiting =
         new HashMap<String, ArrayList<ImageView>>();
     private static Thread sDecoder;
 
-    /** Pinta `v` com o sprite, agora se ja esta no cache, senao quando chegar. */
     private static void requestSprite(Activity a, ImageView v, int kind, int id) {
         final String k = spriteKey(kind, id);
         v.setTag(k);
@@ -1545,7 +1212,6 @@ public class CheatBridge {
         return false;
     }
 
-    /** Tira da fila o que nenhuma linha visivel quer mais. */
     private static void dropOrphans() {
         Iterator<String> it = sQueue.iterator();
         while (it.hasNext()) {
@@ -1592,7 +1258,6 @@ public class CheatBridge {
         return v;
     }
 
-    /** Pixel art sem borrar: vizinho-mais-proximo. */
     static void setBitmap(Activity a, ImageView v, Bitmap bmp) {
         if (bmp == null) { v.setImageDrawable(null); return; }
         Integer item = sItemOfBitmap.get(bmp);
@@ -1671,13 +1336,6 @@ public class CheatBridge {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /**
-     * A animacao de carregamento, enquanto o catalogo monta.
-     *
-     * spr_loading.png e uma tira vertical de quadros quadrados. Desenhado a
-     * mao, quadro a quadro, porque AnimationDrawable pede um drawable por
-     * quadro e este menu roda sem a classe R do app.
-     */
     static final class LoadingStrip extends View {
         private static final int VIEW_SIZE = 52, FRAME_MS = 125;
         private final Bitmap strip;
@@ -1688,7 +1346,7 @@ public class CheatBridge {
         LoadingStrip(Activity a) {
             super(a);
             strip = sprite(a, "spr_loading");
-            paint.setFilterBitmap(false);   // pixel art: vizinho-mais-proximo
+            paint.setFilterBitmap(false);
         }
 
         @Override protected void onMeasure(int wSpec, int hSpec) {
@@ -1704,13 +1362,10 @@ public class CheatBridge {
             dst.set(0, 0, getWidth(), getHeight());
             c.drawBitmap(strip, src, dst, paint);
             frame = (frame + 1) % (strip.getHeight() / size);
-            // Some da tela (secao trocada) e a View e solta: o invalidate cai
-            // no vazio e a animacao para sozinha.
             postInvalidateDelayed(FRAME_MS);
         }
     }
 
-    /** A animacao com o recado embaixo, no meio da coluna. */
     private static View loadingView(Activity act, String message) {
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1723,10 +1378,6 @@ public class CheatBridge {
         return box;
     }
 
-    // ------------------------------ menu ------------------------------
-
-    // Config > Desenvolvedor do launcher (ui/Prefs.kt), lidas quando o jogo
-    // abre: o Mod Menu (o coelho), o Editor e o Reiniciar.
     static boolean sMenuOn = true, sEditorOn = true, sRestartOn = true;
 
     private static void readDevSettings(Activity act) {
@@ -1735,37 +1386,27 @@ public class CheatBridge {
             sMenuOn = p.getBoolean("devModMenu", true);
             sEditorOn = p.getBoolean("devEditor", true);
             sRestartOn = p.getBoolean("devRestart", true);
-        } catch (Throwable t) { /* fica tudo ligado */ }
+        } catch (Throwable t) { }
     }
 
     public static void install(final Activity act) {
         sActivity = act;
         MenuLocalization.initialize(act);
         readDevSettings(act);
-        // Sem o Mod Menu nao ha como desligar um poder: nenhum volta ligado.
         if (sMenuOn) {
-            try { restorePowers(act); } catch (Throwable t) { /* sem os salvos, tudo desligado */ }
+            try { restorePowers(act); } catch (Throwable t) { }
         }
         act.runOnUiThread(new Runnable() {
             @Override public void run() {
-                try { buildToggle(act); } catch (Throwable t) { /* nunca derruba o jogo */ }
+                try { buildToggle(act); } catch (Throwable t) { }
             }
         });
     }
 
-    /** Lado do botao, em unidades. Era 52: cobria meia coluna do inventario. */
     private static final float BUTTON_SIZE = 40;
-    /** Onde o botao foi deixado. So este processo usa o arquivo. */
     private static final String PREFS = "bunny_menu";
-    /** De quanto em quanto tempo o botao pergunta se o jogador esta num mundo. */
     private static final int WORLD_POLL_MS = 400;
 
-    /**
-     * Botao flutuante que abre o menu.
-     *
-     * Nasce escondido: na tela de titulo nao ha o que dar nem em quem, e ele
-     * ficava por cima do menu do jogo. Aparece quando o jogador entra num mundo.
-     */
     private static void buildToggle(final Activity act) {
         if (!sMenuOn) return;
         ImageView b = icon(act, sprite(act, "ic_bunny_menu"), BUTTON_SIZE);
@@ -1787,11 +1428,6 @@ public class CheatBridge {
         return Math.round(v < min ? min : v > max ? max : v);
     }
 
-    /**
-     * Onde o botao ficou da ultima vez; na primeira, no alto e no meio, que e o
-     * trecho da tela que o jogo deixa livre (o inventario fica a esquerda, a
-     * vida e o mapa a direita).
-     */
     private static void restorePosition(Activity act, FrameLayout.LayoutParams lp) {
         DisplayMetrics m = act.getResources().getDisplayMetrics();
         int x = (m.widthPixels - lp.width) / 2, y = px(act, 6);
@@ -1799,27 +1435,11 @@ public class CheatBridge {
             SharedPreferences p = act.getSharedPreferences(PREFS, Activity.MODE_PRIVATE);
             x = p.getInt("x", x);
             y = p.getInt("y", y);
-        } catch (Throwable t) { /* fica no padrao */ }
-        // Outra tela (outro aparelho, outra resolucao): nunca fora dela.
+        } catch (Throwable t) { }
         lp.leftMargin = clamp(x, 0, m.widthPixels - lp.width);
         lp.topMargin = clamp(y, 0, m.heightPixels - lp.height);
     }
 
-    /**
-     * Toque curto abre o menu; arrastar leva o botao junto.
-     *
-     * Os dois no MESMO ouvinte: com um OnClickListener a parte, soltar depois de
-     * arrastar ainda contava como clique e o menu abria no fim de todo arrasto.
-     * So vira arrasto depois de passar da folga de toque do sistema, senao o
-     * tremor do dedo num toque ja deslocava o botao.
-     *
-     * Move pelas MARGENS, e nao por setX/setY. A Activity do jogo desenha por
-     * software (hardwareAccelerated=false, como a Unity pede), e ali a View
-     * transladada so era redesenhada dentro do quadrado onde estava: no
-     * celular o botao sumia assim que saia dele. Mudar o layout move o quadro
-     * de verdade, e o Android redesenha o lugar velho e o novo. Custa um layout
-     * por movimento, so enquanto o dedo arrasta.
-     */
     private static final class DragHandler implements View.OnTouchListener {
         private final Activity act;
         private final int touchSlop;
@@ -1864,21 +1484,13 @@ public class CheatBridge {
         }
     }
 
-    /** Lembra onde o botao ficou, para a proxima partida. */
     private static void savePosition(Activity act, FrameLayout.LayoutParams lp) {
         try {
             act.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
                 .putInt("x", lp.leftMargin).putInt("y", lp.topMargin).apply();
-        } catch (Throwable t) { /* so nao lembra na proxima vez */ }
+        } catch (Throwable t) { }
     }
 
-    /**
-     * Mostra o botao so dentro de um mundo, perguntando ao nativo.
-     *
-     * Perguntar, e nao ser avisado: quem sabe e a thread do jogo, e chamar a UI
-     * de la pediria anexar a thread a JVM a cada troca. O nativo ja le o
-     * gameMenu todo quadro; aqui e so um booleano a cada 400 ms.
-     */
     private static void watchWorld(final Activity act, final View b) {
         final Handler h = new Handler(Looper.getMainLooper());
         h.post(new Runnable() {
@@ -1889,8 +1501,6 @@ public class CheatBridge {
                 try { if (inWorld && nCheatsBlocked()) inWorld = false; } catch (Throwable t) { }
                 int vis = inWorld ? View.VISIBLE : View.GONE;
                 if (b.getVisibility() != vis) b.setVisibility(vis);
-                // Saiu do mundo com o menu aberto: fecha junto, senao ele
-                // ficava por cima da tela de titulo sem botao para fechar.
                 if (!inWorld && sOverlay != null && sOverlay.getVisibility() == View.VISIBLE) {
                     sOverlay.setVisibility(View.GONE);
                 }
@@ -1898,14 +1508,6 @@ public class CheatBridge {
             }
         });
     }
-
-    // ---- o menu por cima do teclado ----
-    //
-    // Deitado, o teclado do celular ocupa mais da metade da altura: com o menu
-    // do tamanho da tela, a busca ficava visivel e a lista de resultados toda
-    // atras do teclado. Enquanto a busca tem o foco, o menu inteiro encolhe
-    // para o espaco acima dele, e a janela do jogo fica parada (ADJUST_NOTHING),
-    // sem ser empurrada. A altura vem do mesmo medidor do Editor.
 
     private static LinearLayout sMenuBody;
     private static DevTools.KeyboardWatcher sMenuKeyboard;
@@ -1938,8 +1540,6 @@ public class CheatBridge {
     }
 
     private static void toggleMenu(Activity act) {
-        // Idioma trocado com o menu fechado: as listas e as secoes guardam o
-        // catalogo velho, entao o menu inteiro e montado de novo.
         if (sOverlay != null && sOverlay.getVisibility() != View.VISIBLE
                 && !sCatalogLoading && isStale()) {
             closeSlider();
@@ -2038,31 +1638,16 @@ public class CheatBridge {
         return root;
     }
 
-    // ------------------------------ coluna do X ------------------------------
-    //
-    // O X no alto e, embaixo dele, o que muda o mundo inteiro a um toque, em
-    // qualquer secao: a hora, a chuva, o vento e o tempo parado. A hora eram
-    // quatro botoes embaixo do titulo; chuva, vento e tempo, cartoes na grade.
-
-    /** Largura da coluna, em unidades. */
     private static final float RAIL = 48;
 
-    /** Os icones de hora da Jornada (UI/Creative/Infinite_Powers), na ordem do toque. */
     private static final String[] TIME_ICON = {
         "ic_hora_amanhecer", "ic_hora_meiodia", "ic_hora_anoitecer", "ic_hora_meianoite",
     };
     private static final String[] TIME_NAME = {"Dawn", "Noon", "Dusk", "Midnight"};
-    /** A ultima hora pedida; -1 = nenhuma ainda (o botao mostra o amanhecer). */
     private static int sTimeIndex = -1;
-    /** Repinta os botoes da coluna: o "Desligar tudo" da grade tambem mexe neles. */
     private static Runnable sRailPaint;
-    /** O "N ligados" da grade, se ela estiver na tela. */
     private static TextView sActiveLabel;
 
-    /**
-     * Fundo de todo botao (a coluna do X, os cartoes de poder, as pastas, o
-     * "Desligar tudo"): um tom acima do painel, com borda clara; ligado, verde.
-     */
     static Drawable actionBackground(Activity a, boolean on) {
         return pixel(a, on ? GRASS : BUTTON, true, false);
     }
@@ -2078,7 +1663,6 @@ public class CheatBridge {
         return b;
     }
 
-    /** O icone de um poder: o de interface do jogo, se tiver, ou o do item. */
     private static Bitmap powerIcon(Activity act, int id) {
         String res = powerRes(id);
         return res != null ? sprite(act, res) : spriteJa(act, SPR_ITEM, POWER_ICON[id]);
@@ -2103,8 +1687,6 @@ public class CheatBridge {
         clp.bottomMargin = px(act, 4);
         col.addView(close, clp);
 
-        // A hora: a barra do dia inteiro. O icone mostra o pedaco do dia que
-        // ficou; fora do mundo, avisa.
         final ImageView time = railButton(act, col,
             sprite(act, TIME_ICON[sTimeIndex < 0 ? 0 : sTimeIndex]), tr("TimeOfDay"));
         time.setOnClickListener(new View.OnClickListener() {
@@ -2114,8 +1696,6 @@ public class CheatBridge {
             }
         });
 
-        // Chuva, vento e inimigos abrem a barra deles; o tempo parado so liga
-        // e desliga, como o cartao.
         final int[] ids = {P_RAIN, P_WIND, P_NO_SPAWNS, P_TIME_STOP};
         final ImageView[] views = new ImageView[ids.length];
         for (int k = 0; k < ids.length; k++) {
@@ -2153,7 +1733,6 @@ public class CheatBridge {
         return col;
     }
 
-    /** Muda um poder da coluna e repinta quem mostra o estado dele. */
     private static void setRailPower(int id, int level) {
         sPowerLevels[id] = level;
         nSetPower(id, level);
@@ -2161,21 +1740,11 @@ public class CheatBridge {
         if (sActiveLabel != null) updateActiveCount(sActiveLabel);
     }
 
-    // ------------------------------ barras da coluna ------------------------------
-    //
-    // Tocar na hora, na chuva, no vento ou nos inimigos abre, ao lado do botao,
-    // um painel com uma barra de degrade: arrastar muda o mundo na hora. O
-    // painel fecha com um toque fora dele.
-
-    /** Minuto do relogio (0..1439) -> pedido de hora do nativo (Powers.h). */
     private static final int CLOCK_REQUEST = 100;
-    /** Durante o arrasto, no maximo um pedido a cada isto: no multijogador, cada um vai ao servidor. */
     private static final long SLIDER_SEND_MS = 120;
     private static long sSliderSent;
-    /** O painel aberto agora; null = nenhum. */
     private static View sSliderLayer;
 
-    /** Arrastando: so passa um pedido de vez em quando. Soltou: sempre. */
     private static boolean sendNow(boolean done) {
         long now = SystemClock.uptimeMillis();
         if (!done && now - sSliderSent < SLIDER_SEND_MS) return false;
@@ -2183,32 +1752,22 @@ public class CheatBridge {
         return true;
     }
 
-    /** O que uma barra mostra e faz. */
     private abstract static class SliderSpec {
         String title;
         Bitmap icon;
         int max = 100;
         int initial;
-        /** O degrade: a cor em cada ponto (0..1 da barra). */
         int[] colors;
         float[] stops;
-        /** Marcas finas na barra (valores), como o meio-dia ou o x1. */
         int[] ticks = {};
         String[] captions = {};
 
         abstract String label(int v);
-        /** `done`: o dedo saiu (ou foi um botao), hora de mandar o ultimo e salvar. */
         abstract void apply(int v, boolean done);
-        /** Desenho na alca (o sol, a lua); null = alca lisa. */
         Bitmap handleIcon(int v) { return null; }
-        /** Os botoes embaixo da barra. */
         void addButtons(Activity act, LinearLayout row, GradientRange bar) { }
     }
 
-    /**
-     * A barra das barras da coluna: o sulco com o degrade do que ela muda, as
-     * marcas e a alca branca do Range, que pode levar um desenho (o sol, a lua).
-     */
     private static final class GradientRange extends View {
         interface Listener { void changed(int value, boolean done); }
 
@@ -2231,12 +1790,11 @@ public class CheatBridge {
             boolean icon = spec.handleIcon(value) != null;
             this.handleW = px(a, icon ? 26 : 14);
             this.handleH = px(a, icon ? 30 : 26);
-            paint.setFilterBitmap(false);   // pixel art: sem borrar
+            paint.setFilterBitmap(false);
         }
 
         int value() { return value; }
 
-        /** Muda pela mao de um botao: avisa como um toque solto. */
         void set(int v) {
             value = Math.max(0, Math.min(spec.max, v));
             invalidate();
@@ -2281,7 +1839,6 @@ public class CheatBridge {
                 c.drawRect(x - border / 2f, top, x + border / 2f, base, paint);
             }
 
-            // A alca do Range: branca, mais alta que o sulco, meia sombra embaixo.
             final float cx = xOf(value);
             final float ax = cx - handleW / 2f, ay = mid - handleH / 2f;
             paint.setColor(OUTLINE);
@@ -2336,14 +1893,12 @@ public class CheatBridge {
         sSliderLayer = null;
     }
 
-    /** O painel da barra, a esquerda do botao que o abriu, na altura dele. */
     private static void showSlider(final Activity act, View anchor, final SliderSpec spec) {
         if (!(sOverlay instanceof FrameLayout)) return;
         final FrameLayout root = (FrameLayout) sOverlay;
         closeSlider();
         sSliderSent = 0;
 
-        // A camada pega o toque fora do painel e fecha.
         FrameLayout layer = new FrameLayout(act);
         layer.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { closeSlider(); }
@@ -2353,7 +1908,7 @@ public class CheatBridge {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(panelBig(act, PANEL, OUTLINE));
         box.setPadding(px(act, 12), px(act, 10), px(act, 12), px(act, 10));
-        box.setClickable(true);   // o toque dentro nao fecha
+        box.setClickable(true);
 
         LinearLayout head = new LinearLayout(act);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -2429,7 +1984,6 @@ public class CheatBridge {
         sSliderLayer = layer;
     }
 
-    /** Botao de texto do painel; verde = o que vale agora. */
     private static TextView sliderButton(Activity act, String label, boolean on) {
         TextView b = text(act, label, 12, INK);
         b.setGravity(Gravity.CENTER);
@@ -2445,12 +1999,8 @@ public class CheatBridge {
         row.addView(b, lp);
     }
 
-    // ---- a hora ----
-
-    /** Os botoes da Jornada viram atalhos da barra: amanhecer, meio-dia, anoitecer, meia-noite. */
     private static final int[] TIME_PRESET = {270, 720, 1170, 0};
 
-    /** O pedaco do dia de um minuto, o do icone do botao: os quatro da Jornada. */
     private static int timeIndexOf(int minute) {
         if (minute >= 270 && minute < 600) return 0;
         if (minute >= 600 && minute < 1020) return 1;
@@ -2505,7 +2055,6 @@ public class CheatBridge {
         spec.max = 1439;
         int[] w = nWorldState();
         spec.initial = w != null && w.length > 2 && w[2] >= 0 ? w[2] : 720;
-        // Madrugada, nascer do sol, ceu do dia, por do sol e a noite de volta.
         spec.colors = new int[] {
             0xFF0E1236, 0xFF1E2A5E, 0xFFE9875A, 0xFFF6C177, 0xFF7EC8F2, 0xFF9ADCFF,
             0xFF7EB8E6, 0xFFE06C4C, 0xFF5B3B85, 0xFF1E2350, 0xFF0E1236,
@@ -2518,16 +2067,12 @@ public class CheatBridge {
         return spec;
     }
 
-    // ---- chuva, vento, inimigos ----
-
-    /** A taxa da Jornada (Powers.cpp, spawnMultiplierOf): o meio e x1, a ponta esquerda nenhum. */
     private static float spawnMultiplier(int v) {
         float t = v / 100f;
         if (t <= 0f) return 0f;
         return t < 0.5f ? 0.1f + (t / 0.5f) * 0.9f : 1f + ((t - 0.5f) / 0.5f) * 9f;
     }
 
-    /** 0,5 / 2,3 / 10, com virgula e sem ",0". */
     private static String decimal(float x) {
         String s = String.format(Locale.ROOT, "%.1f", x);
         if (s.endsWith(".0")) s = s.substring(0, s.length() - 2);
@@ -2561,7 +2106,6 @@ public class CheatBridge {
                 if (done) savePowers(act);
             }
             @Override void addButtons(final Activity a, LinearLayout row, final GradientRange bar) {
-                // Verde enquanto o jogo decide; mexer na barra apaga.
                 final TextView b = sliderButton(a, id == P_NO_SPAWNS ? tr("SpeedNormal") : tr("Automatic"),
                                                 sPowerLevels[id] == 0);
                 auto[0] = b;
@@ -2575,7 +2119,6 @@ public class CheatBridge {
                 addToRow(a, row, b);
                 if (id != P_NO_SPAWNS) return;
 
-                // Acao: some com os que ja existem. Pisca de verde, como o cartao.
                 final TextView clear = sliderButton(a, tr(POWER_NAME[P_CLEAR_ENEMIES]), false);
                 clear.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -2595,21 +2138,18 @@ public class CheatBridge {
         int[] w = nWorldState();
         boolean on = sPowerLevels[id] > 0;
         if (id == P_RAIN) {
-            // Ceu limpo, nuvem, chuva e o escuro da tempestade.
             spec.colors = new int[] {0xFFA8DDFF, 0xFF8DB6E0, 0xFF6F84B5, 0xFF4C5583, 0xFF262A45};
             spec.stops = new float[] {0f, 0.25f, 0.5f, 0.75f, 1f};
             spec.ticks = new int[] {25, 50, 75};
             spec.captions = new String[] {tr("WeatherClear"), tr("Rain"), tr("Storm")};
             spec.initial = on ? sPowerLevels[id] - 1 : (w != null && w.length > 3 && w[3] >= 0 ? w[3] : 0);
         } else if (id == P_WIND) {
-            // Calmo no meio, ventania nas pontas; cada lado e uma direcao.
             spec.colors = new int[] {0xFF1FA59A, 0xFF8FD9CF, 0xFFEEF4FF, 0xFF8FD9CF, 0xFF1FA59A};
             spec.stops = new float[] {0f, 0.25f, 0.5f, 0.75f, 1f};
             spec.ticks = new int[] {50};
             spec.captions = new String[] {"← 40 mph", tr("Calm"), "40 mph →"};
             spec.initial = on ? sPowerLevels[id] - 1 : (w != null && w.length > 4 && w[4] >= 0 ? w[4] : 50);
         } else {
-            // Paz, o normal e o perigo.
             spec.colors = new int[] {0xFF22A851, 0xFFF2D04B, 0xFFD9342B};
             spec.stops = new float[] {0f, 0.5f, 1f};
             spec.ticks = new int[] {50};
@@ -2619,10 +2159,6 @@ public class CheatBridge {
         return spec;
     }
 
-    /**
-     * Sem o preenchimento automatico do Android: na busca, o teclado oferecia
-     * "senha salva" e os logins guardados, como se fosse um formulario.
-     */
     static void noAutofill(View v) {
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -3618,13 +3154,6 @@ public class CheatBridge {
         if (button != null) button.setVisibility(n == 0 ? View.INVISIBLE : View.VISIBLE);
     }
 
-    // --- painel de erro ------------------------------------------------------
-    //
-    // Chamado do nativo a cada BL_ERROR novo. Quem joga no celular nao tem
-    // logcat: sem isto, um mod que quebra vira "nao funcionou" sem texto
-    // nenhum. Mostra o log, com OK e Copiar; com o painel ja aberto, so troca
-    // o texto (um erro atras do outro nao empilha janelas).
-
     private static AlertDialog sErrorDialog;
     private static String sErrorText = "";
 
@@ -3633,26 +3162,11 @@ public class CheatBridge {
         if (act == null) return;
         act.runOnUiThread(new Runnable() {
             @Override public void run() {
-                try { buildError(act, text); } catch (Throwable t) { /* nunca derruba o jogo */ }
+                try { buildError(act, text); } catch (Throwable t) { }
             }
         });
     }
 
-    /**
-     * O erro vai num AlertDialog, nao numa caixa nossa.
-     *
-     * O menu de cheats e desenhado a mao porque tem de parecer o Terraria. Um
-     * erro nao: quem esta lendo quer ler, e o dialogo do sistema ja traz rolagem
-     * que se ajusta a tela, botao Voltar, tema claro/escuro e o desenho que a
-     * pessoa reconhece. A caixa que havia aqui era 300x200 dp fixos — em tela
-     * de tablet sobrava borda, em tela pequena deitada cortava —, o OK so fazia
-     * setVisibility(GONE) e deixava a View pendurada na hierarquia para sempre,
-     * e Voltar nao fechava nada.
-     *
-     * Nao existe "diálogo de erro do sistema" para chamar: aquele "o app parou"
-     * e gerado pelo system server para excecao nao tratada, e nenhum app o
-     * invoca. AlertDialog e o componente padrao equivalente.
-     */
     private static void buildError(final Activity act, String text) {
         if (act.isFinishing()) return;
         sErrorText = text;
@@ -3670,17 +3184,12 @@ public class CheatBridge {
         sErrorDialog = dlg;
         dlg.show();
 
-        // Fonte de largura fixa: o trecho do codigo do mod marca a coluna do
-        // erro com um ^ embaixo dela, e o texto e um log.
         TextView message = dlg.findViewById(android.R.id.message);
         if (message != null) {
             message.setTypeface(Typeface.MONOSPACE);
             message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         }
 
-        // Todo botao de AlertDialog fecha o dialogo ao ser tocado, e Copiar nao
-        // pode: quem copia o log quase sempre quer continuar lendo. Trocar o
-        // ouvinte DEPOIS do show() e a forma de ter um botao que nao fecha.
         Button copyButton = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
         if (copyButton == null) return;
         copyButton.setOnClickListener(new View.OnClickListener() {

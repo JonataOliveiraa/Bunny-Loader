@@ -61,28 +61,10 @@ import static bunny.CheatBridge.sprite;
 import static bunny.CheatBridge.text;
 import static bunny.CheatBridge.tr;
 
-/**
- * As ferramentas de quem faz mod, dentro do jogo: reiniciar (os mods sao lidos
- * de novo da pasta) e o Editor de C#.
- *
- * O Editor e um painel no pe da tela, e nao uma janela por cima: o jogo segue
- * visivel e tocavel acima dele. Em tela cheia ele cobre o jogo e o congela
- * (o jogo so volta a andar quando o Editor minimiza ou fecha). Ele abre pelo
- * botao do Mod Menu; minimizado, fica um icone flutuante que o reabre como
- * estava (janela ou tela cheia), e o X fecha e tira o icone. Com o teclado
- * aberto, o painel sobe junto e
- * fica logo acima dele — sem a tela cheia de edicao que o Android poe no lugar
- * do jogo quando o aparelho esta deitado (IME_FLAG_NO_EXTRACT_UI), e sem
- * empurrar a tela do jogo para cima (SOFT_INPUT_ADJUST_NOTHING enquanto ele
- * esta aberto).
- */
 final class DevTools {
 
     private DevTools() { }
 
-    // ============================== botoes do Mod Menu ==============================
-
-    /** O quadro do meio da tira de carregamento: o icone do "Reiniciar" parado. */
     private static Bitmap sRestartIcon;
 
     static Bitmap restartIcon(Activity a) {
@@ -96,11 +78,6 @@ final class DevTools {
         return sRestartIcon;
     }
 
-    /**
-     * Uma linha com "Reiniciar" e "Editor", embaixo das horas do dia. Cada um
-     * pode ser desligado em Config > Desenvolvedor; sobrando um, ele ocupa a
-     * linha, e sem nenhum a linha nem aparece.
-     */
     static View menuButtons(final Activity act) {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -138,14 +115,12 @@ final class DevTools {
         return col;
     }
 
-    /** "</>" na fonte do jogo, o simbolo do console. */
     private static TextView consoleBadge(Activity act, float size) {
         TextView t = text(act, "</>", size, GRASS_LIT);
         t.setGravity(Gravity.CENTER);
         return t;
     }
 
-    /** Botao com a cara dos do menu: icone e rotulo num painel. */
     private static LinearLayout pill(Activity act, View iconView, String label, int fill) {
         return pill(act, iconView, label, fill, 11f);
     }
@@ -168,13 +143,6 @@ final class DevTools {
         return b;
     }
 
-    // ================================== reiniciar ==================================
-    //
-    // O jogo le os mods UMA vez, ao subir. Reiniciar e fechar o processo do jogo
-    // e abrir de novo — a RestartActivity do launcher (outro processo) espera
-    // este morrer e abre a GameActivity, que carrega os mods da pasta outra vez.
-    // Salvar antes e pedido ao nativo: o save do jogo so roda na thread dele.
-
     private static final long RESTART_POLL_MS = 100;
     private static final long RESTART_TIMEOUT_MS = 30000;
     private static View sRestartDialog;
@@ -185,7 +153,7 @@ final class DevTools {
 
         final FrameLayout scrim = new FrameLayout(act);
         scrim.setBackgroundColor(SCRIM);
-        scrim.setClickable(true);   // o toque no escuro nao vai ao jogo
+        scrim.setClickable(true);
 
         final LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -251,7 +219,6 @@ final class DevTools {
         sRestartDialog = null;
     }
 
-    /** Troca o cartao pela animacao de carregamento e espera o nativo dizer que pode fechar. */
     private static void startRestart(final Activity act, LinearLayout card, boolean save) {
         card.removeAllViews();
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -273,8 +240,6 @@ final class DevTools {
                     @Override public void run() { relaunch(act); }
                 }, 60); return; }
                 if (SystemClock.uptimeMillis() - start > RESTART_TIMEOUT_MS) {
-                    // O quadro do jogo nao andou (travou, ou esta pausado no
-                    // fundo): reinicia sem o save, que e o que ainda da.
                     status.setText(tr("RestartNoResponse"));
                     h.postDelayed(new Runnable() {
                         @Override public void run() { relaunch(act); }
@@ -286,11 +251,6 @@ final class DevTools {
         });
     }
 
-    /**
-     * Abre a RestartActivity no processo do launcher e fecha este. O
-     * startActivity volta depois que o sistema registrou o pedido, entao
-     * matar o processo logo em seguida nao o perde.
-     */
     static void relaunch(Activity act) {
         try {
             Intent i = new Intent();
@@ -308,23 +268,16 @@ final class DevTools {
         System.exit(0);
     }
 
-    // =================================== console ===================================
-
     private static final String PREFS = "bunny_console";
     private static final int MAX_HISTORY = 60;
-    /** Linhas da saida guardadas; passando disso, a saida recomeca das ultimas. */
     private static final int MAX_LINES = 700, KEEP_LINES = 450;
     private static final long POLL_MS = 120;
     private static final long SUGGEST_DELAY_MS = 250;
 
-    // Cores da saida, por especie (Console.h no nativo).
     private static final int C_INPUT = 0xFFE8ECFF, C_PROMPT = 0xFF8A95C8, C_RESULT = 0xFFFFFFFF,
         C_ERROR = 0xFFFF7A7A, C_PRINT = 0xFFFFE08A, C_LOG = 0xFF9FB0E8, C_WARN = 0xFFFFB35C,
         C_HINT = 0xFF8A95C8;
 
-    // A saida e o historico valem a partida inteira: fechar e abrir o console
-    // mostra o que ja estava la. O historico (e o rascunho) vao tambem para o
-    // disco, e sobrevivem ao "Reiniciar".
     private static final SpannableStringBuilder sOutput = new SpannableStringBuilder();
     private static int sOutputLines;
     private static ArrayList<String> sHistory;
@@ -360,7 +313,7 @@ final class DevTools {
             if (all.length() > 0) {
                 for (String s : all.split("\u0001", -1)) if (s.length() > 0) sHistory.add(s);
             }
-        } catch (Throwable t) { /* sem historico */ }
+        } catch (Throwable t) { }
     }
 
     private static void saveHistory(Activity act) {
@@ -377,7 +330,6 @@ final class DevTools {
         return tr("EditorHelp");
     }
 
-    /** Uma entrada da saida: especie (o 1o caractere, como no nativo) e texto. */
     private static void appendEntry(char kind, String body) {
         int color;
         String prefix = null;
@@ -406,7 +358,6 @@ final class DevTools {
             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
-    /** Passou do teto: fica so o fim. */
     private static boolean trimOutput() {
         if (sOutputLines <= MAX_LINES) return false;
         int drop = sOutputLines - KEEP_LINES, at = 0;
@@ -419,7 +370,6 @@ final class DevTools {
         return true;
     }
 
-    /** O painel do console. Um por partida; fechar so o tira da tela. */
     private static final class Console implements KeyboardListener {
         final Activity act;
         final LinearLayout panel;
@@ -464,11 +414,8 @@ final class DevTools {
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setBackground(panelBig(a, PANEL, OUTLINE));
             panel.setPadding(px(a, 8), px(a, 6), px(a, 8), px(a, 8));
-            // Toque no painel e do painel: sem isto, o espaco entre as partes
-            // deixava o toque atravessar para o jogo.
             panel.setClickable(true);
 
-            // ---- topo ----
             LinearLayout head = new LinearLayout(a);
             head.setOrientation(LinearLayout.HORIZONTAL);
             head.setGravity(Gravity.CENTER_VERTICAL);
@@ -513,7 +460,6 @@ final class DevTools {
             inner.setOrientation(LinearLayout.VERTICAL);
             body = inner;
 
-            // ---- saida ----
             output = new TextView(a);
             output.setTypeface(Typeface.MONOSPACE);
             applyTextSize(a, output, 7.5f);
@@ -550,7 +496,6 @@ final class DevTools {
             sl.topMargin = px(a, 5);
             inner.addView(suggestScroll, sl);
 
-            // ---- editor + rodar ----
             LinearLayout editRow = new LinearLayout(a);
             editRow.setOrientation(LinearLayout.HORIZONTAL);
             editor = new EditText(a);
@@ -562,8 +507,6 @@ final class DevTools {
             editor.setBackground(panel(a, PANEL_DARK, OUTLINE));
             editor.setPadding(px(a, 6), px(a, 4), px(a, 6), px(a, 4));
             editor.setGravity(Gravity.TOP | Gravity.START);
-            // Codigo: sem corretor, sem sugestao, varias linhas. E sem a tela
-            // cheia de edicao do Android no aparelho deitado.
             editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             CheatBridge.noAutofill(editor);
@@ -579,18 +522,15 @@ final class DevTools {
             editor.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int keyCode, KeyEvent e) {
                     if (e.getAction() != KeyEvent.ACTION_DOWN) {
-                        // Voltar com o teclado ja fechado: minimiza o console.
                         if (keyCode == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP
                             && keyboardHeight == 0) { minimize(); return true; }
                         return false;
                     }
-                    // Teclado fisico: Ctrl+Enter roda.
                     if (keyCode == KeyEvent.KEYCODE_ENTER && e.isCtrlPressed()) { run(); return true; }
                     return false;
                 }
             });
             editRow.addView(editor, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            // O play do launcher (ic_start): o mesmo desenho do botao Jogar.
             LinearLayout runButton = pill(a, icon(a, sprite(a, "ic_start"), 26), null, BUTTON);
             runButton.setContentDescription(tr("Run"));
             runButton.setMinimumWidth(px(a, 44));
@@ -622,34 +562,27 @@ final class DevTools {
             output.setText(sOutput);
         }
 
-        // ---- mostrar, esconder, recolher ----
-
         void show() {
             if (showing) return;
             showing = true;
             removeFloatIcon();
             place(0, false);
             panel.setVisibility(View.VISIBLE);
-            // A tela do jogo nao sobe com o teclado: quem sobe e o painel.
             WindowManager.LayoutParams wl = act.getWindow().getAttributes();
             savedSoftInput = wl.softInputMode;
             act.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
                 | (savedSoftInput & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE));
             keyboard = new KeyboardWatcher(act, this);
             handler.post(poll);
-            // Sem foco nem teclado ao abrir: o teclado cobria metade da tela
-            // antes de a pessoa decidir escrever. Ele abre no toque no editor.
             scrollToEnd();
             updateFreeze();
         }
 
-        /** O X fecha o painel e tira o icone; reabrir so pelo Mod Menu. */
         void close() {
             dismiss();
             removeFloatIcon();
         }
 
-        /** O "_": o painel sai da tela e fica o icone do Editor no lugar. */
         void minimize() {
             dismiss();
             showFloatIcon(act);
@@ -673,7 +606,6 @@ final class DevTools {
             updateFreeze();
         }
 
-        /** Tela cheia cobre o jogo e o congela; a janela deixa ele andar. */
         void setFullscreen(boolean on) {
             fullscreen = on;
             fullButton.setText(on ? tr("Window") : tr("Fullscreen"));
@@ -681,7 +613,6 @@ final class DevTools {
             updateFreeze();
         }
 
-        /** Congelado so enquanto o Editor esta na tela, em tela cheia. */
         void updateFreeze() {
             try { CheatBridge.nSetGameFrozen(showing && fullscreen); } catch (Throwable t) { }
         }
@@ -691,9 +622,6 @@ final class DevTools {
             if (imm != null) imm.hideSoftInputFromWindow(editor.getWindowToken(), 0);
         }
 
-        // ---- o painel acompanha o teclado ----
-
-        /** Altura com o teclado fechado: pouco menos da metade da tela. */
         int restingHeight() {
             return Math.round(screenHeight() * 0.46f);
         }
@@ -704,7 +632,6 @@ final class DevTools {
             return h > 0 ? h : act.getResources().getDisplayMetrics().heightPixels;
         }
 
-        /** O teclado mudou de altura (0 = fechado): o painel vai para cima dele. */
         @Override public void onKeyboard(int height) {
             keyboardHeight = height;
             place(height, true);
@@ -725,9 +652,6 @@ final class DevTools {
                 scrollToEnd();
                 return;
             }
-            // Pela margem e pela altura, nao por translacao: a Activity do jogo
-            // desenha por software, e View transladada so e redesenhada no
-            // quadro antigo (o mesmo cuidado do botao do menu).
             slide = ValueAnimator.ofFloat(0f, 1f);
             slide.setDuration(140);
             slide.setInterpolator(new DecelerateInterpolator());
@@ -744,8 +668,6 @@ final class DevTools {
                 @Override public void run() { scrollToEnd(); }
             }, 160);
         }
-
-        // ---- rodar, historico, saida ----
 
         void run() {
             String code = editor.getText().toString();
@@ -911,8 +833,6 @@ final class DevTools {
         }
 
         void scrollToEnd() {
-            // scrollTo, e nao fullScroll: o fullScroll leva o FOCO para baixo e o
-            // teclado perdia o editor.
             outputScroll.post(new Runnable() {
                 @Override public void run() {
                     outputScroll.scrollTo(0, Math.max(0, output.getHeight() - outputScroll.getHeight()));
@@ -971,10 +891,8 @@ final class DevTools {
         }
     }
 
-    /** Lado do icone flutuante do Editor, o mesmo do coelho do Mod Menu. */
     private static final float FLOAT_SIZE = 40;
 
-    /** O Editor minimizado: o toque o reabre, arrastar muda o lugar. */
     private static void showFloatIcon(final Activity act) {
         if (!CheatBridge.sEditorOn || sFloatIcon != null || (sConsole != null && sConsole.showing)) return;
         TextView b = consoleBadge(act, 16);
@@ -983,7 +901,6 @@ final class DevTools {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(act, FLOAT_SIZE), px(act, FLOAT_SIZE));
         lp.gravity = Gravity.TOP | Gravity.START;
         DisplayMetrics m = act.getResources().getDisplayMetrics();
-        // Ao lado do coelho, ou no centro se o Mod Menu estiver desligado.
         int x = CheatBridge.sMenuOn ? m.widthPixels / 2 + px(act, 30) : (m.widthPixels - lp.width) / 2;
         int y = px(act, 6);
         try {
@@ -1011,11 +928,6 @@ final class DevTools {
         return Math.round(v < min ? min : v > max ? max : v);
     }
 
-    /**
-     * O icone flutuante: toque abre, arrastar leva junto (e lembra onde ficou).
-     * Como o coelho do Mod Menu: move pelas margens, porque a Activity do jogo
-     * desenha por software e View transladada nao e redesenhada no lugar novo.
-     */
     private static final class FloatDrag implements View.OnTouchListener {
         private final Activity act;
         private final Runnable onTap;
@@ -1065,25 +977,12 @@ final class DevTools {
         }
     }
 
-    /** As setas do menu, giradas: -90 aponta para cima, 90 para baixo. */
     private static View arrow(Activity a, float degrees) {
         ImageView v = icon(a, sprite(a, "ic_seta_dir"), 16);
         v.setRotation(degrees);
         return v;
     }
 
-    // ================================ o teclado ================================
-
-    /**
-     * A altura do teclado, de qualquer versao do Android.
-     *
-     * Uma PopupWindow de largura zero e altura da tela, que o teclado
-     * redimensiona (ADJUST_RESIZE, a dela); a diferenca entre a tela e a parte
-     * visivel dela e o teclado. Funciona com a janela do jogo em tela cheia e
-     * em ADJUST_NOTHING, que e justamente quando a janela do jogo nao sabe do
-     * teclado.
-     */
-    /** Quem quer saber a altura do teclado (0 = fechado). */
     interface KeyboardListener {
         void onKeyboard(int height);
     }
@@ -1112,7 +1011,7 @@ final class DevTools {
                 @Override public void run() {
                     try {
                         if (!act.isFinishing()) popup.showAtLocation(decor, Gravity.NO_GRAVITY, 0, 0);
-                    } catch (Throwable t) { /* sem medida: o painel fica no pe da tela */ }
+                    } catch (Throwable t) { }
                 }
             });
         }
@@ -1122,7 +1021,6 @@ final class DevTools {
             View decor = act.getWindow().getDecorView();
             int screen = decor.getHeight() > 0 ? decor.getHeight() : act.getResources().getDisplayMetrics().heightPixels;
             int kb = screen - frame.bottom;
-            // A barra de navegacao que aparece junto nao e teclado.
             if (kb < screen / 8) kb = 0;
             if (kb != last) {
                 last = kb;
@@ -1136,15 +1034,6 @@ final class DevTools {
         }
     }
 
-    // ================================ o editor ================================
-
-    /**
-     * Recuo automatico e cores de sintaxe.
-     *
-     * Enter repete o recuo da linha de cima (e acrescenta dois espacos depois
-     * de "{", "(" ou "["). As cores sao repintadas um instante depois da ultima
-     * tecla, e nao a cada uma.
-     */
     private static final class CodeWatcher implements TextWatcher {
         private static final Pattern TOKENS = Pattern.compile(
             "(//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))"
@@ -1169,15 +1058,14 @@ final class DevTools {
             + "System|Math)\\b");
         private static final int[] COLORS = {
             0,
-            0xFF7F8AB8,   // comentario
-            0xFF9CE37D,   // texto
-            0xFF7FD1FF,   // numero
-            0xFFFFD24A,   // palavra-chave
-            0xFFFF9EDB,   // API do jogo e do Bunny Loader
+            0xFF7F8AB8,
+            0xFF9CE37D,
+            0xFF7FD1FF,
+            0xFFFFD24A,
+            0xFFFF9EDB,
         };
         private static final long DELAY_MS = 120;
 
-        /** Marca das cores deste editor, para tirar so as nossas. */
         private static final class Hl extends ForegroundColorSpan {
             Hl(int c) { super(c); }
         }
@@ -1235,7 +1123,7 @@ final class DevTools {
         private void colorize() {
             Editable e = editor.getText();
             for (Hl h : e.getSpans(0, e.length(), Hl.class)) e.removeSpan(h);
-            if (e.length() > 20000) return;   // colado enorme: sem cor, sem engasgo
+            if (e.length() > 20000) return;
             Matcher m = TOKENS.matcher(e);
             while (m.find()) {
                 for (int g = 1; g < COLORS.length; g++) {

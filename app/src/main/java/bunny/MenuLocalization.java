@@ -22,7 +22,6 @@ public final class MenuLocalization {
 
     public static synchronized void initialize(Context context) {
         if (!loaded) {
-            // Um arquivo por idioma; o que faltar ou estiver quebrado cai no português.
             Map<String, Map<String, String>> tables = new HashMap<>();
             for (String supported : TranslationCatalog.LANGUAGES) {
                 String path = "localization/" + TranslationCatalog.culture(supported) + ".json";
@@ -64,7 +63,6 @@ public final class MenuLocalization {
     public static synchronized boolean select(Context context, String selected) {
         if (selected == null) selected = "";
         if (!selected.isEmpty()) selected = TranslationCatalog.resolveLanguage(selected, Locale.getDefault());
-        // commit garante que o processo :game leia a escolha ao abrir em seguida.
         if (!context.getSharedPreferences("bunny_localization", Context.MODE_PRIVATE)
                 .edit().putString("language", selected).commit()) return false;
         choice = selected;

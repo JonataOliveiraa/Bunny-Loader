@@ -135,10 +135,9 @@ def main():
             ids.append(npcs[key])
         v = const_name
         blocks.append(
-            "    // %s\n"
             "    static final String[] %s_N = { %s };\n"
             "    static final int[] %s_I = { %s };"
-            % (title, v, jstr(names), v, jint(ids)))
+            % (v, jstr(names), v, jint(ids)))
         print("  %-18s %d npcs" % (title, len(ids)))
 
     if missing:
@@ -146,11 +145,6 @@ def main():
 
     header = (
         "package bunny;\n\n"
-        "// GERADO por tools/gen-cheatdata.py a partir de local/refs/dump.cs. Nao editar.\n"
-        "//\n"
-        "// Cada nome foi resolvido contra as constantes de NPCID do jogo. O\n"
-        "// menu antigo trazia \"Life Crystal = 12\", que e Minerio de Ferro: id\n"
-        "// digitado de memoria nao sobrevive, entao aqui nenhum e.\n"
         "final class CheatData {\n")
     io.open(OUT, "w", encoding="utf-8", newline="\n").write(
         header + "\n\n".join(blocks) + "\n}\n")
