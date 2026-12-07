@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModBossBar on a non-boss NPC (ModifyInfo, GetIconTexture, PreDraw, PostDraw, draw params) and GlobalBossBar on mod and vanilla bars, without QuickJS.",
+  "summary": "ModBossBar on a non-boss NPC (ModifyInfo, GetIconTexture, PreDraw, PostDraw, draw params) and GlobalBossBar on mod and vanilla bars.",
   "description": "Build with tools/tests/build-cs.sh csbossbar. Logs csbossbar <case>: ok | FAIL and csbossbar END pass=N fail=M.",
   "updated": "2026-10-31",
   "blVersion": 3,

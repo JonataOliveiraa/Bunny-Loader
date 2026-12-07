@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "GlobalItem: AppliesToEntity cedo e tarde, InstancePerEntity, GetGlobalItem/TryGetGlobalItem, Clone e a ordem do SetDefaults, sem QuickJS.",
+  "summary": "GlobalItem: AppliesToEntity cedo e tarde, InstancePerEntity, GetGlobalItem/TryGetGlobalItem, Clone e a ordem do SetDefaults.",
   "description": "Compilar antes com tools/tests/build-cs.sh csglobals. Loga 'csglobals <caso>: ok | FAIL' e 'csglobals END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

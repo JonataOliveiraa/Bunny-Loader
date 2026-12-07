@@ -66,7 +66,7 @@ public sealed class CsPerfMod : Mod
         switch (f)
         {
             case 60:
-                Measure.Info($"profiler {(HookProfile.Enabled ? "on" : "OFF")}, bias {HookProfile.BiasNs:0} ns, clock {HookProfile.ClockNs:0} ns, QuickJS window first");
+                Measure.Info($"profiler {(HookProfile.Enabled ? "on" : "OFF")}, bias {HookProfile.BiasNs:0} ns, clock {HookProfile.ClockNs:0} ns");
                 break;
             case 120:
                 Measure.Begin("no C# hook on the targets");

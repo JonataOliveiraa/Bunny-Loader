@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModProjectile and GlobalProjectile grapple hooks without QuickJS.",
+  "summary": "ModProjectile and GlobalProjectile grapple hooks.",
   "description": "Build with tools/tests/build-cs.sh csgrapple. Logs csgrapple <case>: ok | FAIL and csgrapple END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModResourceOverlay: corações e estrelas, textos da barra, sem QuickJS.",
+  "summary": "ModResourceOverlay: corações e estrelas, textos da barra.",
   "description": "Compilar antes com tools/tests/build-cs.sh csresource. No mundo, loga 'csresource <caso>: ok | FAIL' e 'csresource END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

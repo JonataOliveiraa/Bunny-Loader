@@ -19,7 +19,7 @@ CUSTOMIZE YOUR GAME
 
 CREATE YOUR OWN CONTENT
 
-Bunny Loader supports JavaScript mods with APIs inspired by tModLoader. Create items, NPCs, projectiles, buffs, recipes, and more. Add custom behavior, sounds, interface elements, and configurable options.
+Bunny Loader supports C# mods written with tModLoader's API. Create items, NPCs, projectiles, buffs, recipes, and more. Add custom behavior, sounds, interface elements, and configurable options.
 
 Documentation and example mods help you learn how the modding system works and develop your own ideas.
 

@@ -234,7 +234,7 @@ def prepare(dev, role, packs, scratch, role_line, keep_saves=False, extras=None,
     if not size.isdigit() or int(size) > 65536:
         raise SystemExit(f"{dev}: shared_prefs/settings.xml has size '{size}'; fix it before running")
     settings = sh(dev, f"run-as {PKG} cat shared_prefs/settings.xml") or prefs_xml([])
-    for name, value in (("enableOnInstall", "false"), ("quickStart", "false"), ("quickJs", "false")):
+    for name, value in (("enableOnInstall", "false"), ("quickStart", "false")):
         settings = set_pref(settings, name, value)
     write_pref(dev, "settings.xml", settings, scratch)
     adb(dev, "logcat", "-G", "16M")

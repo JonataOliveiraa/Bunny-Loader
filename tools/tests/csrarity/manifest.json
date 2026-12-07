@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModRarity: tipo, RarityColor, GetPrefixedRarity, sem QuickJS.",
+  "summary": "ModRarity: tipo, RarityColor, GetPrefixedRarity.",
   "description": "Compilar antes com tools/tests/build-cs.sh csrarity. No mundo, loga 'csrarity <caso>: ok | FAIL' e 'csrarity END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

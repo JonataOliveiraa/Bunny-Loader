@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "CanRightClick, RightClick e ConsumeItem do ModItem e do GlobalItem, sem QuickJS.",
+  "summary": "CanRightClick, RightClick e ConsumeItem do ModItem e do GlobalItem.",
   "description": "Compilar antes com tools/tests/build-cs.sh csopen. No mundo, loga 'csopen <caso>: ok | FAIL' e 'csopen END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

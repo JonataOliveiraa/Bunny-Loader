@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "TooltipLine e ModifyTooltips do ModItem e do GlobalItem, com os nomes das linhas do jogo, sem QuickJS.",
+  "summary": "TooltipLine e ModifyTooltips do ModItem e do GlobalItem, com os nomes das linhas do jogo.",
   "description": "Compilar antes com tools/tests/build-cs.sh cstooltip. No mundo, loga 'cstooltip <caso>: ok | FAIL' e 'cstooltip END'. Segure um item para ver o tooltip mudado.",
   "updated": "2026-10-28",
   "blVersion": 3,

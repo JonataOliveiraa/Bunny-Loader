@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModProjectile: registro, IA, OnSpawn, colisão com bloco, morte e desenho, sem QuickJS.",
+  "summary": "ModProjectile: registro, IA, OnSpawn, colisão com bloco, morte e desenho.",
   "description": "Compilar antes com tools/tests/build-cs.sh csprojectile. No mundo, loga 'csprojectile <caso>: ok | FAIL' e 'csprojectile END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

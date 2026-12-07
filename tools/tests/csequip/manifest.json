@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "AutoloadEquip, EquipLoader, armaduras, conjuntos, asas e acessórios, sem QuickJS.",
+  "summary": "AutoloadEquip, EquipLoader, armaduras, conjuntos, asas e acessórios.",
   "description": "Compilar antes com tools/tests/build-cs.sh csequip. No mundo, loga 'csequip <caso>: ok | FAIL' e 'csequip END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

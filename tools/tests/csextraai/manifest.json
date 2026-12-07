@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "SendExtraAI and ReceiveExtraAI, alone and on two devices, without QuickJS.",
+  "summary": "SendExtraAI and ReceiveExtraAI, alone and on two devices.",
   "description": "Build with tools/tests/build-cs.sh csextraai. Logs csextraai <case>: ok | FAIL and csextraai END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,

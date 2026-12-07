@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModPlayer: instâncias, GetModPlayer, atualização, vida máxima, sorte, morte, uso de item e dados salvos, sem QuickJS.",
+  "summary": "ModPlayer: instâncias, GetModPlayer, atualização, vida máxima, sorte, morte, uso de item e dados salvos.",
   "description": "Compilar antes com tools/tests/build-cs.sh csplayer. No mundo, loga 'csplayer <caso>: ok | FAIL' e 'csplayer END'.",
   "updated": "2026-10-29",
   "blVersion": 3,

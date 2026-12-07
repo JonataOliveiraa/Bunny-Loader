@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModSystem lifecycle, update hooks and their order, time rate, tile counts, world data and world header, without QuickJS.",
+  "summary": "ModSystem lifecycle, update hooks and their order, time rate, tile counts, world data and world header.",
   "description": "Build with tools/tests/build-cs.sh csmodsystem. Run once (phase save), then again with KEEPSAVES=1 (phase load). Logs csmodsystem <case>: ok | FAIL and csmodsystem END pass=N fail=M.",
   "updated": "2026-10-31",
   "blVersion": 3,

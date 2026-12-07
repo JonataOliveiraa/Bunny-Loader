@@ -26,11 +26,3 @@ tModLoader goes in the generator's input files:
 
 Then check and publish the wiki as [`tools/README.md`](../README.md#wiki)
 explains.
-
-## JavaScript API catalog (retired)
-
-`generate.mjs`, `catalog.json`, `workbook.mjs`, `update_xlsx.py`,
-`verify.py` and the npm files generated the catalog of the JavaScript API,
-which was removed in `abf48278`. They no longer run against the current
-code. Their last output is kept in
-[`docs/historico/referencia-js/`](../../docs/historico/referencia-js).

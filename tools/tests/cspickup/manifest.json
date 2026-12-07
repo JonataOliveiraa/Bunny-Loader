@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "CanPickup, OnPickup, ItemSpace, GrabRange e GrabStyle do ModItem e do GlobalItem, sem QuickJS.",
+  "summary": "CanPickup, OnPickup, ItemSpace, GrabRange e GrabStyle do ModItem e do GlobalItem.",
   "description": "Compilar antes com tools/tests/build-cs.sh cspickup. No mundo, loga 'cspickup <caso>: ok | FAIL' e 'cspickup END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

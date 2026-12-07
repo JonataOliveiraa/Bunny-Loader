@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModLoader.TryGetMod/GetMod/HasMod/Mods, Mod.Call e os tipos de uma dependencia C#, sem QuickJS.",
+  "summary": "ModLoader.TryGetMod/GetMod/HasMod/Mods, Mod.Call e os tipos de uma dependencia C#.",
   "description": "Compilar antes com tools/tests/build-cs.sh csmodtarget csmodref. Pede o csmodtarget. Loga 'csmodref <caso>: ok | FAIL' e 'csmodref END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

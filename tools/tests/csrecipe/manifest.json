@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "Recipe, RecipeGroup, Condition, ModSystem e os callbacks de receita, sem QuickJS.",
+  "summary": "Recipe, RecipeGroup, Condition, ModSystem e os callbacks de receita.",
   "description": "Compilar antes com tools/tests/build-cs.sh csrecipe. No mundo, loga 'csrecipe <caso>: ok | FAIL' e 'csrecipe END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModPacket, Mod.GetPacket e HandlePacket, sem QuickJS. Em um jogador, confere os erros; com um servidor e um cliente, o ida e volta.",
+  "summary": "ModPacket, Mod.GetPacket e HandlePacket. Em um jogador, confere os erros; com um servidor e um cliente, o ida e volta.",
   "description": "Compilar antes com tools/tests/build-cs.sh csnet. Instale nos dois aparelhos. O cliente loga 'csnet pong: ok' e o servidor 'csnet ping from N: ok'. Um cliente com outros mods C# e recusado ao entrar.",
   "updated": "2026-10-28",
   "blVersion": 3,

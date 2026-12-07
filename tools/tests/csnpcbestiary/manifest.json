@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "Bestiary entries for mod NPCs (SetBestiary, draw modifiers, rarity stars, custom icon, Hide, drops) and GlobalNPC.SetBestiary on vanilla NPCs, without QuickJS.",
+  "summary": "Bestiary entries for mod NPCs (SetBestiary, draw modifiers, rarity stars, custom icon, Hide, drops) and GlobalNPC.SetBestiary on vanilla NPCs.",
   "description": "Build with tools/tests/build-cs.sh csnpcbestiary. Logs csnpcbestiary <case>: ok | FAIL and csnpcbestiary END pass=N fail=M.",
   "updated": "2026-10-31",
   "blVersion": 3,

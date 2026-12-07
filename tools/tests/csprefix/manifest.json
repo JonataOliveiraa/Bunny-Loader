@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModPrefix (status, valor, Apply, acessório, tooltip) e os hooks de prefixo do ModItem, sem QuickJS.",
+  "summary": "ModPrefix (status, valor, Apply, acessório, tooltip) e os hooks de prefixo do ModItem.",
   "description": "Compilar antes com tools/tests/build-cs.sh csprefix. No mundo, loga 'csprefix <caso>: ok | FAIL' e 'csprefix END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

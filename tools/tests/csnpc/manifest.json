@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "NPC registration, instances, defaults, globals and cloning without QuickJS.",
+  "summary": "NPC registration, instances, defaults, globals and cloning.",
   "description": "Build with tools/tests/build-cs.sh csnpc. Logs csnpc <case>: ok | FAIL and csnpc END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,

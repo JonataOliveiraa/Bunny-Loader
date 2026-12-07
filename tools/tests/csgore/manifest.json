@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModGore and autoloaded Gores textures: OnSpawn, Update, GetAlpha, without QuickJS.",
+  "summary": "ModGore and autoloaded Gores textures: OnSpawn, Update, GetAlpha.",
   "description": "Build with tools/tests/build-cs.sh csgore. Logs csgore <case>: ok | FAIL and csgore END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,

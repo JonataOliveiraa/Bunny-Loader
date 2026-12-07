@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ExtraJump de mod e os pulos do jogo com os ganchos do ModPlayer, sem QuickJS.",
+  "summary": "ExtraJump de mod e os pulos do jogo com os ganchos do ModPlayer.",
   "description": "Compilar antes com tools/tests/build-cs.sh csjump. No mundo, loga 'csjump <caso>: ok | FAIL' e 'csjump END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

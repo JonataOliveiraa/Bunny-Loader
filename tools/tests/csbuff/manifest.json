@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModBuff e GlobalBuff: tipo, SetStaticDefaults, Update no jogador e no NPC, ReApply, ModifyBuffText e RightClick, sem QuickJS.",
+  "summary": "ModBuff e GlobalBuff: tipo, SetStaticDefaults, Update no jogador e no NPC, ReApply, ModifyBuffText e RightClick.",
   "description": "Compilar antes com tools/tests/build-cs.sh csbuff. No mundo, loga 'csbuff <caso>: ok | FAIL' e 'csbuff END'.",
   "updated": "2026-10-29",
   "blVersion": 3,

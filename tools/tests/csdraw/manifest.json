@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "PreDrawInWorld, PostDrawInWorld, PreDrawInInventory, PostDrawInInventory e GetAlpha do ModItem e do GlobalItem, sem QuickJS.",
+  "summary": "PreDrawInWorld, PostDrawInWorld, PreDrawInInventory, PostDrawInInventory e GetAlpha do ModItem e do GlobalItem.",
   "description": "Compilar antes com tools/tests/build-cs.sh csdraw. No mundo, loga 'csdraw <caso>: ok | FAIL' e 'csdraw END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

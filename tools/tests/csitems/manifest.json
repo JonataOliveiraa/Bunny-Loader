@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "Loader de ModItem do C#: registro, textura, SetDefaults e SetStaticDefaults, sem QuickJS.",
+  "summary": "Loader de ModItem do C#: registro, textura, SetDefaults e SetStaticDefaults.",
   "description": "Compilar antes com tools/tests/build-cs.sh csitems. Loga 'csitems <caso>: ok | FAIL'.",
   "updated": "2026-10-27",
   "blVersion": 3,

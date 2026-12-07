@@ -4,7 +4,6 @@ Items: {
 		Tooltip:
 			'''
 			Feita pelo loader C#
-			Sem QuickJS
 			'''
 	}
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Empacota uma pasta de mod ou textura num .bl para importar ou publicar.
 
-    python tools/mods/pack.py samples/VidaCheia [samples/SemQueda ...]
+    python tools/mods/pack.py samples/FonteComicNeue [outra/pasta ...]
     python tools/mods/pack.py "build/mods-repo/ports/textures/Un-mechanical Bosses/bl"
 
 Texturas: manifest.json com type="texture" e content/Images/*.png.
-Nao precisam de main.js. O launcher tambem importa ZIPs de resource packs
+O launcher tambem importa ZIPs de resource packs
 do PC (pack.json + Content/Images), convertendo o manifesto na importacao.
 
 Sai em build/mods-packs/<id>-<versão>.bl. É o zip que o "Importar pacote" do

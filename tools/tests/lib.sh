@@ -67,7 +67,6 @@ prepare() {
     adb -s "$dev" shell "chmod 644 /data/local/tmp/o.xml; run-as $pkg cp /data/local/tmp/o.xml shared_prefs/mod_order.xml; rm -f /data/local/tmp/o.xml"
     adb -s "$dev" shell "run-as $pkg cat shared_prefs/settings.xml" > "$tmp/settings.xml"
     pref "$tmp/settings.xml" enableOnInstall false
-    pref "$tmp/settings.xml" quickJs "${QJS:-false}"
     adb -s "$dev" push "$tmp/mods.xml" /data/local/tmp/m.xml >/dev/null
     adb -s "$dev" push "$tmp/settings.xml" /data/local/tmp/s.xml >/dev/null
     adb -s "$dev" shell "chmod 644 /data/local/tmp/m.xml /data/local/tmp/s.xml; run-as $pkg cp /data/local/tmp/m.xml shared_prefs/mods.xml; run-as $pkg cp /data/local/tmp/s.xml shared_prefs/settings.xml; rm -f /data/local/tmp/m.xml /data/local/tmp/s.xml"

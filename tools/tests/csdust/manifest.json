@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModDust: textures, OnSpawn, Update, UpdateType, MidUpdate, GetAlpha, PreDraw, without QuickJS.",
+  "summary": "ModDust: textures, OnSpawn, Update, UpdateType, MidUpdate, GetAlpha, PreDraw.",
   "description": "Build with tools/tests/build-cs.sh csdust. Logs csdust <case>: ok | FAIL and csdust END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,

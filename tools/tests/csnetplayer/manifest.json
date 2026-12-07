@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModPlayer em multijogador: SyncPlayer, CopyClientState, SendClientChanges, PlayerConnect e PlayerDisconnect, sem QuickJS.",
+  "summary": "ModPlayer em multijogador: SyncPlayer, CopyClientState, SendClientChanges, PlayerConnect e PlayerDisconnect.",
   "description": "Compilar antes com tools/tests/build-cs.sh csnetplayer. Instalar nos dois. O cliente loga 'csnetplayer client END'; o anfitrião loga 'csnetplayer <caso>: ok | FAIL' e 'csnetplayer END' depois que o cliente sai.",
   "updated": "2026-10-29",
   "blVersion": 3,

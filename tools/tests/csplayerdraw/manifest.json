@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "PlayerDrawLayer de mod, ordem, esconder camadas, cores, DrawData, câmera e zoom do ModPlayer, sem QuickJS.",
+  "summary": "PlayerDrawLayer de mod, ordem, esconder camadas, cores, DrawData, câmera e zoom do ModPlayer.",
   "description": "Compilar antes com tools/tests/build-cs.sh csplayerdraw. No mundo, loga 'csplayerdraw <caso>: ok | FAIL' e 'csplayerdraw END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

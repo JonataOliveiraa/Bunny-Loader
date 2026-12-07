@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModHair: tipo, texturas, cabelo de trás, Cabeleireiro e save, sem QuickJS.",
+  "summary": "ModHair: tipo, texturas, cabelo de trás, Cabeleireiro e save.",
   "description": "Compilar antes com tools/tests/build-cs.sh cshair. No mundo, loga 'cshair <caso>: ok | FAIL' e 'cshair END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

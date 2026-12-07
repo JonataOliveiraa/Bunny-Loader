@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModPlayer.AddMaterialsForCrafting com o callback de item consumido, sem QuickJS.",
+  "summary": "ModPlayer.AddMaterialsForCrafting com o callback de item consumido.",
   "description": "Compilar antes com tools/tests/build-cs.sh csmaterials. No mundo, loga 'csmaterials <caso>: ok | FAIL' e 'csmaterials END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ModEmoteBubble (spawn, per-bubble instance, frames, drawing, emote menu) and GlobalEmoteBubble, ModNPC.PickEmote and NPCID.Sets.FaceEmote, without QuickJS.",
+  "summary": "ModEmoteBubble (spawn, per-bubble instance, frames, drawing, emote menu) and GlobalEmoteBubble, ModNPC.PickEmote and NPCID.Sets.FaceEmote.",
   "description": "Build with tools/tests/build-cs.sh csemote. Logs csemote <case>: ok | FAIL and csemote END pass=N fail=M. The emote menu opens during the run.",
   "updated": "2026-10-31",
   "blVersion": 3,

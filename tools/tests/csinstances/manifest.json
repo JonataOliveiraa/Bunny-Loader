@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "Item.ModItem: uma instancia por item, que dura, segue o Item.Clone e some quando o item vira outro tipo, sem QuickJS.",
+  "summary": "Item.ModItem: uma instancia por item, que dura, segue o Item.Clone e some quando o item vira outro tipo.",
   "description": "Compilar antes com tools/tests/build-cs.sh csinstances. Loga 'csinstances <caso>: ok | FAIL' e 'csinstances END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModContent.Request, Mod.Assets, Find/TryFind, GetInstance e os arquivos do mod, sem QuickJS.",
+  "summary": "ModContent.Request, Mod.Assets, Find/TryFind, GetInstance e os arquivos do mod.",
   "description": "Compilar antes com tools/tests/build-cs.sh csassets. Loga 'csassets <caso>: ok | FAIL' e 'csassets END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

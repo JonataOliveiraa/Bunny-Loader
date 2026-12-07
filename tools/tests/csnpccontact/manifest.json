@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "NPC contact with the player and with other NPCs: CanHitPlayer, ModifyHitPlayer, OnHitPlayer, CanHitNPC, CanBeHitByNPC, ModifyHitNPC, OnHitNPC, without QuickJS.",
+  "summary": "NPC contact with the player and with other NPCs: CanHitPlayer, ModifyHitPlayer, OnHitPlayer, CanHitNPC, CanBeHitByNPC, ModifyHitNPC, OnHitNPC.",
   "description": "Build with tools/tests/build-cs.sh csnpccontact; run with NOENV=1 (the player must take damage). Logs csnpccontact <case>: ok | FAIL and csnpccontact END pass=N fail=M.",
   "updated": "2026-10-31",
   "blVersion": 3,

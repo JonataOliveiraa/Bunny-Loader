@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "GlobalBuff.CustomBuffTipSize e DrawCustomBuffTip, FontAssets.MouseText, sem QuickJS.",
+  "summary": "GlobalBuff.CustomBuffTipSize e DrawCustomBuffTip, FontAssets.MouseText.",
   "description": "Compilar antes com tools/tests/build-cs.sh csbufftip. No mundo, loga 'csbufftip <caso>: ok | FAIL' e 'csbufftip END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "setBonus no tooltip, DrawArmorColor, ArmorArmGlowMask, CanEquipAccessory, Hides* e cabelo, sem QuickJS.",
+  "summary": "setBonus no tooltip, DrawArmorColor, ArmorArmGlowMask, CanEquipAccessory, Hides* e cabelo.",
   "description": "Compilar antes com tools/tests/build-cs.sh csarmor. No mundo, loga 'csarmor <caso>: ok | FAIL' e 'csarmor END'.",
   "updated": "2026-10-29",
   "blVersion": 3,

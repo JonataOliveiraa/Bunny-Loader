@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "Golpes de projétil em NPC e no jogador, GlobalProjectile e os ganchos WithProj do ModPlayer, sem QuickJS.",
+  "summary": "Golpes de projétil em NPC e no jogador, GlobalProjectile e os ganchos WithProj do ModPlayer.",
   "description": "Compilar antes com tools/tests/build-cs.sh csprojhit. No mundo, loga 'csprojhit <caso>: ok | FAIL' e 'csprojhit END'.",
   "updated": "2026-10-30",
   "blVersion": 3,

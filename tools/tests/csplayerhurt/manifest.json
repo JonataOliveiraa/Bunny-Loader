@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModPlayer: ImmuneTo, esquivas, ModifyHurt com HurtModifiers, OnHurt, PostHurt e golpes de NPC e projétil, sem QuickJS.",
+  "summary": "ModPlayer: ImmuneTo, esquivas, ModifyHurt com HurtModifiers, OnHurt, PostHurt e golpes de NPC e projétil.",
   "description": "Compilar antes com tools/tests/build-cs.sh csplayerhurt. No mundo, loga 'csplayerhurt <caso>: ok | FAIL' e 'csplayerhurt END'.",
   "updated": "2026-10-29",
   "blVersion": 3,

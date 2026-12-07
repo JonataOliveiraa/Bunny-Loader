@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "TileCollideStyle, CanCutTiles and CutTiles without QuickJS.",
+  "summary": "TileCollideStyle, CanCutTiles and CutTiles.",
   "description": "Build with tools/tests/build-cs.sh cscollide. Logs cscollide <case>: ok | FAIL and cscollide END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "Logs the menu and world state for the test scripts, without QuickJS.",
+  "summary": "Logs the menu and world state for the test scripts.",
   "description": "Pushed by tools/tests/run-cs.sh and run-mp.sh next to the test pack. Logs 'csauto state ...' on every change.",
   "updated": "2026-10-30",
   "blVersion": 3,

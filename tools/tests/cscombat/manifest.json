@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "ModifyWeapon*, escala, hitbox, MeleeEffects, tiro, munição e golpe no NPC (HitModifiers), sem QuickJS.",
+  "summary": "ModifyWeapon*, escala, hitbox, MeleeEffects, tiro, munição e golpe no NPC (HitModifiers).",
   "description": "Compilar antes com tools/tests/build-cs.sh cscombat. No mundo, loga 'cscombat <caso>: ok | FAIL' e 'cscombat END'.",
   "updated": "2026-10-29",
   "blVersion": 3,

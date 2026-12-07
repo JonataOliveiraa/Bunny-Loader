@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "DamageClass, Item.DamageType, StatModifier e os bônus por classe do jogador, sem QuickJS.",
+  "summary": "DamageClass, Item.DamageType, StatModifier e os bônus por classe do jogador.",
   "description": "Compilar antes com tools/tests/build-cs.sh csdamage. No mundo, loga 'csdamage <caso>: ok | FAIL' e 'csdamage END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

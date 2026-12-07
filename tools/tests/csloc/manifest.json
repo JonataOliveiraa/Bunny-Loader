@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "teste",
   "category": "Utilidade",
-  "summary": "Os .hjson do tModLoader, LocalizedText, Language.GetTextValue, GetLocalization e GetOrRegister, sem QuickJS.",
+  "summary": "Os .hjson do tModLoader, LocalizedText, Language.GetTextValue, GetLocalization e GetOrRegister.",
   "description": "Compilar antes com tools/tests/build-cs.sh csloc. Loga 'csloc <caso>: ok | FAIL' e 'csloc END'.",
   "updated": "2026-10-28",
   "blVersion": 3,

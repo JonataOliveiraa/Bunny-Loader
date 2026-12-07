@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "PreDrawExtras and PreDraw splitting the game's projectile draw, without QuickJS.",
+  "summary": "PreDrawExtras and PreDraw splitting the game's projectile draw.",
   "description": "Build with tools/tests/build-cs.sh csprojextras. Logs csprojextras <case>: ok | FAIL and csprojextras END pass=N fail=M.",
   "updated": "2026-10-30",
   "blVersion": 3,
