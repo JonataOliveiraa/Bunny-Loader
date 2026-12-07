@@ -1,12 +1,9 @@
-# Normaliza finais de linha: LF no repositorio para tudo que e texto.
 * text=auto eol=lf
 
-# Scripts que rodam no Android/Linux precisam de LF mesmo no checkout.
 *.sh  text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
 
-# Binarios: nunca mexer.
 *.png   binary
 *.jpg   binary
 *.ttf   binary

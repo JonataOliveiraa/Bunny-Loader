@@ -1,4 +1,3 @@
-# gerados por prep.sh a partir de local/refs/ (que nao e versionado)
 *.pkl
 dynsym.txt
 fstarts.txt
