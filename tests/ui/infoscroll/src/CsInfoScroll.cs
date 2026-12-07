@@ -422,16 +422,16 @@ public sealed class CsInfoScrollMod : Mod
         player.inventory[49] = new Item(0);
         Extra = 0;
         Info.lastRebuild = -1;
-        foreach (Func<bool> step in OpenPanel()) yield return step;
+        yield return Frames(60);
         int baseline = Info.numInfoAccessories;
 
         player.inventory[49] = new Item(ModContent.Find<ModItem>("ExampleMod/ExampleInfoAccessory").Type);
         Extra = 3;
         Info.lastRebuild = -1;
         yield return Until(() => Info.numInfoAccessories == baseline + 4, 300);
-        yield return Frames(20);
+        foreach (Func<bool> step in OpenPanel()) yield return step;
         int count = Info.numInfoAccessories;
-        Report("a short list uses the game's own panel", count == baseline + 4 && count <= Grid.ItemCount && seen.Count == count && Offset() == 0f, $"baseline={baseline} count={count} {Seen()}");
+        Report("a short list uses the game's own panel", count == baseline + 4 && count <= Grid.ItemCount && Fresh && seen.Count == count && Offset() == 0f, $"baseline={baseline} count={count} expanded={Toggles.Expanded} {Seen()}");
         Shot();
         yield return Frames(90);
 
