@@ -1,5 +1,5 @@
-#include "script/dotnet/HookGate.h"
-#include "script/dotnet/HookProfile.h"
+#include "dotnet/HookGate.h"
+#include "dotnet/HookProfile.h"
 #include "core/Log.h"
 #include "hook/HookManager.h"
 

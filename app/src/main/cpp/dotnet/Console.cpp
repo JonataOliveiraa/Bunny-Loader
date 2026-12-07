@@ -1,7 +1,7 @@
-#include "script/api/Console.h"
+#include "dotnet/Console.h"
 
 #include "core/Log.h"
-#include "script/dotnet/DotnetHost.h"
+#include "dotnet/DotnetHost.h"
 
 #include <unistd.h>
 
@@ -10,7 +10,7 @@
 #include <mutex>
 #include <optional>
 
-namespace bl::script {
+namespace bl::dotnet {
 
 namespace {
 
@@ -74,7 +74,7 @@ std::vector<std::string> consoleTake() {
 }
 
 void tickConsole() {
-    if (g_csActive) dotnet::host().consoleTick();
+    if (g_csActive) host().consoleTick();
     if (!g_pending.exchange(false, std::memory_order_acq_rel)) return;
     {
         std::deque<std::string> cs;
@@ -85,13 +85,13 @@ void tickConsole() {
             complete.swap(g_complete);
         }
         for (const std::string& code : cs) {
-            if (dotnet::host().consoleSubmit(code)) {
+            if (host().consoleSubmit(code)) {
                 g_csActive = true;
             } else {
                 push('x', "C#: the .NET runtime is not running");
             }
         }
-        if (complete) dotnet::host().consoleComplete(complete->code, complete->cursor, complete->serial);
+        if (complete) host().consoleComplete(complete->code, complete->cursor, complete->serial);
     }
 }
 

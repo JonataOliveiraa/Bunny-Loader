@@ -1,5 +1,5 @@
 #include "content/common/ContentAssets.h"
-#include "content/items/UnloadedIcon.h"
+#include "embed/unloaded-icon.h"
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"

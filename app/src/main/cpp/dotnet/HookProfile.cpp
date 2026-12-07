@@ -1,4 +1,4 @@
-#include "script/dotnet/HookProfile.h"
+#include "dotnet/HookProfile.h"
 #include "boot/Boot.h"
 #include "core/Log.h"
 #include "hook/HookManager.h"

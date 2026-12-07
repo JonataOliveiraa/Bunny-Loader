@@ -7,16 +7,16 @@
 #include <string>
 #include <vector>
 
-#include "menu/Cheats.h"
+#include "cheats/Cheats.h"
 #include "menu/MenuCatalog.h"
 #include "content/buffs/ModBuffs.h"
 #include "content/items/ModItems.h"
 #include "menu/ModMenu.h"
 #include "content/npcs/ModNpcs.h"
-#include "menu/Powers.h"
-#include "menu/CheatBridgeDex.h"
-#include "menu/DevTools.h"
-#include "script/api/Console.h"
+#include "cheats/Powers.h"
+#include "embed/cheatbridge.h"
+#include "cheats/DevTools.h"
+#include "dotnet/Console.h"
 
 #include <android/api-level.h>
 #include <atomic>
@@ -135,16 +135,16 @@ jstring toJava(JNIEnv* env, const std::string& s) {
 
 void JNICALL jni_consoleRun(JNIEnv* env, jclass, jstring code) {
     if (bl::runtime::cheatsBlocked()) return;
-    bl::script::consoleSubmit(fromJava(env, code));
+    bl::dotnet::consoleSubmit(fromJava(env, code));
 }
 
 void JNICALL jni_consoleComplete(JNIEnv* env, jclass, jstring code, jint cursor, jint serial) {
     if (bl::runtime::cheatsBlocked()) return;
-    bl::script::consoleComplete(fromJava(env, code), static_cast<int>(cursor), static_cast<int>(serial));
+    bl::dotnet::consoleComplete(fromJava(env, code), static_cast<int>(cursor), static_cast<int>(serial));
 }
 
 jobjectArray JNICALL jni_consoleTake(JNIEnv* env, jclass) {
-    const std::vector<std::string> entries = bl::script::consoleTake();
+    const std::vector<std::string> entries = bl::dotnet::consoleTake();
     jclass sc = env->FindClass("java/lang/String");
     if (!sc) return nullptr;
     jobjectArray out = env->NewObjectArray(static_cast<jsize>(entries.size()), sc, nullptr);

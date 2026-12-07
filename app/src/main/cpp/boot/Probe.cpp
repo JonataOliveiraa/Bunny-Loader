@@ -10,10 +10,10 @@
 #include "il2cpp/Resolver.h"
 #include "content/common/GameRefs.h"
 
-#include "script/dotnet/DotnetHost.h"
+#include "dotnet/DotnetHost.h"
 #include "mods/ModLoader.h"
 #include "core/Config.h"
-#include "menu/Cheats.h"
+#include "cheats/Cheats.h"
 #include "content/items/ModItemSave.h"
 #include "content/items/VisualItemClone.h"
 #include "content/tiles/ModTileSave.h"
@@ -23,8 +23,8 @@
 #include "content/walls/ModWalls.h"
 #include "content/common/ModTextures.h"
 #include "menu/CheatButton.h"
-#include "menu/DevTools.h"
-#include "script/api/Console.h"
+#include "cheats/DevTools.h"
+#include "dotnet/Console.h"
 
 #include <chrono>
 #include <dlfcn.h>
@@ -108,7 +108,7 @@ void probeThread() {
             installSplashHook();
             waitGameContentLoaded();
 
-            script::installConsoleLog();
+            dotnet::installConsoleLog();
 
             runtime::registerGameTexts();
             if (!config().enabledMods.empty() && !config().dotnetDir.empty()) {

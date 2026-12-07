@@ -1,4 +1,4 @@
-#include "script/dotnet/JitRecorder.h"
+#include "dotnet/JitRecorder.h"
 #include "core/Config.h"
 #include "core/Log.h"
 

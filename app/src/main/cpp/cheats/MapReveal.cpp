@@ -1,4 +1,4 @@
-#include "menu/MapReveal.h"
+#include "cheats/MapReveal.h"
 
 #include "il2cpp/GuardedCall.h"
 

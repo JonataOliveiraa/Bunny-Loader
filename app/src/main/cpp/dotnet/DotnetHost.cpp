@@ -1,7 +1,7 @@
-#include "script/dotnet/DotnetHost.h"
-#include "script/dotnet/JitRecorder.h"
-#include "script/dotnet/MonoApi.h"
-#include "script/dotnet/NativeApi.h"
+#include "dotnet/DotnetHost.h"
+#include "dotnet/JitRecorder.h"
+#include "dotnet/MonoApi.h"
+#include "dotnet/NativeApi.h"
 #include "core/Config.h"
 #include "core/Log.h"
 

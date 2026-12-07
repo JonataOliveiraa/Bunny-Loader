@@ -9,10 +9,8 @@ None of them run by themselves in the build; they are all called by hand.
 | [`ui.sh`](ui.sh) | A short UI cycle: builds without the game's assets and `.so` files, installs, opens and takes a screenshot (~6 s). |
 | [`dump.sh`](dump.sh) | Regenerates `local/refs/` from the installed game (pull + extraction + Il2CppDumper). |
 | [`dumpgrep.sh`](dumpgrep.sh) | Extracts a class, struct or enum block from `local/refs/dump.cs`. |
-| [`gen-cheatdata.py`](gen-cheatdata.py) | Generates `cheatbridge/bunny/CheatData.java` (the hand-picked NPCs) from `local/refs/dump.cs`. Items do not go through here: the menu sorts them by the game's own fields. |
-| [`build-cheatbridge-dex.sh`](build-cheatbridge-dex.sh) | Compiles the cheat menu to dex and embeds it as a C header. |
-| [`bin2header.py`](bin2header.py) | Binary → C array. Used by the script above. |
-| [`ui-sprites.py`](ui-sprites.py) | Crops the game's UI textures the menu uses (Journey hours, arrows) and the "?" for a missing mod item (`content/items/UnloadedIcon.h`). Receives the game's `Images` folder. |
+| [`gen-cheatdata.py`](gen-cheatdata.py) | Generates `app/src/cheatbridge/java/bunny/CheatData.java` (the hand-picked NPCs) from `local/refs/dump.cs`. Items do not go through here: the menu sorts them by the game's own fields. |
+| [`ui-sprites.py`](ui-sprites.py) | Crops the game's UI textures the menu uses (Journey hours, arrows) and the "?" for a missing mod item (`app/src/main/embed/unloaded-icon.png`). Receives the game's `Images` folder. |
 
 ```bash
 tools/ui.sh                                     # iterate on screen

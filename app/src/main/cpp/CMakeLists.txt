@@ -42,7 +42,7 @@ add_library(bunny SHARED ${BL_SOURCES} ${BL_ASM_SOURCES})
 
 target_include_directories(bunny PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_BINARY_DIR}/gen)
+    ${BL_EMBED_DIR})
 
 target_compile_options(bunny PRIVATE -O2 -fno-exceptions -fno-rtti)
 

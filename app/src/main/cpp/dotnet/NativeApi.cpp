@@ -1,7 +1,7 @@
-#include "script/dotnet/NativeApi.h"
-#include "script/dotnet/DotnetCall.h"
-#include "script/dotnet/HookProfile.h"
-#include "script/dotnet/HookGate.h"
+#include "dotnet/NativeApi.h"
+#include "dotnet/DotnetCall.h"
+#include "dotnet/HookProfile.h"
+#include "dotnet/HookGate.h"
 #include "boot/Boot.h"
 #include "boot/QuickStart.h"
 #include "content/buffs/BuffIconLook.h"
@@ -15,8 +15,8 @@
 #include "content/tiles/TileTextureHook.h"
 #include "content/walls/WallEvents.h"
 #include "content/tiles/ModTrees.h"
-#include "content/common/BunnyHeadIcon.h"
-#include "content/common/PlanetIcon.h"
+#include "embed/bunny-head.h"
+#include "embed/planet.h"
 #include "content/ui/ResourceDraws.h"
 #include "content/buffs/ModBuffs.h"
 #include "content/projectiles/ModProjectiles.h"
@@ -63,7 +63,7 @@
 #include "il2cpp/Signature.h"
 #include "menu/ModMenu.h"
 #include "mods/ModLoader.h"
-#include "script/api/Console.h"
+#include "dotnet/Console.h"
 
 #include <dlfcn.h>
 #include <sys/stat.h>
@@ -857,7 +857,7 @@ int32_t nativeItemDrawListen(int32_t kind, int32_t (*pre)(void* args), void (*po
 }
 
 void nativeConsolePrint(int32_t kind, const char* text) {
-    script::consolePrint(static_cast<char>(kind), text ? text : "");
+    consolePrint(static_cast<char>(kind), text ? text : "");
 }
 
 void* nativeExpandChestItem(int32_t chest, int32_t slot) { return runtime::expandChestItem(chest, slot); }

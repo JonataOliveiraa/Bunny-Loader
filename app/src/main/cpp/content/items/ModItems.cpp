@@ -11,7 +11,7 @@
 #include "content/common/GameRefs.h"
 #include "content/common/TypeTables.h"
 #include "content/items/ModItemSorting.h"
-#include "content/items/EmptyTexture.h"
+#include "embed/empty.h"
 
 #include <unordered_set>
 #include <algorithm>

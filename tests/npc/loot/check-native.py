@@ -17,7 +17,7 @@ for name, address, expected in checks:
     assert actual == expected, (name, tuple(hex(x) for x in actual))
     print(f"{name}: ok")
 
-native = (root / "app/src/main/cpp/script/dotnet/NativeApi.cpp").read_text(encoding="utf-8")
+native = (root / "app/src/main/cpp/dotnet/NativeApi.cpp").read_text(encoding="utf-8")
 managed = (root / "app/src/main/csharp/BunnyLoader/Interop/NativeApi.cs").read_text(encoding="utf-8")
 body = native.split("struct NativeApi {", 1)[1].split("};", 1)[0]
 fields = re.findall(r"\(\*(\w+)\)\([^;]*;", body)

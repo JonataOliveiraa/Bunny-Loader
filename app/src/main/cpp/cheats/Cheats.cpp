@@ -3,7 +3,7 @@
 #include "boot/Boot.h"
 #include "boot/FramePacing.h"
 #include "boot/QuickStart.h"
-#include "menu/Cheats.h"
+#include "cheats/Cheats.h"
 #include "core/Config.h"
 #include "core/Log.h"
 #include "hook/HookManager.h"
@@ -23,10 +23,10 @@
 #include "content/walls/ModWalls.h"
 #include "menu/MenuCatalog.h"
 #include "content/projectiles/ModProjectiles.h"
-#include "menu/DevTools.h"
-#include "menu/NetRequests.h"
-#include "script/api/Console.h"
-#include "menu/Powers.h"
+#include "cheats/DevTools.h"
+#include "cheats/NetRequests.h"
+#include "dotnet/Console.h"
+#include "cheats/Powers.h"
 #include <algorithm>
 #include <atomic>
 #include <unordered_map>
@@ -845,7 +845,7 @@ void hkDoUpdate(Il2CppObject* self, Il2CppObject* gt, const MethodInfo* m) {
     tickContentReady();
     tickQuickStart();
     tickNetRequests();
-    script::tickConsole();
+    dotnet::tickConsole();
     tickRestart();
     if (uint64_t req = g_pendingGive.exchange(0)) {
         giveItem(static_cast<int>(req >> 32), static_cast<int>(req & 0xffffffffu));

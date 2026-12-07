@@ -4,7 +4,7 @@
 #include "core/Log.h"
 #include "content/textures/FontPacks.h"
 #include "content/textures/TexturePacks.h"
-#include "script/dotnet/DotnetHost.h"
+#include "dotnet/DotnetHost.h"
 #include <algorithm>
 #include <cstdio>
 #include <map>

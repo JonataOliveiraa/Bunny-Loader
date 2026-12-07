@@ -4,12 +4,11 @@
 Uso: python tools/ui-sprites.py <pasta Images do jogo>
      (ex.: C:/Users/.../1.4.5-Images/Images)
 
-Sai em app/src/main/res/drawable-nodpi/ e em tools/unloaded-icon.png (+ o
-header C dele). Os PNGs gerados ficam versionados: rodar de novo so e preciso
-se mudar o recorte ou a textura do jogo.
+Sai em app/src/main/res/drawable-nodpi/ e em app/src/main/embed/unloaded-icon.png
+(o build gera o header C dele). Os PNGs gerados ficam versionados: rodar de novo
+so e preciso se mudar o recorte ou a textura do jogo.
 """
 import os
-import subprocess
 import sys
 
 from PIL import Image
@@ -48,14 +47,8 @@ def main():
         crop_tight(icon).save(os.path.join(DRAWABLE, "ic_dif_%s.png" % mode.lower()), optimize=True)
 
     locked = Image.open(os.path.join(ui, "Bestiary", "Icon_Locked.png")).convert("RGBA")
-    png = os.path.join(ROOT, "tools", "unloaded-icon.png")
-    locked.save(png, optimize=True)
-    header = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools", "bin2header.py"), png, "bl_unloaded_icon_png"],
-        check=True, capture_output=True, text=True).stdout
-    out = os.path.join(ROOT, "app", "src", "main", "cpp", "content", "items", "UnloadedIcon.h")
-    with open(out, "w", newline="\n") as f:
-        f.write(header)
+    out = os.path.join(ROOT, "app", "src", "main", "embed", "unloaded-icon.png")
+    locked.save(out, optimize=True)
     print(f"{len(POWER_FRAMES) + 4} drawables, icone ausente {locked.size} -> {out}")
 
 

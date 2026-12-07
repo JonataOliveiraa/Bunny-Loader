@@ -1,4 +1,4 @@
-#include "script/dotnet/MonoApi.h"
+#include "dotnet/MonoApi.h"
 #include "core/Log.h"
 
 #include <dlfcn.h>

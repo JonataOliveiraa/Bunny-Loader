@@ -8,7 +8,7 @@
 #include "content/common/TypeTables.h"
 #include "content/tiles/ModTileMap.h"
 #include "content/tiles/ModTiles.h"
-#include "content/walls/UnloadedWallTexture.h"
+#include "embed/unloaded-wall.h"
 
 #include <unordered_set>
 #include <atomic>

@@ -1,14 +1,14 @@
-#include "menu/NetRequests.h"
+#include "cheats/NetRequests.h"
 #include "core/Log.h"
 #include "hook/HookManager.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
 #include "il2cpp/Signature.h"
-#include "menu/Cheats.h"
+#include "cheats/Cheats.h"
 #include "content/common/GameRefs.h"
 #include "content/items/ModItems.h"
 #include "content/npcs/ModNpcs.h"
-#include "menu/Powers.h"
+#include "cheats/Powers.h"
 #include <cstdio>
 #include <deque>
 #include <mutex>

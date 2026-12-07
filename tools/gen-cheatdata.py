@@ -1,4 +1,4 @@
-"""Gera tools/cheatbridge/bunny/CheatData.java a partir de local/refs/dump.cs.
+"""Gera app/src/cheatbridge/java/bunny/CheatData.java a partir de local/refs/dump.cs.
 
 Por que gerar em vez de digitar: o menu antigo tinha "Life Crystal = 12", que
 e Minerio de Ferro. Aqui cada nome e resolvido contra as constantes de NPCID do
@@ -14,7 +14,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DUMP = os.path.join(ROOT, "local", "refs", "dump.cs")
-OUT = os.path.join(ROOT, "tools", "cheatbridge", "bunny", "CheatData.java")
+OUT = os.path.join(ROOT, "app", "src", "cheatbridge", "java", "bunny", "CheatData.java")
 
 
 def consts(lines, header):

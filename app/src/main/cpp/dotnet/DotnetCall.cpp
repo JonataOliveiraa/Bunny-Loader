@@ -1,4 +1,4 @@
-#include "script/dotnet/DotnetCall.h"
+#include "dotnet/DotnetCall.h"
 #include "il2cpp/GuardedCall.h"
 
 #include <cstring>

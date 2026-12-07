@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0 to 4 are done. The other phases are proposals.
+Status: phases 0 to 5 are done. The other phases are proposals.
 
 ## 1. What the repository holds today
 
@@ -340,6 +340,24 @@ runners take a path (`npc/ai`), an id (`CsNpcAi`) or the tag (`csnpcai`).
   to `cpp/generated/` (R6).
 - Split `menu/` into `menu/` (Mod Menu) and `cheats/` (powers and cheats).
 - Check the `content/npcs`, `content/items` and `content/tiles` families against R1.
+
+Done: `cpp/script/` is `cpp/dotnet/`, with the in-game console in it (its
+namespace went from `bl::script` to `bl::dotnet`). `menu/` keeps the Mod Menu
+(`CheatButton`, `ModMenu`, `MenuCatalog`); `Cheats`, `Powers`, `MapReveal`,
+`DevTools` and `NetRequests` went to `cheats/`. Nothing generated is left in
+the source tree: the build compiles the menu's Java (now in
+`app/src/cheatbridge/java/`, out of `tools/`) to dex with the newest d8 in the
+SDK, and turns it and the PNGs in `app/src/main/embed/` into headers under
+`app/build/generated/nativeEmbed/embed/`. That also took the five PNG headers
+(`EmptyTexture.h`, `UnloadedIcon.h`, `BunnyHeadIcon.h`, `PlanetIcon.h`,
+`UnloadedWallTexture.h`) out of `content/`, and `build-cheatbridge-dex.sh`,
+`bin2header.py` and the dead `tools/proxygen/js_types.py` out of `tools/`. The
+dex built this way has the same 1,188 classes and members as the one that was
+committed. The R1 check found no class with methods in more than one `.cpp`:
+`NpcEvents`, `NpcLootHooks`, `NpcTownHooks` and their kin are modules with
+their own headers and stay apart. What it did find is small file-local copies
+of the game's value types (`Vec2` in five files, `NullableRect` in three), a
+candidate for a shared header later.
 
 ### Phase 6: C# projects at the top level (optional)
 

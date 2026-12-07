@@ -10,7 +10,7 @@
 #include "content/walls/ModWalls.h"
 #include "content/projectiles/ModProjectiles.h"
 #include "content/common/ModTextures.h"
-#include "menu/Cheats.h"
+#include "cheats/Cheats.h"
 
 #include <atomic>
 

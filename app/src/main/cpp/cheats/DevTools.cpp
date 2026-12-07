@@ -1,10 +1,10 @@
-#include "menu/DevTools.h"
+#include "cheats/DevTools.h"
 
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
-#include "menu/Cheats.h"
-#include "menu/NetRequests.h"
+#include "cheats/Cheats.h"
+#include "cheats/NetRequests.h"
 #include "hook/HookManager.h"
 
 #include <atomic>

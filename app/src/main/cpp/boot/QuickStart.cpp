@@ -10,7 +10,7 @@
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
 #include "il2cpp/Signature.h"
-#include "menu/Cheats.h"
+#include "cheats/Cheats.h"
 
 #include <time.h>
 #include <unistd.h>

@@ -12,6 +12,8 @@ val baseAssets = layout.buildDirectory.dir(if (playBuild) "generated/blAssetsPla
 val movableAssets: Provider<Directory> =
     if (playBuild) layout.dir(provider { rootProject.file("play/src/main/assets") }) else baseAssets
 
+val nativeEmbedDir = layout.buildDirectory.dir("generated/nativeEmbed")
+
 val discordSdk = file("libs/discord_partner_sdk.aar")
 val discordAppId = (project.findProperty("bl.discordAppId") as String?)?.trim()?.toLongOrNull() ?: 0L
 
@@ -85,6 +87,7 @@ android {
             externalNativeBuild {
                 cmake {
                     cppFlags += "-std=c++20"
+                    arguments += "-DBL_EMBED_DIR=${nativeEmbedDir.get().asFile.invariantSeparatorsPath}"
                 }
             }
         }
@@ -213,6 +216,74 @@ val syncLegal by tasks.registering(Sync::class) {
     from(rootProject.file("LICENSE.md"), rootProject.file("THIRD_PARTY_NOTICES.md"))
     into(baseAssets.map { it.dir("legal") })
 }
+
+val androidJar = file("${android.sdkDirectory}/platforms/android-${android.compileSdk}/android.jar")
+val d8Jar = android.sdkDirectory.resolve("build-tools").listFiles().orEmpty()
+    .filter { it.resolve("lib/d8.jar").isFile }
+    .maxByOrNull { dir -> dir.name.split('.').fold(0L) { acc, part -> acc * 1000 + (part.toIntOrNull() ?: 0) } }
+    ?.resolve("lib/d8.jar")
+    ?: android.sdkDirectory.resolve("build-tools/${android.buildToolsVersion}/lib/d8.jar")
+val javaBin = File(System.getProperty("java.home"), "bin")
+val cheatBridgeSources = files(
+    fileTree("src/cheatbridge/java"),
+    "src/main/java/bunny/TranslationCatalog.java",
+    "src/main/java/bunny/MenuLocalization.java",
+)
+
+val buildCheatBridgeDex by tasks.registering {
+    val out = layout.buildDirectory.dir("intermediates/cheatbridge")
+    inputs.files(cheatBridgeSources)
+    outputs.dir(out)
+    doLast {
+        val dir = out.get().asFile
+        val classes = dir.resolve("classes")
+        delete(dir)
+        classes.mkdirs()
+        project.exec {
+            commandLine(
+                listOf(
+                    javaBin.resolve("javac").path, "-source", "8", "-target", "8", "-nowarn", "-encoding", "UTF-8",
+                    "-classpath", androidJar.path, "-d", classes.path,
+                ) + cheatBridgeSources.files.map { it.path },
+            )
+        }
+        project.exec {
+            commandLine(
+                listOf(
+                    javaBin.resolve("java").path, "-cp", d8Jar.path, "com.android.tools.r8.D8",
+                    "--release", "--min-api", "24", "--lib", androidJar.path, "--output", dir.path,
+                ) + fileTree(classes).files.map { it.path },
+            )
+        }
+        dir.resolve("classes.dex").renameTo(dir.resolve("cheatbridge.dex"))
+    }
+}
+
+val embedNativeFiles by tasks.registering {
+    dependsOn(buildCheatBridgeDex)
+    val sources = files(fileTree("src/main/embed"), layout.buildDirectory.file("intermediates/cheatbridge/cheatbridge.dex"))
+    inputs.files(sources)
+    outputs.dir(nativeEmbedDir)
+    doLast {
+        val dir = nativeEmbedDir.get().asFile.resolve("embed")
+        delete(dir)
+        dir.mkdirs()
+        for (file in sources.files) {
+            val symbol = "bl_" + file.name.replace('-', '_').replace('.', '_')
+            val bytes = file.readBytes()
+            val text = StringBuilder("#pragma once\n#include <cstddef>\nstatic const unsigned char $symbol[] = {\n")
+            for (row in bytes.asList().chunked(12)) {
+                text.append("    ").append(row.joinToString(" ") { "0x%02x,".format(it) }).append('\n')
+            }
+            text.append("};\nstatic const size_t ${symbol}_len = ${bytes.size};\n")
+            dir.resolve(file.nameWithoutExtension + ".h").writeText(text.toString())
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
+    .configureEach { dependsOn(embedNativeFiles) }
+
 val monoVersion = "10.0.14"
 val monoPackSha256 = "4c33596a1d084cae705933632528834cbcd07526a54ae30d5bf96f556c945204"
 val monoPack = rootProject.layout.buildDirectory.file("mono/$monoVersion/pack.nupkg")

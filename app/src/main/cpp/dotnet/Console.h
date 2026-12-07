@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-namespace bl::script {
+namespace bl::dotnet {
 
 void consoleSubmit(std::string code);
 void consoleComplete(std::string code, int cursor, int serial);
