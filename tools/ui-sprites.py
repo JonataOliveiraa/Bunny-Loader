@@ -17,15 +17,13 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DRAWABLE = os.path.join(ROOT, "app", "src", "main", "res", "drawable-nodpi")
 
-# UI/Creative/Infinite_Powers: tira de quadros 36x36 (34 de icone + 2 de
-# respiro), na ordem dos poderes da Jornada.
 POWER_FRAME = 36
 POWER_FRAMES = {
     "ic_hora_amanhecer": 11,
     "ic_hora_meiodia": 12,
     "ic_hora_anoitecer": 13,
     "ic_hora_meianoite": 14,
-    "ic_poder_spawn": 4,      # taxa de inimigos
+    "ic_poder_spawn": 4,
 }
 
 def crop_tight(img):
@@ -45,12 +43,10 @@ def main():
         frame = powers.crop((i * POWER_FRAME, 0, (i + 1) * POWER_FRAME, POWER_FRAME))
         crop_tight(frame).save(os.path.join(DRAWABLE, name + ".png"), optimize=True)
 
-    # Dificuldade do mundo (UI/WorldCreation): o cartao troca de icone com ela.
     for mode in ("Normal", "Expert", "Master", "Creative"):
         icon = Image.open(os.path.join(ui, "WorldCreation", "IconDifficulty%s.png" % mode)).convert("RGBA")
         crop_tight(icon).save(os.path.join(DRAWABLE, "ic_dif_%s.png" % mode.lower()), optimize=True)
 
-    # O "?" do item de mod ausente: o cadeado do Bestiario, embutido no nativo.
     locked = Image.open(os.path.join(ui, "Bestiary", "Icon_Locked.png")).convert("RGBA")
     png = os.path.join(ROOT, "tools", "unloaded-icon.png")
     locked.save(png, optimize=True)

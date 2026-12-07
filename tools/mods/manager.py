@@ -34,23 +34,19 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import pack  # noqa: E402
-import publish  # noqa: E402
-import discord_updates  # noqa: E402
+import pack
+import publish
+import discord_updates
 
 PORT = int(os.environ.get("BL_MANAGER_PORT") or 8770)
-# O ícone do cartão: o animado, se o pacote tiver (o navegador anima sozinho).
 ICONS = ("icon.gif", "icon.png")
 HERE = Path(__file__).resolve().parent
 SAMPLES = publish.ROOT / "samples"
 UPLOADS = publish.ROOT / "build" / "mods-uploads"
-# As imagens e a fonte do launcher, para a página ter a cara do app.
 ART = publish.ROOT / "app" / "src" / "main" / "res" / "drawable-nodpi"
 FONTS = publish.ROOT / "app" / "src" / "main" / "res" / "font"
-# A Andy fica fora do Git; sem ela, a Comic Neue do app (ver app/build.gradle.kts).
 if not (FONTS / "bunny.ttf").is_file():
     FONTS = publish.ROOT / "app" / "src" / "fontFallback" / "res" / "font"
-# Fica no APK, não no catálogo (BUNDLED_SAMPLES no app/build.gradle.kts).
 BUNDLED = {"ExampleMod"}
 KEY = secrets.token_urlsafe(24)
 LOCK = threading.Lock()
@@ -87,12 +83,10 @@ def run(action) -> dict:
             return {"ok": False, "log": out.getvalue(), "error": str(e)}
         except discord_updates.NotificationError as e:
             return {"ok": False, "log": out.getvalue(), "error": str(e)}
-        except Exception as e:  # noqa: BLE001 — a página mostra; o servidor segue de pé
+        except Exception as e:
             traceback.print_exc()
             return {"ok": False, "log": out.getvalue(), "error": f"{type(e).__name__}: {e}"}
 
-
-# ------------------------------------------------------------------ estado
 
 def index_entries() -> list[dict]:
     wt = publish.WORKTREE
@@ -156,7 +150,7 @@ def samples_state(index: dict[str, dict]) -> list[dict]:
         try:
             m = json.loads((folder / "manifest.json").read_text(encoding="utf-8-sig"))
             data = pack.pack_bytes(folder)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             out.append({"folder": folder.name, "name": folder.name, "status": "error",
                         "statusText": f"manifest.json ilegível: {e}"})
             continue
@@ -226,8 +220,6 @@ def state() -> dict:
     }
 
 
-# ------------------------------------------------------------------ ações
-
 def sync() -> None:
     publish.worktree()
     discord_updates.flush()
@@ -254,7 +246,6 @@ def check_upload(path: Path) -> dict:
         "size": pkg.size,
         "sha256": pkg.sha256,
         "store": pkg.store_files(),
-        # Ainda não está no worktree para servir por /store: vai junto.
         "icon": next((f"data:image/{n[5:]};base64," + base64.b64encode(pkg.zip.read(n)).decode()
                       for n in ICONS if n in pkg.names), None),
         "status": code,
@@ -337,23 +328,17 @@ def upload_path(name: str) -> Path:
     return UPLOADS / clean
 
 
-# ------------------------------------------------------------------ HTTP
-
 class Server(ThreadingHTTPServer):
-    # No Windows, SO_REUSEADDR deixa um segundo processo abrir a mesma porta, e
-    # os pedidos continuam indo para o primeiro: melhor falhar e avisar.
     allow_reuse_address = os.name != "nt"
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "BunnyMods"
 
-    def log_message(self, fmt, *args):  # o console fica para os erros
+    def log_message(self, fmt, *args):
         pass
 
     def host_ok(self) -> bool:
-        # Contra DNS rebinding: um site que aponte o próprio nome para
-        # 127.0.0.1 ainda chega com o Host dele.
         return self.headers.get("Host", "") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
 
     def send(self, code: int, body: bytes, ctype: str) -> None:

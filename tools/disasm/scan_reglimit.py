@@ -18,16 +18,13 @@ CONDS = {0x0: "eq", 0x1: "ne", 0x2: "hs", 0x3: "lo", 0x8: "hi", 0x9: "ls", 0xA: 
 lo, hi = addrs[0], addrs[-1] + 0x10000
 for off in range(lo & ~3, min(hi, len(data) - 32), 4):
     insn = struct.unpack_from("<I", data, off)[0]
-    # movz wB, #imm16 (sf=0, hw=0)
     if (insn & 0xFFE00000) != 0x52800000 or ((insn >> 5) & 0xFFFF) not in imms:
         continue
     reg = insn & 31
     for k in range(1, 4):
         c = struct.unpack_from("<I", data, off + 4 * k)[0]
-        # cmp wA, wB = SUBS WZR, Wa, Wb
         if (c & 0xFFE0FC1F) != 0x6B00001F or ((c >> 16) & 31) != reg:
             continue
-        # o desvio: logo depois ou depois de loads/stores (nao mudam as flags)
         cond = "-"
         for m in range(1, 5):
             b = struct.unpack_from("<I", data, off + 4 * (k + m))[0]

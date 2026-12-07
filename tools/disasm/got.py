@@ -16,7 +16,7 @@ for n, typ, flags, addr, off, size in secs:
     if name(n) == ".rela.dyn":
         for j in range(0, size, 24):
             r_off, r_info, r_add = struct.unpack_from("<QQq", b, off + j)
-            if r_info & 0xffffffff == 1027:   # R_AARCH64_RELATIVE
+            if r_info & 0xffffffff == 1027:
                 got[r_off] = r_add
 pickle.dump(got, open(os.path.join(HERE, "got.pkl"), "wb"))
 print(len(got), "relocacoes")

@@ -36,7 +36,6 @@ def replace_rows(xml, keep, new_rows):
 with ZipFile(src) as z:
     files = {n: z.read(n) for n in z.namelist()}
 
-# Methods
 s2 = files['xl/worksheets/sheet2.xml'].decode('utf-8')
 method_rows = []
 for i, values in enumerate(rows):
@@ -50,7 +49,6 @@ t2 = files['xl/tables/table2.xml'].decode('utf-8')
 t2 = re.sub(r'ref="A6:K\d+"', f'ref="A6:K{last}"', t2)
 files['xl/tables/table2.xml'] = t2.encode('utf-8')
 
-# Index
 classes = catalog["classes"]
 declared = sum(1 for r in catalog["rows"] if r["status"] == "Declared")
 missing = len(catalog["rows"]) - declared
@@ -69,7 +67,7 @@ t1 = re.sub(r'ref="A6:E\d+"', f'ref="A6:E{len(classes) + 6}"', t1)
 files['xl/tables/table1.xml'] = t1.encode('utf-8')
 
 with ZipFile(tmp, 'w', ZIP_DEFLATED) as z:
-    for name, data in files.items():   # a ordem do arquivo original
+    for name, data in files.items():
         z.writestr(name, data)
 shutil.move(tmp, src)
 print(f"{len(classes)} classes, {len(rows)} rows")

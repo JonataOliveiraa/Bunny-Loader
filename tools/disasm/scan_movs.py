@@ -13,7 +13,6 @@ hits = collections.Counter()
 lo, hi = addrs[0], addrs[-1] + 0x10000
 for off in range(lo & ~3, min(hi, len(data) - 4), 4):
     insn = struct.unpack_from("<I", data, off)[0]
-    # MOVZ Wd, #imm16, LSL 0: 0x52800000 | imm16<<5 | Rd
     if (insn & 0xFFE00000) == 0x52800000 and ((insn >> 5) & 0xFFFF) == imm:
         i = bisect.bisect_right(addrs, off) - 1
         hits[methods[i][1] if i >= 0 else "?"] += 1

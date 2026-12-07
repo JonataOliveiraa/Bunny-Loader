@@ -45,7 +45,6 @@ PORTS = [
     {
         "name": "Ringbearer", "id": "fonte-ringbearer", "version": "1.0.0",
         "source": ("ttf", "RINGM___.TTF"),
-        # ss, (c), (r), Ê e (tm) sao enfeites do logotipo nesta fonte, nao essas letras.
         "args": ["--exclude", "00A9,00AE,00CA,00DF,2122"],
         "designer": "Pete Klassen", "designer_link": "https://www.dafont.com/ringbearer.font",
         "license": "Gratuita para uso pessoal", "license_file": "readme.html",
@@ -148,7 +147,7 @@ def generated_icon(port: dict, fonts_dir: Path, target: Path) -> None:
     template = SOURCES / "Ringbearer" / "icon.png"
     base = Image.open(template).convert("RGBA")
     pixels = base.load()
-    top, bottom = 95, 175   # faixa do texto no modelo: vira o degrade de cima e de baixo
+    top, bottom = 95, 175
     for x in range(40, base.width - 40):
         a, b = pixels[x, top], pixels[x, bottom]
         for y in range(top, bottom):

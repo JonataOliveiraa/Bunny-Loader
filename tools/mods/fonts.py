@@ -36,9 +36,6 @@ FORMAT = "blfont/1"
 FIELDS = "code,page,bx,by,bw,bh,cx,cy,cw,ch,leftBearing,width,rightBearing"
 MAX_PAGE = 2048
 
-# Medidas das fontes do Terraria Mobile 1.4.5.8.6 (tools/tests/fontprobe), em
-# pixels logicos: altura da maiuscula, linha de base a partir do topo da linha,
-# espacamento de linha e a escala padrao do atlas.
 TARGETS = {
     "Mouse_Text": {"cap": 14, "baseline": 16, "lineSpacing": 24, "scale": 3},
     "Item_Stack": {"cap": 12, "baseline": 15, "lineSpacing": 21, "scale": 3},
@@ -139,8 +136,6 @@ def pack_glyphs(glyphs: list, scale: int) -> Packer:
     return packer
 
 
-# ---- TTF/OTF ----
-
 def font_codepoints(path: Path) -> set[int]:
     from fontTools.ttLib import TTFont
     with TTFont(path, fontNumber=0, lazy=True) as font:
@@ -153,7 +148,6 @@ def cap_height(path: Path, size: float) -> float:
     return -top
 
 
-# Acento combinante -> o caractere de espacamento que o desenha sozinho.
 MARKS = {0x300: "`", 0x301: "´", 0x302: "ˆ", 0x303: "˜", 0x304: "¯", 0x306: "˘",
          0x307: "˙", 0x308: "¨", 0x30A: "˚", 0x30B: "˝", 0x30C: "ˇ",
          0x327: "¸", 0x328: "˛"}
@@ -195,7 +189,7 @@ class Renderer:
     def composed(self, base, marks):
         from PIL import ImageChops
         canvas = self._draw(self.font, base)
-        if base in "ij":   # tira o pingo antes do acento
+        if base in "ij":
             cut = self.origin[1] + int(self.x_top) - max(1, self.stroke)
             canvas.paste(0, (0, 0, self.size[0], max(0, cut)))
         for mark in marks:
@@ -269,8 +263,6 @@ def from_ttf(args):
             glyphs.append((code, image, cropping, [float(left), float(width), advance - left - width]))
         write_font(out, args.name or name, scale, target["lineSpacing"], glyphs, pack_glyphs(glyphs, scale))
 
-
-# ---- XNB do PC ----
 
 class Reader:
     def __init__(self, data: bytes, pos: int = 0):
@@ -364,11 +356,11 @@ def read_xnb_font(path: Path):
     readers = []
     for _ in range(r.var()):
         readers.append(r.text())
-        r.i32()   # versao do leitor
+        r.i32()
     if not readers or "DynamicSpriteFontReader" not in readers[0]:
         raise ValueError(f"{path.name}: not a ReLogic DynamicSpriteFont")
-    r.var()   # recursos compartilhados
-    r.var()   # leitor do objeto principal
+    r.var()
+    r.var()
     spacing, line_spacing, default = r.f32(), r.i32(), r.char()
     pages = []
     for _ in range(r.i32()):

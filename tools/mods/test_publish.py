@@ -75,7 +75,6 @@ class PackageTests(unittest.TestCase):
     def valid_bytes(self):
         package = self.package(['content/main.js'])
         package.zip.close()
-        # Texto com \n em entrada sem compressão: o caso que a conversão estraga.
         with zipfile.ZipFile(self.path, 'a', zipfile.ZIP_STORED) as archive:
             archive.writestr('description.md', '# Mod\n\nlinha 1\nlinha 2\n' * 20)
         return self.path.read_bytes()

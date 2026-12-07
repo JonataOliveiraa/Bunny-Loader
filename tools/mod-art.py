@@ -54,8 +54,6 @@ def nine_slice(img, w, h, edge=10):
 
 def make_icon(item):
     slot = nine_slice(tex("Inventory_Back.png"), ICON, ICON)
-    # Ampliado em 2x quando cabe: um item de 22px sozinho num slot de 64
-    # ficaria perdido. O que nao cabe (a Minishark tem 56 de largura) vai 1:1.
     k = 2 if max(item.size) * 2 <= ICON - 8 else 1
     item = scaled(item, k)
     slot.alpha_composite(item, ((ICON - item.width) // 2, (ICON - item.height) // 2))
@@ -97,8 +95,6 @@ def banner_minishark():
     put(out, tex("Cloud_3.png"), 1, 300, 14)
     layer(out, "Background_7.png", 300, -6)
     layer(out, "Background_92.png", 80, -40)
-    # A arma aponta para a direita (e assim que a textura vem), entao ela fica
-    # na esquerda e os tiros saem do cano para a direita.
     gun = tex("Item_98.png")
     hero(out, gun, 2, 100, 62)
     muzzle = 100 + gun.width
@@ -155,7 +151,6 @@ def banner_example():
 
 
 MODS = {
-    # pasta: (item do icone, capa)
     "HelloMod": ("Item_98.png", banner_minishark),
     "DobroDeDano": ("Item_935.png", banner_dobro),
     "SemQueda": ("Item_158.png", banner_semqueda),
@@ -171,7 +166,6 @@ def main():
     IMAGES = sys.argv[1]
     for folder, (icon_item, banner) in MODS.items():
         base = os.path.join(SAMPLES, folder)
-        # Sem item = o mod tem icone feito a mao (o ExampleMod), que fica.
         if icon_item:
             make_icon(tex(icon_item)).save(os.path.join(base, "icon.png"), optimize=True)
         banner().convert("RGB").save(os.path.join(base, "banner.png"), optimize=True)

@@ -31,14 +31,6 @@ def consts(lines, header):
     return out
 
 
-# Itens NAO sao escolhidos aqui: as secoes de item do menu vem do proprio jogo,
-# pelos campos melee/ranged/magic/summon... de cada item (runtime::ItemClass).
-# A lista a mao tinha 15 magias num jogo com centenas.
-#
-# NPC continua a mao porque o jogo nao diz o que da para invocar sozinho: o
-# Devorador de Mundos e cabeca + corpo + cauda, e so a cabeca traz o resto.
-# (rotulo da secao, nome da constante no Java — em ingles, como todo
-# identificador —, NPCs)
 NPCS = [
     ("Chefes", "BOSSES", [
         ("Rei Slime", "KingSlime"),

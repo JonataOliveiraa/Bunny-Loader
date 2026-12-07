@@ -67,11 +67,9 @@ FORMAT = 1
 BL_VERSION = 2
 
 UID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-# O mesmo filtro do RemoteCatalog.SAFE_PATH: o que passa aqui o app aceita.
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._ -]+(/[A-Za-z0-9._ -]+)*$")
 PACKAGE_PATH = re.compile(r"^[A-Za-z0-9._ ()-]+(/[A-Za-z0-9._ ()-]+)*$")
 VERSION = re.compile(r"^\d+(\.\d+)*([-+][0-9A-Za-z.]+)?$")
-# As capas na ordem do Catalog.BANNERS: o app usa a primeira que existir.
 STORE_ROOT_FILES = ["manifest.json", "icon.png", "icon.gif",
                     "banner.gif", "banner.png", "banner.webp", "banner.jpg", "banner.jpeg",
                     "description.md", "changelog.md", "license.md"]
@@ -116,8 +114,6 @@ def not_zip_reason(data: bytes) -> str:
     return "o zip está corrompido; exporte de novo pelo Bunny Loader"
 
 
-# ------------------------------------------------------------------ pacote
-
 class Package:
     """Um .bl aberto e conferido com as mesmas regras do import do app."""
 
@@ -126,8 +122,6 @@ class Package:
         self.data = path.read_bytes()
         self.sha256 = hashlib.sha256(self.data).hexdigest()
         self.size = len(self.data)
-        # Abrir não basta: estragado no caminho, o zip às vezes abre e só falha
-        # ao ler uma entrada, e o pacote quebrado iria para a Release.
         try:
             self.zip = zipfile.ZipFile(path)
             bad = self.zip.testzip()
@@ -176,7 +170,6 @@ class Package:
             hint = f" (achei {other[0]!r}: o nome é minúsculo)" if other else ""
             print(f"  aviso: {path.name} sem icon.png{hint}; o app usa o ícone da categoria")
         elif "icon.png" not in self.names:
-            # O icon.gif é só do launcher: o menu de mods do jogo lê o icon.png.
             print(f"  aviso: {path.name} tem icon.gif mas não icon.png; no jogo o mod fica sem ícone")
 
     @property
@@ -194,14 +187,12 @@ class Package:
     def store_files(self) -> list[str]:
         """O que a ficha do mod precisa antes de baixar o pacote inteiro."""
         files = [f for f in STORE_ROOT_FILES if f in self.names]
-        # A ficha baixa a descricao Markdown da cultura selecionada.
         files += sorted(n for n in self.names if LOCALIZED_PAGE.fullmatch(n))
         files += sorted(n for n in self.names if any(n.startswith(d) for d in STORE_DIRS))
         for page in self.manifest.get("pages", []):
             f = page.get("file", "")
             if f in self.names:
                 files.append(f)
-        # O fundo da ficha (theme.background), quando é imagem e não cor.
         theme = self.manifest.get("theme") or {}
         background = str(theme.get("background", "")).strip() if isinstance(theme, dict) else ""
         if background and not HEX_COLOR.match(background):
@@ -209,8 +200,6 @@ class Package:
                 files.append(background)
             else:
                 print(f"  aviso: {self.path.name}: theme.background {background!r} não está no pacote")
-        # Imagens que o Markdown da ficha usa (o ExampleMod mostra sprites do
-        # próprio content/ na descrição).
         for md in [f for f in files if f.endswith(".md")]:
             for ref in MD_IMAGE.findall(self.zip.read(md).decode("utf-8", "replace")):
                 ref = urllib.parse.unquote(ref.split("#")[0])
@@ -239,11 +228,7 @@ class Package:
         return files
 
 
-# ------------------------------------------------------------------ GitHub
-
 _token: str | None = None
-# O gerenciador (manager.py) desliga: lá o token vem da página, e um getpass
-# esperando no console travaria o pedido sem ninguém ver.
 INTERACTIVE = True
 
 
@@ -252,7 +237,6 @@ def set_token(value: str | None) -> None:
     _token = (value or "").strip() or None
 
 
-# Os arquivos de token em SECRETS, fora do repositório: o do catálogo primeiro, o antigo de reserva.
 TOKEN_FILES = ("bunnyloadermodstoken.txt", "_token.txt")
 
 
@@ -330,7 +314,6 @@ def release_for(pkg: Package, dry: bool) -> None:
     else:
         release = gh("POST", f"{API}/releases", {
             "tag_name": pkg.tag,
-            # O main do repositório de mods: o índice e a vitrine.
             "target_commitish": "main",
             "name": f"{pkg.name} v{pkg.version}",
             "body": f"Mod para o Bunny Loader.\n\n- uid: `{pkg.uid}`\n- sha256: `{pkg.sha256}`",
@@ -342,8 +325,6 @@ def release_for(pkg: Package, dry: bool) -> None:
     print(f"  Release {pkg.tag} publicada")
 
 
-# ------------------------------------------------------------------ índice
-
 def git(*args: str, cwd: Path = ROOT, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=cwd, check=check, text=True,
                           capture_output=True, encoding="utf-8")
@@ -353,14 +334,11 @@ def worktree() -> Path:
     """build/mods-repo: um clone do repositório de mods, ao lado do código."""
     if not (WORKTREE / ".git").exists():
         WORKTREE.parent.mkdir(parents=True, exist_ok=True)
-        # Os nomes dos ports passam do limite de 260 caracteres do Windows.
         r = git("-c", "core.longpaths=true", "clone", "--branch", BRANCH,
                 f"https://github.com/{OWNER}/{REPO}.git", str(WORKTREE), check=False)
         if r.returncode != 0:
             raise Fail(f"clone de {OWNER}/{REPO} falhou:\n{r.stderr}")
         git("config", "core.longpaths", "true", cwd=WORKTREE)
-    # O repositório é público: o e-mail do commit é o noreply, nunca o do
-    # .gitconfig global da máquina.
     git("config", "user.name", OWNER, cwd=WORKTREE)
     git("config", "user.email", NOREPLY_EMAIL, cwd=WORKTREE)
     discard_pending(WORKTREE)
@@ -398,7 +376,6 @@ def save_index(wt: Path, index: dict) -> None:
 
 
 def readme(wt: Path) -> None:
-    # O mesmo texto do Publisher.README do app de catálogo: os dois publicam.
     (wt / "README.md").write_text(
         "# Bunny Loader mod catalog\n"
         "\n"
@@ -436,14 +413,9 @@ def commit(wt: Path, message: str, dry: bool) -> None:
         return
     if changed:
         git("commit", "-m", message, cwd=wt)
-    # O push avança origin/main também: guarde antes a base para distinguir
-    # uma publicação nova de uma atualização, inclusive num push repetido.
     notification_base = git("rev-parse", "--verify", f"origin/{BRANCH}", cwd=wt, check=False).stdout.strip()
-    # Uma tentativa anterior pode ter feito o commit e falhado só no push.
     r = git("push", "-u", "origin", BRANCH, cwd=wt, check=False)
     if r.returncode != 0:
-        # A Action dos downloads pode ter gravado o stats.json no meio: os
-        # arquivos são outros, então o rebase passa limpo.
         if git("pull", "--rebase", "origin", BRANCH, cwd=wt, check=False).returncode == 0:
             r = git("push", "-u", "origin", BRANCH, cwd=wt, check=False)
         else:
@@ -481,14 +453,10 @@ def notify_catalog(wt: Path, previous_commit: str) -> None:
         print("  Discord notifications could not be prepared. The catalog operation succeeded.")
 
 
-# ------------------------------------------------------------------ main
-
 def publish(paths: list[Path], dry: bool) -> None:
     with ExitStack() as opened:
         packages = []
         for p in paths:
-            # Mod C# com fontes: o .bl ganha o bin/ compilado antes de tudo
-            # (o sha256 e a Release são do pacote compilado).
             try:
                 csharp_build.prepare(p)
             except csharp_build.BuildError as e:

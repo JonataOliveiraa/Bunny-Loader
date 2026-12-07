@@ -38,8 +38,6 @@ def save(name, frames, **kw):
 
 
 def sprite_frames():
-    # Um quadrado andando sobre fundo transparente: quadros parciais (o
-    # Pillow corta cada um no que mudou) e transparência.
     frames = []
     for i in range(4):
         im = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
@@ -60,6 +58,5 @@ def noise(seed, size):
 if __name__ == "__main__":
     save("sprite", sprite_frames(), duration=[120, 80, 0, 200], loop=0, disposal=2)
     save("restore", sprite_frames(), duration=100, loop=0, disposal=3)
-    # Muitas cores: o LZW passa por todos os tamanhos de código e limpa a tabela.
     save("noise", [noise(1, 96), noise(2, 96)], duration=50, loop=0, interlace=False)
     save("interlaced", [noise(3, 37)], interlace=True)

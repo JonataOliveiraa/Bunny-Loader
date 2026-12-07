@@ -15,7 +15,6 @@ want = {int(x, 0) for x in sys.argv[1:]}
 lo, hi = addrs[0], addrs[-1] + 0x10000
 for off in range(lo & ~3, min(hi, len(data) - 12), 4):
     insn = struct.unpack_from("<I", data, off)[0]
-    # LSR (imm) 32 bits = UBFM wd, wn, #1, #31: 0x53017C00 | rn<<5 | rd
     if (insn & 0xFFFFFC00) != 0x53017C00: continue
     rd = insn & 31
     cmp = struct.unpack_from("<I", data, off + 4)[0]

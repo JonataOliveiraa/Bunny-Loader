@@ -16,8 +16,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools" / "mods" / "csbuild"
 TOOL_DLL = TOOL / "bin" / "Release" / "net10.0" / "csbuild.dll"
-# A pasta do runtime que vai no APK (app/build.gradle.kts, syncDotnetAssets):
-# references.txt, a base do .NET e o BunnyLoader.dll.
 RUNTIME = ROOT / "app" / "build" / "generated" / "blAssets" / "dotnet"
 
 

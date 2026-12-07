@@ -39,7 +39,6 @@ def shell(*parts, **kwargs):
 
 def restore_files():
     shell('am', 'force-stop', PACKAGE)
-    # Fixed app-private cache targets only; originals are kept on the host.
     shell('run-as', PACKAGE, 'rm', '-rf', 'cache/store')
     for name in ['shared_prefs', 'cache-store']:
         adb('exec-in', 'run-as', PACKAGE, 'tar', '-xf', '-',
@@ -157,7 +156,6 @@ else:
         launch = shell('am', 'start', '-W', '-n', PACKAGE + '/dev.bunnyloader.LauncherActivity')
         on_default_display()
         nav = navigation()
-        # Includes cold UI/decode work after the first draw; launch time kept separately.
         rows = [capture('explore-first', lambda: (tap(nav['Explorar']), time.sleep(4)))]
         def scroll():
             for _ in range(8):
