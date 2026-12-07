@@ -25,10 +25,7 @@ DEVICE="${BL_DEVICE:-127.0.0.1:16384}"   # MuMu; exporte BL_DEVICE para trocar
 SHOT="${1:-}"
 PKG=com.bunnyloader
 
-GRADLE="${BL_GRADLE:-}"
-if [[ -z "$GRADLE" ]]; then
-    GRADLE=$(echo "$HOME"/.gradle/wrapper/dists/gradle-*/*/gradle-*/bin/gradle | tr ' ' '\n' | tail -1)
-fi
+GRADLE="${BL_GRADLE:-./gradlew}"
 
 # Se o APK passou de 40 MB no modo UI, so pode ser lixo do zip incremental.
 APK=app/build/outputs/apk/debug/app-debug.apk

@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0 and 1 are done. The other phases are proposals.
+Status: phases 0, 1 and 2 are done. The other phases are proposals.
 
 ## 1. What the repository holds today
 
@@ -283,13 +283,17 @@ Size: 76 files (6,702 lines) become 21, plus 73 renames. No hook changes behavio
   `terraria1456_assets` loses the version number (`local/game-assets/`). Update the
   scripts that read these paths (`dump.sh`, `dumpgrep.sh`, `tools/disasm`, the asset
   `srcDir` in `app/build.gradle.kts`).
-- Loose images go to `docs/imagens/` or are deleted. `PRIVACY.md` and
-  `play-store-texts/` go next to the Play module, which becomes `play/`.
+- Loose images go to `docs/imagens/` or are deleted. `play-store-texts/` goes
+  next to the Play module, which becomes `play/`. `PRIVACY.md` stays at the
+  root, because the Play Console links to its address on GitHub.
   `LICENSING.md` and `TRADEMARKS.md` go to `docs/legal/`, linked from the README.
 - Add `gradlew` and `gradlew.bat`.
 - Rewrite `.gitignore` by group, without repeated lines.
 - Result: about 23 entries at the root instead of 30, the size of ShadowHook's
   root (22), and no folder that looks empty on GitHub.
+
+Done: secrets in `~/.bunnyloader` (or `BL_SECRETS_DIR`), local data in `local/`,
+and 23 entries at the root.
 
 ### Phase 3: dead JavaScript
 

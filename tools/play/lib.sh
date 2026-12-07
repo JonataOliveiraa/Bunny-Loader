@@ -21,7 +21,7 @@ PACKAGE=com.bunnyloader.potatolabs
 
 gradle_bin() {
     if [[ -n "${BL_GRADLE:-}" ]]; then echo "$BL_GRADLE"; return; fi
-    echo "$HOME"/.gradle/wrapper/dists/gradle-8.9-bin/*/gradle-8.9/bin/gradle
+    echo ./gradlew
 }
 
 fetch_bundletool() {
