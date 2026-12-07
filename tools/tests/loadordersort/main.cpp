@@ -1,5 +1,3 @@
-// Ordenacao por dependencias (mods/LoadOrder.cpp) e o "dependencies" do
-// manifesto (mods/ManifestText.cpp), sem aparelho: ./run.sh
 #include "mods/LoadOrder.h"
 #include "mods/ManifestText.h"
 
@@ -46,7 +44,6 @@ int main() {
     check(orderOf({mod("x"), mod("a", {"c", "b"}), mod("b"), mod("c")}) == "xcba",
           "varias dependencias: na ordem em que o manifesto as lista");
 
-    // Idempotente: a ordem que o servidor manda (ja ordenada) chega igual.
     {
         const std::vector<OrderEntry> first = {mod("e", {"b"}), mod("a", {"d"}), mod("b"), mod("c"), mod("d", {"c"})};
         const auto r = sortByDependencies(first);
@@ -83,7 +80,6 @@ int main() {
         check(r.needs[0].size() == 1 && r.errors[0].empty(), "dependencia repetida conta uma vez");
     }
 
-    // O "dependencies" lido do manifesto (mods/ManifestText.cpp).
     using bl::mods::manifestString;
     using bl::mods::manifestStrings;
     using List = std::vector<std::string>;

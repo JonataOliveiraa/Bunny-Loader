@@ -1,5 +1,3 @@
-// Compila junto com TexturePacks.cpp. Simula apenas Unity/IL2CPP; exercita o
-// roteamento, arquivos, prioridade e restauracao do carregador de producao.
 #include "content/textures/TexturePacks.h"
 #include "content/textures/TexturePackNames.h"
 #include "content/common/ContentAssets.h"

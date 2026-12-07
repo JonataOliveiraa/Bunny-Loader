@@ -1,4 +1,3 @@
-// Usa a implementacao real e controla os estados sem carregar o Terraria.
 #include "content/tiles/ModTiles.cpp"
 
 #include <cstdio>
