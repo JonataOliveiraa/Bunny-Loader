@@ -98,10 +98,10 @@ Bunny Loader is **source-available for noncommercial use** under the
 and share it for free, but not to make money. Selling it, putting ads in it, or
 locking features behind payment needs written permission.
 
-- [LICENSING.md](LICENSING.md): what applies to each part, what counts as
+- [LICENSING.md](docs/legal/LICENSING.md): what applies to each part, what counts as
   commercial use, and the clause that keeps mods under their authors' own
   licenses.
-- [TRADEMARKS.md](TRADEMARKS.md): forks need their own name, icon and app
+- [TRADEMARKS.md](docs/legal/TRADEMARKS.md): forks need their own name, icon and app
   ID.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): ShadowHook, the .NET
   runtime (Mono), Roslyn, tModLoader, AndroidX and the parts this license does

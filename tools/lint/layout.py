@@ -16,6 +16,7 @@ ROOT_FILES = {
     "LICENSE.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
+    "PRIVACY.md",
     "THIRD_PARTY_NOTICES.md",
     "build.gradle.kts",
     "settings.gradle.kts",

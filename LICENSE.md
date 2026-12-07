@@ -1,6 +1,6 @@
 Required Notice: Copyright (c) 2026 JonataOliveiraa (https://github.com/JonataOliveiraa/Bunny-Loader)
 
-Required Notice: Includes third-party components under their own licenses; see THIRD_PARTY_NOTICES.md. Scope, exceptions and the mod clause: LICENSING.md.
+Required Notice: Includes third-party components under their own licenses; see THIRD_PARTY_NOTICES.md. Scope, exceptions and the mod clause: docs/legal/LICENSING.md.
 
 ---
 

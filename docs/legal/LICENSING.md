@@ -8,13 +8,13 @@ source" in the OSI sense, which requires allowing commercial use.
 
 | Part | License |
 |---|---|
-| Everything in this repository except the rows below: the app, the native core, the C# mod runtime, the tools and the documentation | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| Everything in this repository except the rows below: the app, the native core, the C# mod runtime, the tools and the documentation | [PolyForm Noncommercial 1.0.0](../../LICENSE.md) |
 | `samples/` | MIT, each with its own `license.md`. `ExampleMod` is a port of tModLoader's ExampleMod and keeps its MIT license |
 | Code examples in the documentation (`docs/`) | You may copy them into your mod under the MIT license (the same text as `samples/HelloMod/license.md`) |
-| Code adapted from tModLoader | tModLoader Team's MIT license still applies to the parts that came from there; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
-| Code adapted from FNA (`app/src/main/csharp/BunnyLoader/Microsoft/Xna/Framework/FNA/`) | Microsoft Public License (Ms-PL), with Mono.Xna's MIT license on the parts derived from it; the folder carries both, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
-| Libraries (ShadowHook, AndroidX...) | Their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
-| Terraria (game binaries, game data and the art cropped for the app screens), the Andy font and the Unity player classes | **Not licensed here.** They belong to their owners; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Code adapted from tModLoader | tModLoader Team's MIT license still applies to the parts that came from there; see [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) |
+| Code adapted from FNA (`app/src/main/csharp/BunnyLoader/Microsoft/Xna/Framework/FNA/`) | Microsoft Public License (Ms-PL), with Mono.Xna's MIT license on the parts derived from it; the folder carries both, see [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) |
+| Libraries (ShadowHook, AndroidX...) | Their own licenses, listed in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) |
+| Terraria (game binaries, game data and the art cropped for the app screens), the Andy font and the Unity player classes | **Not licensed here.** They belong to their owners; see [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) |
 
 ## Mods are separate works
 
@@ -31,7 +31,7 @@ The official catalog (the **Explorar** tab) only lists free mods.
 
 ## What counts as commercial use
 
-The [license text](LICENSE.md) is what decides. The lists below are the
+The [license text](../../LICENSE.md) is what decides. The lists below are the
 project's reading of it, to settle the common questions.
 
 **Needs written permission:**
@@ -65,5 +65,5 @@ different icon and a different `applicationId`; the rules are in
 
 ## Contributions
 
-Contributors accept the terms in [CONTRIBUTING.md](CONTRIBUTING.md), including
+Contributors accept the terms in [CONTRIBUTING.md](../../CONTRIBUTING.md), including
 the Contributor License Agreement (CLA).

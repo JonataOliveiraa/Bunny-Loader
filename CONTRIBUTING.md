@@ -5,7 +5,7 @@ welcome.
 
 ## Before you start
 
-- Read [LICENSING.md](LICENSING.md). Bunny Loader is source-available under the
+- Read [LICENSING.md](docs/legal/LICENSING.md). Bunny Loader is source-available under the
   PolyForm Noncommercial License 1.0.0, not under an OSI license.
 - The game binaries and data are not in the repository, and never will be.
   Do not commit Terraria files (`.so`, `global-metadata.dat`, `data.unity3d`,
@@ -44,7 +44,8 @@ shows what each folder holds.
    two compare side by side. No `#region` and no banner comments.
 3. **The root holds only** the build entry points (the Gradle files and
    `global.json`), `README`, `LICENSE`, `CONTRIBUTING`, `SECURITY`,
-   `THIRD_PARTY_NOTICES`, the Git files and the top-level folders.
+   `THIRD_PARTY_NOTICES`, `PRIVACY` (Google Play links to its address), the
+   Git files and the top-level folders.
 4. **Local data** (game dumps, tModLoader's source, game assets, test audio)
    lives under one ignored folder, `local/`.
 5. **Secrets never live inside the repository folder.** Keystores, tokens and

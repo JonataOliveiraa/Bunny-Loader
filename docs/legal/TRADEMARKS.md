@@ -1,6 +1,6 @@
 # Trademark policy
 
-The code license ([LICENSE.md](LICENSE.md)) covers the code. It does not grant
+The code license ([LICENSE.md](../../LICENSE.md)) covers the code. It does not grant
 any right to the project's identity. This policy covers the following marks:
 
 - the name **Bunny Loader**;
