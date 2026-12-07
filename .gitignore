@@ -28,8 +28,8 @@ app/libs/discord_partner_sdk.aar
 app/src/main/res/font/bunny.ttf
 play/src/main/assets/
 
-app/src/main/csharp/**/bin/
-app/src/main/csharp/**/obj/
+csharp/**/bin/
+csharp/**/obj/
 tests/**/bin/
 tests/**/obj/
 tests/*/*/*.dll

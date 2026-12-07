@@ -33,7 +33,7 @@ if ! adb -s "$dev" shell "run-as $pkg ls files/dotnet/.stamp" >/dev/null 2>&1; t
     sleep 15
     adb -s "$dev" shell am force-stop $pkg
 fi
-adb -s "$dev" push "$root/app/src/main/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll" /data/local/tmp/BunnyLoader.dll >/dev/null
+adb -s "$dev" push "$root/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll" /data/local/tmp/BunnyLoader.dll >/dev/null
 adb -s "$dev" shell "chmod 644 /data/local/tmp/BunnyLoader.dll; run-as $pkg cp /data/local/tmp/BunnyLoader.dll files/dotnet/BunnyLoader.dll; rm -f /data/local/tmp/BunnyLoader.dll"
 
 printf '<?xml version='"'"'1.0'"'"' encoding='"'"'utf-8'"'"' standalone='"'"'yes'"'"' ?>\n<map>\n' > "$tmp/mods.xml"

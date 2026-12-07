@@ -1,0 +1,32 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BunnyLoader", "BunnyLoader\BunnyLoader.csproj", "{76AD4018-F69F-4A2B-9AD0-8AE402906DB7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BunnyLoader.Compiler", "BunnyLoader.Compiler\BunnyLoader.Compiler.csproj", "{60343EEA-D0B5-44B4-9BA5-5C77527D1BAA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProxyGen", "ProxyGen\ProxyGen.csproj", "{6E33F42A-F14C-4DED-B13E-9058FACBC226}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{76AD4018-F69F-4A2B-9AD0-8AE402906DB7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{76AD4018-F69F-4A2B-9AD0-8AE402906DB7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{76AD4018-F69F-4A2B-9AD0-8AE402906DB7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{76AD4018-F69F-4A2B-9AD0-8AE402906DB7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{60343EEA-D0B5-44B4-9BA5-5C77527D1BAA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{60343EEA-D0B5-44B4-9BA5-5C77527D1BAA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{60343EEA-D0B5-44B4-9BA5-5C77527D1BAA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{60343EEA-D0B5-44B4-9BA5-5C77527D1BAA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E33F42A-F14C-4DED-B13E-9058FACBC226}.Debug|Any CPU.ActiveCfg = Release|Any CPU
+		{6E33F42A-F14C-4DED-B13E-9058FACBC226}.Release|Any CPU.ActiveCfg = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

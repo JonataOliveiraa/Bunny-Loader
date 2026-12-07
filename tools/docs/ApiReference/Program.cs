@@ -12,7 +12,7 @@ if (args.Length < 2)
 }
 
 string root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
-string ours = Path.Combine(root, "app/src/main/csharp/BunnyLoader");
+string ours = Path.Combine(root, "csharp/BunnyLoader");
 string theirs = Path.Combine(root, "local/tModLoader/patches/tModLoader/Terraria");
 string outDir = Path.Combine(root, "wiki/reference");
 string notesFile = Path.Combine(root, "tools/docs/ApiReference/notes.txt");

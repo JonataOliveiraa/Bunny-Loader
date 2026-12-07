@@ -10,7 +10,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../../app/src/main/csharp/BunnyLoader/BunnyLoader.csproj" Private="false" />
+    <ProjectReference Include="../../../../csharp/BunnyLoader/BunnyLoader.csproj" Private="false" />
     <Compile Include="../../../../samples/ExampleMod/Content/NPCs/ExampleCustomAISlimeNPC.cs" Link="Content/ExampleCustomAISlimeNPC.cs" />
     <Compile Include="../../../../samples/ExampleMod/Content/NPCs/PartyZombie.cs" Link="Content/PartyZombie.cs" />
     <Compile Include="../../../harness/shared/ExampleSurfaceBiomeStub.cs" Link="Content/ExampleSurfaceBiomeStub.cs" />

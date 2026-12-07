@@ -49,9 +49,9 @@ restore_saves() {
 
 push_dll() {
     local dev="$1"
-    adb -s "$dev" push "$root/app/src/main/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll" /data/local/tmp/BunnyLoader.dll >/dev/null || return 1
+    adb -s "$dev" push "$root/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll" /data/local/tmp/BunnyLoader.dll >/dev/null || return 1
     adb -s "$dev" shell "chmod 644 /data/local/tmp/BunnyLoader.dll; run-as $pkg cp /data/local/tmp/BunnyLoader.dll files/dotnet/BunnyLoader.dll; rm -f /data/local/tmp/BunnyLoader.dll"
-    [ "$(adb -s "$dev" shell run-as $pkg sha256sum files/dotnet/BunnyLoader.dll | cut -d' ' -f1)" = "$(sha256sum "$root/app/src/main/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll" | cut -d' ' -f1)" ] || { echo "!! BunnyLoader.dll differs on $dev" >&2; return 1; }
+    [ "$(adb -s "$dev" shell run-as $pkg sha256sum files/dotnet/BunnyLoader.dll | cut -d' ' -f1)" = "$(sha256sum "$root/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll" | cut -d' ' -f1)" ] || { echo "!! BunnyLoader.dll differs on $dev" >&2; return 1; }
 }
 
 prepare() {

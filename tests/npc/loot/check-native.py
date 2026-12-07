@@ -18,7 +18,7 @@ for name, address, expected in checks:
     print(f"{name}: ok")
 
 native = (root / "app/src/main/cpp/dotnet/NativeApi.cpp").read_text(encoding="utf-8")
-managed = (root / "app/src/main/csharp/BunnyLoader/Interop/NativeApi.cs").read_text(encoding="utf-8")
+managed = (root / "csharp/BunnyLoader/Interop/NativeApi.cs").read_text(encoding="utf-8")
 body = native.split("struct NativeApi {", 1)[1].split("};", 1)[0]
 fields = re.findall(r"\(\*(\w+)\)\([^;]*;", body)
 delegates = re.findall(r"public delegate\*[^;]+?\s+(\w+);", managed)

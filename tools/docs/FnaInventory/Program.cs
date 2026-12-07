@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 string root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
 string fnaDir = Path.Combine(root, "local/tModLoader/FNA/src");
 string dumpFile = Path.Combine(root, "local/refs/dump.cs");
-string[] ourDirs = { Path.Combine(root, "app/src/main/csharp/BunnyLoader"), Path.Combine(root, "app/build/generated/csharp") };
+string[] ourDirs = { Path.Combine(root, "csharp/BunnyLoader"), Path.Combine(root, "csharp/BunnyLoader/obj/generated") };
 string exampleDir = Path.Combine(root, "local/tModLoader/ExampleMod");
 string toolDir = Path.Combine(root, "tools/docs/FnaInventory");
 string reportFile = Path.Combine(root, "docs/historico/inventario-fna.md");

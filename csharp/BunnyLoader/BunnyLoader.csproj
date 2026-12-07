@@ -10,13 +10,13 @@
     <DebugType>embedded</DebugType>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <EmbedUntrackedSources>false</EmbedUntrackedSources>
-    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../'))</RepoRoot>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</RepoRoot>
     <ProxyGenProject>$(MSBuildThisFileDirectory)../ProxyGen/ProxyGen.csproj</ProxyGenProject>
     <ProxyGenDll>$(MSBuildThisFileDirectory)../ProxyGen/bin/Release/net10.0/ProxyGen.dll</ProxyGenDll>
     <ProxyGenTypes>$(MSBuildThisFileDirectory)../ProxyGen/types.txt</ProxyGenTypes>
     <ProxyGenGenerics>$(MSBuildThisFileDirectory)../ProxyGen/generic-instances.txt</ProxyGenGenerics>
     <ProxyGenDummy>$(RepoRoot)local/refs/DummyDll</ProxyGenDummy>
-    <ProxyGenOut>$(RepoRoot)app/build/generated/csharp/</ProxyGenOut>
+    <ProxyGenOut>$(MSBuildThisFileDirectory)obj/generated/</ProxyGenOut>
   </PropertyGroup>
 
   <Target Name="GenerateGameProxies" BeforeTargets="BeforeBuild"

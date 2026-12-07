@@ -37,8 +37,8 @@ shows what each folder holds.
 1. **One type, one file, in every language.** The file has the type's name:
    `NPCLoader.cs`, never `NPCLoader.Draw.cs` or `Player.TML.cs`. A type that
    grows too big is split into other types with names of their own, not into
-   parts. Two second halves are allowed: generated code outside the source
-   tree (`app/build/generated/csharp/*.g.cs`), and third-party code under
+   parts. Two second halves are allowed: generated code in the build output
+   (`csharp/BunnyLoader/obj/generated/*.g.cs`), and third-party code under
    another license, which keeps its own file next to ours (FNA's math in
    `Microsoft/Xna/Framework/FNA/<Type>.cs`, Bunny Loader's constructors and
    operators in `Microsoft/Xna/Framework/<Type>.cs`).

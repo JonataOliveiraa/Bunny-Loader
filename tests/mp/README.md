@@ -7,7 +7,7 @@ the only tap is JOGAR in the launcher.
 
 Build a pack with `bash build.sh <pack>`. Run a suite with
 `python -u mp.py suite suites/<name>.txt [--dll] [--only <regex>...]`; `--dll` pushes
-`app/src/main/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll` to both devices
+`csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll` to both devices
 first. `python mp.py env` starts and connects the instances, `python mp.py kill` stops
 leftovers, and `python report.py [yyyymmdd-hhmmss]` joins the latest result of every
 run into one table. Output goes to `tests/out/mp/<suite>-<time>/<run>/`.

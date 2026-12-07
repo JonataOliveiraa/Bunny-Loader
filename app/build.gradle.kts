@@ -362,11 +362,11 @@ val syncMonoCryptoJar by tasks.registering(Sync::class) {
 }
 
 val buildBunnyLoaderCs by tasks.registering(Exec::class) {
-    val source = file("src/main/csharp/BunnyLoader")
+    val source = rootProject.file("csharp/BunnyLoader")
     val out = layout.buildDirectory.dir("csharp/BunnyLoader")
     inputs.files(fileTree(source) { exclude("bin/**", "obj/**") })
-    inputs.files(fileTree(file("src/main/csharp/ProxyGen")) { exclude("bin/**", "obj/**") })
-    inputs.files(fileTree(file("src/main/csharp/BunnyLoader.Compiler")) { exclude("bin/**", "obj/**") })
+    inputs.files(fileTree(rootProject.file("csharp/ProxyGen")) { exclude("bin/**", "obj/**") })
+    inputs.files(fileTree(rootProject.file("csharp/BunnyLoader.Compiler")) { exclude("bin/**", "obj/**") })
     inputs.files(rootProject.file("local/refs/DummyDll/Assembly-CSharp.dll"))
     outputs.dir(out)
     commandLine(

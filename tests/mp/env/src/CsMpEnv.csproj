@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <Reference Include="BunnyLoader">
-      <HintPath>$(MSBuildThisFileDirectory)../../../../app/src/main/csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll</HintPath>
+      <HintPath>$(MSBuildThisFileDirectory)../../../../csharp/BunnyLoader/bin/Release/net10.0/BunnyLoader.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

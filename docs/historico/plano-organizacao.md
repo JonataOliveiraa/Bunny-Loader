@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0 to 5 are done. The other phases are proposals.
+Status: phases 0 to 6 are done. Phase 7 is a proposal.
 
 ## 1. What the repository holds today
 
@@ -366,6 +366,16 @@ candidate for a shared header later.
 It touches `RepoRoot` in the `.csproj` files, the Gradle tasks that call `dotnet`, the
 paths of `types.txt` and the scripts in `tools/`. This is the most expensive phase,
 and it can wait until the others have settled.
+
+Done: the three projects are in `csharp/`, with `csharp/BunnyLoader.sln`.
+`ProxyGen` is in the solution but not built by it: `BunnyLoader.csproj` already
+builds it before generating the proxies, and building it twice at once broke
+on the locked `ProxyGen.dll`. The proxies are generated into
+`csharp/BunnyLoader/obj/generated/` instead of `app/build/generated/csharp/`, so
+the C# build no longer writes into the app module. `types.txt` and
+`generic-instances.txt` kept their place next to `ProxyGen`. The test packs,
+the runners, `csbuild`, the documentation tools, Gradle and the license
+notices point to the new folder.
 
 ### Phase 7: hygiene and CI
 

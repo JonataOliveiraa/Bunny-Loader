@@ -13,7 +13,7 @@
 
   <ItemGroup>
     <Compile Include="../../hookentry/src/Measure.cs" />
-    <ProjectReference Include="../../../../app/src/main/csharp/BunnyLoader/BunnyLoader.csproj" Private="false" />
+    <ProjectReference Include="../../../../csharp/BunnyLoader/BunnyLoader.csproj" Private="false" />
   </ItemGroup>
 
 </Project>
