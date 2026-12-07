@@ -4,20 +4,16 @@ import android.content.Context
 import android.os.Process
 import java.io.File
 
-/** Localiza e valida o Terraria instalado no aparelho. */
 data class GameInstall(
     val packageName: String,
     val apkPath: String,
     val nativeLibDir: String,
     val versionCode: Long,
     val abi: String,
-    /** Splits do install (Play entrega o jogo dividido: base + config.<abi>). */
     val splitApks: List<String> = emptyList(),
 ) {
-    /** base + splits, na ordem de busca. As .so vivem no split de ABI. */
     fun allApks(): List<String> = listOf(apkPath) + splitApks
 
-    /** Caminho da .so; cobre APKs com extractNativeLibs=false. */
     fun libPath(name: String): String {
         val extracted = File(nativeLibDir, name)
         if (extracted.exists()) return extracted.absolutePath

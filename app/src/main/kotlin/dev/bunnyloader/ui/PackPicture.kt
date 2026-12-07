@@ -29,22 +29,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Como a imagem ocupa o espaço que recebe. */
 sealed interface PictureFit {
-    /** Enche cortando o que sobra (ícone, capa larga, fundo). */
     data object Crop : PictureFit
-    /** Cabe inteira, centrada; sobra espaço de um lado. */
     data object Fit : PictureFit
-    /** Estica até as bordas: quem chama já deu o tamanho na proporção certa. */
     data object Fill : PictureFit
-    /** Repete a imagem, cada pixel dela com `pixel` px de lado (fundo de textura). */
     data class Tile(val pixel: Float) : PictureFit
 }
 
-/**
- * Uma imagem do pacote, animada se for GIF: do cache na hora, ou lida fora da
- * thread da interface. null enquanto carrega e quando o arquivo não se lê.
- */
 @Composable
 fun rememberPackagePicture(catalog: Catalog, path: String?, version: String = ""): IconAnimation? {
     val picture by produceState<IconAnimation?>(null, catalog, path, version) {
@@ -54,11 +45,6 @@ fun rememberPackagePicture(catalog: Catalog, path: String?, version: String = ""
     return picture
 }
 
-/**
- * Desenha os quadros. O quadro troca no tempo de cada um, só com o launcher
- * na frente e sem a economia de efeitos ligada, e é lido no desenho: a troca
- * redesenha a imagem, não recompõe nada.
- */
 @Composable
 fun PictureFrames(
     picture: IconAnimation,

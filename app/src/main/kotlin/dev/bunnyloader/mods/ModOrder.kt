@@ -1,6 +1,5 @@
 package dev.bunnyloader.mods
 
-/** Ativados primeiro; mantém a escolha do usuário e acrescenta novos pacotes dentro de cada grupo. */
 internal object ModOrder {
     fun resolve(installed: List<String>, saved: List<String>, enabled: Set<String> = emptySet()): List<String> {
         val available = installed.toSet()
@@ -26,7 +25,6 @@ internal object ModOrder {
         return sorted.toList()
     }
 
-    /** Quem acabou de ser ligado vai para o topo da lista (e carrega primeiro). */
     fun activate(order: List<String>, uid: String, enabled: Set<String>): List<String> {
         if (uid !in order || uid in enabled) return order
         return listOf(uid) + order.filter { it != uid }

@@ -53,18 +53,11 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
-/** Uma imagem do visualizador: o caminho que o Catalog lê e, se tiver, um rótulo ("Ícone", "Capa"). */
 data class ViewerImage(val path: String, val label: String = "")
 
 private const val MAX_ZOOM = 6f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
-/**
- * As imagens do pacote em tela cheia: desliza para a próxima, pinça e toque
- * duplo para o zoom, e a faixa de miniaturas embaixo para pular direto. Um
- * Dialog, e não uma camada da ficha: a ficha fica presa à largura do celular
- * e à barra de abas, e o voltar do sistema já fecha o Dialog.
- */
 @Composable
 fun PictureViewer(
     images: List<ViewerImage>,
@@ -80,12 +73,9 @@ fun PictureViewer(
     ) {
         val pager = rememberPagerState(start.coerceIn(0, images.lastIndex)) { images.size }
         val scope = rememberCoroutineScope()
-        // O zoom da página da frente: com ele ligado, o arraste move a imagem
-        // em vez de trocar de página.
         var zoomed by remember { mutableStateOf(false) }
         LaunchedEffect(pager.currentPage) { zoomed = false }
 
-        // A imagem fica entre a barra de cima e as miniaturas, sem nada por cima dela.
         Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.94f)).safeDrawingPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(10.dp),
@@ -126,11 +116,6 @@ fun PictureViewer(
     }
 }
 
-/**
- * Uma página: a imagem inteira na tela e, com pinça ou toque duplo, ampliada
- * em volta do dedo. Um dedo só, sem zoom, fica para o pager trocar de página.
- * Arte pequena (pixel art) amplia sem filtro; foto grande encolhe com filtro.
- */
 @Composable
 private fun ZoomablePicture(
     catalog: Catalog,
@@ -185,7 +170,6 @@ private fun ZoomablePicture(
                         }
                     },
                     onTap = { tap ->
-                        // Toque fora da imagem fecha, como nas galerias do celular.
                         val q = tap - center - offset
                         val outside = kotlin.math.abs(q.x) > fittedW * scale / 2 ||
                             kotlin.math.abs(q.y) > fittedH * scale / 2
@@ -206,7 +190,6 @@ private fun ZoomablePicture(
                                 .takeIf { it != Offset.Unspecified }?.minus(center) ?: Offset.Zero
                             val newScale = (scale * zoom).coerceIn(1f, MAX_ZOOM)
                             val z = newScale / scale
-                            // O ponto debaixo dos dedos continua debaixo deles.
                             apply(newScale, offset * z + q * (1 - z) + pan)
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
@@ -232,7 +215,6 @@ private fun ZoomablePicture(
     }
 }
 
-/** As miniaturas embaixo: a da frente com a borda de destaque, e a faixa a acompanha. */
 @Composable
 private fun ViewerStrip(
     images: List<ViewerImage>,

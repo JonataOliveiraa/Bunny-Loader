@@ -5,7 +5,6 @@ import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.mods.RemoteMod
 
-/** Exact host versions, shared by planning, package admission and session validation. */
 internal object ServerModSync {
     data class Plan(
         val download: List<Pair<ServerSync.HostMod, RemoteMod>>,
@@ -72,7 +71,6 @@ internal object ServerModSync {
         return Plan(download, enable, disable, missing)
     }
 
-    /** Re-read versions after downloads: the repository may have changed since planning. */
     fun sessionSpecs(
         required: List<ServerSync.HostMod>, installed: List<ModManifest>, textures: List<String>, fonts: List<String> = emptyList(),
         entryOf: (ModManifest) -> String? = { it.entryNames.first() },

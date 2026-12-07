@@ -25,11 +25,6 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
-/**
- * Os avisos do canal do Discord, como o tools/mods/discord_updates.py: um
- * embed em inglês por mod que mudou num commit do índice. Ficam numa fila no
- * aparelho até o Discord confirmar; o que falhar sai na próxima operação.
- */
 class Discord(webhook: String, private val stateFile: File) {
     private val url: String? = validUrl(webhook)
     var log: (String) -> Unit = {}
@@ -53,7 +48,6 @@ class Discord(webhook: String, private val stateFile: File) {
         }
     }
 
-    /** Os eventos de um commit do índice: `before` e `after` são as listas de mods, com o manifesto. */
     fun announce(before: List<JsonObject>, after: List<JsonObject>, previousCommit: String, commit: String, paths: List<String>) {
         if (!configured) return
         val events = events(before, after, previousCommit, commit, paths)
@@ -69,7 +63,6 @@ class Discord(webhook: String, private val stateFile: File) {
         flush()
     }
 
-    /** O catalog_events() do Python: um evento (id + payload) por mod que entrou, mudou ou saiu. */
     fun events(before: List<JsonObject>, after: List<JsonObject>, previousCommit: String, commit: String,
                paths: List<String>): List<JsonObject> {
         val old = before.associateBy { it.text("uid") ?: "" }
@@ -96,7 +89,6 @@ class Discord(webhook: String, private val stateFile: File) {
         }
     }
 
-    /** Envia o que está na fila, até [MAX_PER_FLUSH] de uma vez, parando no primeiro erro. */
     fun flush() {
         val target = url ?: return
         val state = try {
@@ -161,8 +153,6 @@ class Discord(webhook: String, private val stateFile: File) {
         log("Discord connection test sent.")
     }
 
-    // ------------------------------------------------------------ envio
-
     private class RateLimited(val code: Int, val retryMs: Long) : IOException("HTTP $code")
 
     private fun send(target: String, body: JsonObject) {
@@ -183,8 +173,6 @@ class Discord(webhook: String, private val stateFile: File) {
             if (message?.text("id").isNullOrEmpty()) throw IOException("Discord did not confirm the notification.")
         }
     }
-
-    // ------------------------------------------------------------ fila
 
     @Synchronized
     private fun load(): State {
@@ -213,8 +201,6 @@ class Discord(webhook: String, private val stateFile: File) {
             temp.renameTo(stateFile)
         }
     }
-
-    // ------------------------------------------------------------ o embed
 
     private fun payload(kind: String, entry: JsonObject, previous: JsonObject?, commit: String,
                         previousCommit: String, changedFiles: List<String>): JsonObject {
@@ -294,7 +280,6 @@ class Discord(webhook: String, private val stateFile: File) {
             .readTimeout(10, TimeUnit.SECONDS)
             .build()
 
-        /** O mesmo filtro do webhook_url() do discord_updates.py, com o `wait=true` que faz o Discord responder a mensagem. */
         fun validUrl(value: String): String? {
             val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return null
             if (uri.scheme != "https" || uri.host != "discord.com" || uri.port != -1 || uri.rawFragment != null) return null
@@ -303,7 +288,6 @@ class Discord(webhook: String, private val stateFile: File) {
             return "https://discord.com${uri.rawPath}?${query.joinToString("&")}"
         }
 
-        /** O text() do Python: sem emoji nem controle, com o markdown escapado e cortado no limite. */
         fun clean(value: String?, limit: Int = 512): String {
             val noEmoji = (value ?: "").replace(Regex("<a?:\\w+:\\d+>|[0-9#*]️?⃣"), "")
             val sb = StringBuilder()

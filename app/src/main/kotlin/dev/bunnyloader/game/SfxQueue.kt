@@ -1,6 +1,5 @@
 package dev.bunnyloader.game
 
-/** Bounded SFX dispatch. Android calls never run under the producer's lock. */
 internal class SfxQueue(
     private val backend: Backend,
     private val clock: () -> Long = System::nanoTime,
@@ -73,7 +72,7 @@ internal class SfxQueue(
     private var backendErrors = 0L
     private var backendNs = 0L
     private var highWater = 0
-    private val waitBins = LongArray(7) // <= 1, 2, 5, 10, 20, 50 ms, overflow
+    private val waitBins = LongArray(7)
 
     fun enqueue(group: Int, id: Int, left: Float, right: Float, rate: Float,
                 durationMs: Int, maxInstances: Int, ignoreNew: Boolean): Int = synchronized(lock) {
@@ -97,7 +96,6 @@ internal class SfxQueue(
             return@synchronized 0
         }
 
-        // Replacing a queued request releases its slot; an in-flight call retains one.
         val replace = if (maxInstances > 0 && matching >= maxInstances) oldest else null
         val replacingPending = replace?.state == PENDING
         if (pending - (if (replacingPending) 1 else 0) >= capacity) {
@@ -199,7 +197,7 @@ internal class SfxQueue(
             val r = iterator.next()
             if (r.state == PLAYING && r.end <= now) {
                 r.state = FINISHED
-                r.stream = 0 // A one-shot SoundPool stream ends by itself.
+                r.stream = 0
                 iterator.remove()
             }
         }
@@ -213,7 +211,6 @@ internal class SfxQueue(
         }
     }
 
-    /** One worker operation; exposed internally for deterministic race/clock tests. */
     internal fun step(): Boolean {
         val work = synchronized(lock) {
             expireFinished()
@@ -230,7 +227,6 @@ internal class SfxQueue(
                         current.remove(r)
                         pending--
                         expired++
-                        // Return work on the next step, without dispatching an old effect.
                         return true
                     }
                     r?.let {
@@ -271,13 +267,12 @@ internal class SfxQueue(
                     pending--
                     backendNs += clock() - begin
                     if (r.state != STARTING || desiredPause || r.epoch != epoch || closed) {
-                        r.stream = stream // Worker stops any sound returned after cancellation.
+                        r.stream = stream
                     } else if (stream <= 0) {
                         r.state = FAILED
                         current.remove(r)
                         failed++
                     } else {
-                        // Mirror SoundPool's 32 equal-priority stream limit after a successful start.
                         val playing = current.filter { it.state == PLAYING }
                         if (playing.size >= STREAMS) {
                             val oldest = playing.first()

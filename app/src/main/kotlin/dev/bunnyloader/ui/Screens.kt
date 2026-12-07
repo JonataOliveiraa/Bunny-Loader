@@ -77,31 +77,12 @@ import kotlinx.coroutines.withContext
 
 internal val EdgePad = 14.dp
 
-// =============================== Início ===============================
-
-/**
- * A vitrine: o convite do Discord, os números do catálogo, o destaque e os
- * mais baixados.
- *
- * O destaque é escolhido no índice online (`featured`, ver RemoteIndex); sem
- * ele, vale o `featured` do mod.json de um embutido. Populares ordena pelos
- * downloads do stats.json — contagem do GitHub, não inventada; sem o arquivo
- * (offline na primeira abertura), fica a lista por nome, sem posição.
- */
 @Composable
 fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
     val scroll = rememberScrollState()
     LaunchedEffect(Unit) { shell.refreshRemote() }
     StorePullToRefresh(shell, Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            // O título vai de ponta a ponta, FORA do padding da coluna.
-            //
-            // O `aspectRatio` é o que faz a coisa funcionar, e a falta dele era
-            // o bug: com só `fillMaxWidth()`, a ALTURA colapsava para os 121 px
-            // da arte e o ContentScale.Fit passava a caber por ela — a imagem
-            // ficava em tamanho 1:1 no meio de uma faixa larga, e o `heightIn`
-            // que parecia ser o limitador nunca chegava a valer. Travando a
-            // proporção, a altura segue a largura e o título ocupa o que tem.
             Image(
                 bitmap = pixelImage(R.drawable.img_title),
                 contentDescription = "Bunny Loader",
@@ -160,13 +141,8 @@ fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
     }
 }
 
-/** Quantos mods a lista de Populares do Início mostra. */
 private const val POPULAR_COUNT = dev.bunnyloader.mods.RemoteCatalog.POPULAR_LIMIT
 
-/**
- * Mods no catálogo, downloads somados e instalados, numa placa só. Os
- * downloads só entram com o stats.json baixado.
- */
 @Composable
 private fun CatalogNumbers(shell: Shell, modifier: Modifier = Modifier) {
     val total = remember(shell.downloadCounts) { shell.downloadCounts.values.sum() }
@@ -187,10 +163,6 @@ private fun NumberCell(value: String, label: String, modifier: Modifier = Modifi
     }
 }
 
-/**
- * Um destaque é o cartão; mais de um vira carrossel, que passa sozinho a cada
- * [FEATURED_TURN_MS] enquanto ninguém arrasta, com os pontos embaixo.
- */
 @Composable
 private fun FeaturedCarousel(entries: List<Catalog.Entry>, shell: Shell, onOpen: (String) -> Unit) {
     if (entries.size == 1) {
@@ -204,8 +176,6 @@ private fun FeaturedCarousel(entries: List<Catalog.Entry>, shell: Shell, onOpen:
             if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % entries.size)
         }
     }
-    // A sombra do cartão passa da borda dele: a página reserva o espaço, ou
-    // o pager a cortaria.
     HorizontalPager(pager, pageSpacing = 8.dp, verticalAlignment = Alignment.Top,
         key = { entries[it].uid }) { page ->
         Box(Modifier.padding(end = 4.dp, bottom = 5.dp)) { FeaturedCard(entries[page], shell, onOpen) }
@@ -225,10 +195,6 @@ private const val FEATURED_TURN_MS = 7_000L
 
 private const val FEATURED_SUMMARY_LINES = 3
 
-/**
- * O destaque reserva espaço para o ícone e separa autoria, resumo e ação.
- * A descrição completa continua na ficha do pacote.
- */
 @Composable
 private fun FeaturedCard(
     entry: Catalog.Entry,
@@ -285,19 +251,10 @@ private fun FeaturedCard(
     }
 }
 
-// =============================== Explorar ===============================
-
-/** Quantos cartões o Explorar acrescenta por vez. */
 private const val EXPLORE_PAGE = 10
 
-/** Quantos mods recém-publicados o topo do Explorar destaca. */
 private const val NEW_SPOTLIGHT = 3
 
-/**
- * O que vem dentro do app e o catálogo online. É daqui que um mod vai parar em
- * Pacotes. Ao voltar ao app a lista é atualizada; mudar de aba usa o cache
- * por alguns minutos. Sem rede, fica a última lista baixada.
- */
 @Composable
 fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -307,8 +264,6 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
         mutableStateOf(ExploreSort.entries.firstOrNull { it.name == prefs.exploreSort } ?: ExploreSort.POPULAR)
     }
     LaunchedEffect(Unit) { shell.refreshRemote() }
-    // Montada e ordenada só quando a lista online muda (um ícone que chega a
-    // troca), não a cada recomposição da aba.
     val all = shell.catalogEntries
     val search = rememberPackageSearchIndex(all)
     val counts = remember(all) { all.groupingBy { it.manifest.packType }.eachCount() }
@@ -317,8 +272,6 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     val list = remember(all, type, query, search, sort, downloads, language) {
         sortExplore(searchPackages(all, query, type, index = search), sort, downloads, language)
     }
-    // Recém-publicados (RemoteMod.publishedAt), do mais novo ao mais antigo:
-    // ficam no topo enquanto não há busca, e com o selo também na lista.
     val newest = remember(all) {
         val now = System.currentTimeMillis()
         all.filter { it.remote?.isNew(now) == true }.sortedByDescending { it.remote?.publishedMillis }
@@ -329,9 +282,6 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     }
     val state = rememberLazyListState()
     LaunchedEffect(type, query, sort) { state.scrollToItem(0) }
-    // De 10 em 10: o catálogo vai passar de mil pacotes, e cada cartão que
-    // aparece pede o ícone pela rede. A próxima página entra quando a rolagem
-    // chega perto do fim; trocar de busca, de tipo ou de ordem volta à primeira.
     var shown by rememberSaveable(type, query, sort) { mutableIntStateOf(EXPLORE_PAGE) }
     val page = remember(list, shown) { list.take(shown) }
     LaunchedEffect(state, list.size, type, query, sort) {
@@ -406,7 +356,6 @@ private fun ExploreRow(
     }
 }
 
-/** Baixando, com versão nova ou já instalado: o mesmo selo na lista e no destaque. */
 @Composable
 private fun StoreStatusTag(entry: Catalog.Entry, shell: Shell) {
     val progress = shell.downloads[entry.uid]
@@ -468,9 +417,6 @@ internal object NewBadgeClock {
     }
 }
 
-/**
- * Falha do catálogo online. O progresso fica no indicador de atualização.
- */
 @Composable
 private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
     val status = shell.remoteStatus
@@ -514,17 +460,6 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
     }
 }
 
-// =============================== Pacotes ===============================
-
-/**
- * O que está instalado em `Android/data/com.bunnyloader/bunny_packs` —
- * exatamente a pasta de onde o núcleo nativo carrega. O interruptor grava a
- * preferência que vai no NativeConfig no próximo boot do jogo.
- *
- * Importar traz um zip (`.bmod` ou `.zip`) de fora: o seletor do sistema
- * devolve uma Uri e o repositório desempacota. Um pacote que não é do catálogo
- * aparece aqui do mesmo jeito, com o `icon.png` e a `banner.png` dele.
- */
 @Composable
 fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -537,10 +472,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     val manualOrder = query.isBlank()
     val state = rememberLazyListState()
     LaunchedEffect(type, query) { state.scrollToItem(0) }
-    // Cada troca de lugar pedida por toque (interruptor, setas) anima a lista
-    // por um instante; o arraste não (ver DraggablePackageList). A animação liga
-    // no próprio toque, no mesmo quadro em que a ordem muda: ligada depois,
-    // a lista já teria pulado para o lugar novo.
     var moves by remember { mutableIntStateOf(0) }
     var animateMoves by remember { mutableStateOf(false) }
     var movedUid by remember { mutableStateOf<String?>(null) }
@@ -550,7 +481,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         delay(MOVE_MS + 250L)
         animateMoves = false
     }
-    // texto + deu certo? Uma recusa em verde de sucesso se le como sucesso.
     var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var asking by remember { mutableStateOf(false) }
     val importing = shell.importProgress != null || shell.pendingUpdate != null
@@ -641,10 +571,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                            else tr("NoPackagesInThisFilter")) },
         ) { index, modifier, preview ->
             val e = packages[index]
-            // Ligado: o cartão inteiro fica verde, e a lista se lê de longe.
             val fill = if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
-            // As setas movem em relação ao vizinho VISÍVEL: com o filtro de
-            // tipo, o vizinho na ordem completa pode ser de outra lista.
             ModRow(e, shell.catalog, { if (!preview) onOpen(e.uid) }, modifier, fill = fill, besideIcon = if (manualOrder) ({
                 val canMoveUp = index > 0 && (packages[index - 1].uid in shell.enabled) == (e.uid in shell.enabled)
                 val canMoveDown = index < packages.lastIndex && (packages[index + 1].uid in shell.enabled) == (e.uid in shell.enabled)
@@ -654,10 +581,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             }) else null) {
                 SwitchSprite(e.uid in shell.enabled) {
                     if (!preview) {
-                        // O LazyColumn ancora a rolagem na chave do primeiro item visível.
-                        // No topo, a âncora é o item vazio da lista e o cartão desliza;
-                        // rolada até este cartão, ela o seguiria e levaria a tela junto:
-                        // aí a rolagem fica fixa, e o cartão troca de lugar sem animação.
                         if (state.anchoredAt(e.uid)) {
                             state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
                         }
@@ -672,7 +595,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
 
 @Composable
 private fun rememberPackageSearchIndex(packages: List<Catalog.Entry>): PackageSearchIndex {
-    // Ordem e imagens podem mudar sem alterar os campos pesquisáveis.
     val manifests = packages.map { it.manifest }.toSet()
     val language = UiLocalization.language
     return remember(manifests, language) { PackageSearchIndex(packages, language) }
@@ -695,10 +617,6 @@ private fun FilterResultLine(
     }
 }
 
-/**
- * "Ordenar: Mais baixados", e a lista das ordens logo abaixo dele. A ordem
- * escolhida é a que fica acesa: o retorno é o próprio menu, sem aviso.
- */
 @Composable
 private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -745,7 +663,6 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
     }
 }
 
-/** O interruptor: dois quadros empilhados, desligado em cima e ligado embaixo. */
 @Composable
 fun SwitchSprite(on: Boolean, onToggle: () -> Unit) {
     val sheet = pixelImage(R.drawable.ic_switch)
@@ -753,8 +670,6 @@ fun SwitchSprite(on: Boolean, onToggle: () -> Unit) {
         SpriteFrame(R.drawable.ic_switch, sheet.width, sheet.height / 2, if (on) 1 else 0, 52.dp)
     }
 }
-
-// =========================== Configurações ===========================
 
 @Composable
 fun ConfigTab(shell: Shell) {
@@ -937,15 +852,6 @@ private fun LanguagePicker() {
     }
 }
 
-/**
- * O início rápido: o interruptor e, ligado, o personagem e o mundo.
- *
- * Os saves são lidos do disco quando a aba abre (o jogo pode ter criado um
- * personagem desde a última vez). Guarda-se o NOME DO ARQUIVO, que é como o
- * núcleo acha o save na lista do jogo. A escolha que vale é sempre a que
- * aparece na tela: se o save guardado sumiu, fica o primeiro da lista, e isso
- * vai para as preferências também.
- */
 @Composable
 private fun QuickStartSetting(prefs: Prefs) {
     val ctx = LocalContext.current
@@ -959,10 +865,7 @@ private fun QuickStartSetting(prefs: Prefs) {
     var worldFile by remember { mutableStateOf(prefs.quickWorld) }
 
     val player = players.firstOrNull { it.file == playerFile } ?: players.firstOrNull()
-    // A regra da lista de mundos do jogo: personagem de Jornada só entra em
-    // mundo de Jornada, e vice-versa. O que não serve nem aparece.
     val fitting = worlds.filter { player == null || it.journey == player.journey }
-    // null = parar no título (só a abertura rápida), a última opção.
     val worldOptions: List<SaveFiles.Save?> = if (player == null) listOf(null) else fitting + null
     val world = when (worldFile) {
         Prefs.TITLE_ONLY -> null
@@ -1030,7 +933,6 @@ private fun QuickStartSetting(prefs: Prefs) {
 
 private fun saveLabel(save: SaveFiles.Save) = if (save.journey) tr("JourneyWorldLabel", save.name) else save.name
 
-/** Uma linha de ajuste: nome, o que ela faz, e o interruptor. */
 @Composable
 private fun Setting(title: String, help: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
@@ -1093,7 +995,6 @@ private fun Empty(text: String) {
     }
 }
 
-/** A janela do import: a barra e quanto já foi. Não fecha pelo toque fora. */
 @Composable
 private fun ImportProgressDialog(progress: Float) {
     val pct = (progress.coerceIn(0f, 1f) * 100).toInt()
@@ -1108,7 +1009,6 @@ private fun ImportProgressDialog(progress: Float) {
     }
 }
 
-/** Um pacote de um mod que já está instalado: atualizar ou deixar como está. */
 @Composable
 private fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnswer: (Boolean) -> Unit) {
     PixelDialog(tr("UpdateModQuestion"), onDismiss = { onAnswer(false) }) {

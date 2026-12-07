@@ -11,8 +11,6 @@ plugins {
 val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
 }
-// Só o token do Bunny-Loader-CSharp-Mods: o _token.txt antigo também abre o repo do app
-// e não deve ir para um APK.
 val secretsDir = File(System.getenv("BL_SECRETS_DIR") ?: "${System.getProperty("user.home")}/.bunnyloader")
 val embeddedToken = secretsDir.resolve("tokenmodscsharp.txt").takeIf { it.isFile }?.readText()?.trim()
     ?.takeIf { it.isNotEmpty() }
@@ -29,7 +27,6 @@ fun tokenMask(size: Int): ByteArray {
     return out
 }
 
-// O webhook do canal de avisos do Discord: o mesmo arquivo do discord_updates.py.
 val embeddedWebhook = secretsDir.resolve("bunnyloaderdiscordwebhook.txt").takeIf { it.isFile }
     ?.readText()?.removePrefix("\uFEFF")?.trim()?.takeIf { it.isNotEmpty() }
     ?: localProps.getProperty("bl.discordWebhook", "").trim()
@@ -52,7 +49,6 @@ android {
         versionName = "1.3.2"
         buildConfigField("String", "EMBEDDED_TOKEN", "\"${hide(embeddedToken)}\"")
         buildConfigField("String", "EMBEDDED_WEBHOOK", "\"${hide(embeddedWebhook)}\"")
-        // O Mono do compilador de C# só existe para arm64, como o Bunny Loader.
         ndk {
             abiFilters.clear()
             abiFilters += "arm64-v8a"
@@ -89,10 +85,6 @@ android {
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/compilerJniLibs"))
 }
 
-// O compilador dos mods C# com fontes: o Mono, a base do .NET, o Roslyn, o
-// BunnyLoader.Compiler, a API (BunnyLoader.dll, só como referência) e o
-// references.txt, exatamente os do app, para o .dll daqui ser o mesmo que o
-// Bunny Loader compilaria.
 evaluationDependsOn(":app")
 val app = project(":app")
 val syncCompilerAssets by tasks.registering(Sync::class) {
@@ -110,7 +102,6 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
     .configureEach { dependsOn(syncCompilerJniLibs) }
 
-// Os ícones e a fonte da página vêm do launcher: copiados a cada build, um lugar só para editar.
 val launcherArt = listOf(
     "ic_bunny_menu", "ic_refresh", "ic_trash", "ic_start", "ic_fechar", "ic_lupa", "ic_folder",
     "ic_config", "ic_tab_pacotes", "ic_download", "ic_fav_on", "ic_seta_dir", "ic_seta_esq", "ic_pegar",
@@ -120,7 +111,6 @@ val syncLauncherArt by tasks.registering(Sync::class) {
     from(rootProject.file("app/src/main/res/drawable-nodpi")) {
         include(launcherArt.map { "$it.png" })
     }
-    // A Andy fica fora do Git; sem ela, a Comic Neue do app (ver app/build.gradle.kts).
     val fonts = rootProject.file("app/src/main/res/font").takeIf { it.resolve("bunny.ttf").isFile }
         ?: rootProject.file("app/src/fontFallback/res/font")
     from(fonts) {
@@ -137,7 +127,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-    // As classes Java que a criptografia do .NET procura (ver CompilerRuntime.kt).
     implementation(files(app.layout.buildDirectory.file("generated/monoCrypto/libSystem.Security.Cryptography.Native.Android.jar"))
         .builtBy(app.tasks.named("syncMonoCryptoJar")))
     testImplementation("junit:junit:4.13.2")

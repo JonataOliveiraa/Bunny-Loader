@@ -73,25 +73,6 @@ import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-/**
- * Peças de interface pixelada.
- *
- * Duas regras valem para tudo aqui:
- *
- *  1. `FilterQuality.None`. O padrão do Compose é interpolação linear, que num
- *     sprite de 32x32 ampliado para 64dp vira borrão. Um pixel tem que virar um
- *     quadrado, não um degradê.
- *  2. Painel com BISEL, não com sombra. O contorno escuro vem de fora, a luz
- *     de cima-esquerda e a sombra de baixo-direita, cada um com um pixel. É o
- *     que faz a superfície parecer recortada em vez de desenhada.
- *
- * E uma de toque: tudo que se aperta ganha a borda amarela enquanto o dedo
- * está nele (`pixelClickable`), no lugar da onda do Material, que não tem
- * nada de pixel.
- */
-
-// ------------------------------- sprites -------------------------------
-
 private val resourceImages = HashMap<Int, ImageBitmap>()
 
 @Composable
@@ -111,12 +92,6 @@ fun PixelIcon(res: Int, size: Dp, modifier: Modifier = Modifier, alpha: Float = 
     )
 }
 
-/**
- * Um quadro de uma folha de sprites (Tiles_3 tem 45 plantas de 18x22 em fila).
- *
- * Recorta na hora de desenhar em vez de fatiar o bitmap: a folha inteira fica
- * uma textura só, e trocar de quadro não aloca nada.
- */
 @Composable
 fun SpriteFrame(res: Int, frameW: Int, frameH: Int, index: Int, size: Dp,
                 modifier: Modifier = Modifier) {
@@ -136,19 +111,6 @@ fun SpriteFrame(res: Int, frameW: Int, frameH: Int, index: Int, size: Dp,
     }
 }
 
-// -------------------------------- texto --------------------------------
-
-/**
- * Texto branco com contorno preto, do jeito do Terraria.
- *
- * O jogo desenha cada string cinco vezes: preto deslocado um pixel para cada
- * lado e a cor por cima. É o que faz o texto continuar legível sobre céu claro,
- * sobre pedra e sobre grama, sem precisar de caixa atrás.
- *
- * Sombra com desfoque resolveria o contraste mas entregaria que o texto não é
- * do mesmo material que o resto — o mesmo motivo de a sombra dos painéis ser um
- * retângulo sólido.
- */
 @Composable
 fun PixelText(
     text: String,
@@ -176,29 +138,14 @@ fun PixelText(
     )
 }
 
-// Quatro lados. As diagonais engrossariam o contorno a ponto de fechar os
-// vãos da fonte, que é pixelada e estreita.
 private val OUTLINE_OFFSETS = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
 
-// ------------------------------- painéis -------------------------------
-
-/**
- * O canto dos painéis do Terraria, em pixels da arte (2 dp): quanto cada linha
- * do topo entra. LARGE é o do slot do inventário (Inventory_Back: 4, 2, 1, 1);
- * SMALL, o de botões e etiquetas. O degrau é inteiro, nunca curva suavizada:
- * o canto continua pixelado como o resto.
- */
 enum class PixelCorner(internal vararg val steps: Int) {
     NONE(), SMALL(2, 1), LARGE(4, 2, 1, 1);
 }
 
-/** O tamanho de um pixel da arte na interface: também a espessura do contorno. */
 private val ArtPixel = 2.dp
 
-/**
- * O contorno em degraus de um retângulo, no sentido horário. O canto de cima à
- * esquerda é montado uma vez e espelhado nos outros três.
- */
 internal fun steppedOutline(size: Size, unit: Float, corner: PixelCorner): Path {
     val w = size.width
     val h = size.height
@@ -208,7 +155,6 @@ internal fun steppedOutline(size: Size, unit: Float, corner: PixelCorner): Path 
         path.addRect(Rect(0f, 0f, w, h))
         return path
     }
-    // Da borda esquerda (abaixo do canto) até a de cima (depois dele).
     val n = steps.size
     val corner0 = buildList {
         add(Offset(0f, n * unit))
@@ -226,25 +172,12 @@ internal fun steppedOutline(size: Size, unit: Float, corner: PixelCorner): Path 
     return path
 }
 
-/** O mesmo degrau como Shape, para recortar o que vai dentro (efeitos do tema, imagens). */
 class PixelShape(private val corner: PixelCorner) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         if (corner == PixelCorner.NONE) Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
         else Outline.Generic(steppedOutline(size, with(density) { ArtPixel.toPx() }, corner))
 }
 
-/**
- * Painel com bisel. `raised = false` afunda (para campo de entrada, poço de
- * lista), `true` levanta (para cartão, botão).
- *
- * A cor é chapada: é a da paleta, e um degradê por cima a tiraria do tom. Quem
- * dá o volume é a borda de três camadas — contorno, luz e sombra — que é o que
- * o próprio Terraria usa nos painéis dele. Sem sombra projetada embaixo: o
- * painel do jogo não tem, e ela engrossava um lado só.
- *
- * O degrau do canto é recortado (o bisel não vaza) e o contorno segue o degrau:
- * um traço de 2 pixels de arte centrado na borda, metade dele cortada fora.
- */
 fun Modifier.pixelPanel(
     fill: Color = Bl.Panel,
     raised: Boolean = true,
@@ -276,7 +209,6 @@ fun Modifier.pixelPanel(
             }
             val top = if (raised) light else dark
             val bottom = if (raised) dark else light
-            // Luz em cima e à esquerda; sombra embaixo e à direita.
             drawRect(top, Offset(b, b), Size(w - 2 * b, b))
             drawRect(top, Offset(b, b), Size(b, h - 2 * b))
             drawRect(bottom, Offset(b, h - 2 * b), Size(w - 2 * b, b))
@@ -287,10 +219,6 @@ fun Modifier.pixelPanel(
     }
 }
 
-/**
- * Moldura de imagem: borda lisa e fundo escuro, sem bisel. Um bisel em volta
- * de uma arte compete com ela; a moldura só a separa do painel.
- */
 fun Modifier.framePanel(
     border: Color = Bl.FrameBorder,
     fill: Color = Bl.FrameFill,
@@ -300,11 +228,6 @@ fun Modifier.framePanel(
     drawRect(fill, Offset(b, b), Size(size.width - 2 * b, size.height - 2 * b))
 }
 
-/**
- * Clique com a borda amarela do toque, desenhada POR CIMA do conteúdo: assim
- * vale para cartão, moldura e botão sem cada um saber disso. O `corner` é o do
- * painel por baixo, para a borda amarela seguir o mesmo degrau.
- */
 fun Modifier.pixelClickable(onClick: () -> Unit): Modifier = pixelClickable(PixelCorner.SMALL, onClick)
 
 fun Modifier.pixelClickable(corner: PixelCorner, onClick: () -> Unit): Modifier =
@@ -357,11 +280,6 @@ fun DrawScope.drawPressBorder(corner: PixelCorner = PixelCorner.NONE) {
     clipPath(shape) { drawPath(shape, Bl.PressedBorder, style = Stroke(b * 2)) }
 }
 
-/**
- * Um disco em pixel de arte, pintado num bitmap de `diameter` pixels para ser
- * ampliado sem filtro: contorno, aro (luz em cima à esquerda, sombra embaixo à
- * direita), miolo e um brilho curto no alto do miolo.
- */
 fun pixelDisk(diameter: Int, outline: Color, fill: Color, light: Color, dark: Color): ImageBitmap {
     val bitmap = android.graphics.Bitmap.createBitmap(diameter, diameter, android.graphics.Bitmap.Config.ARGB_8888)
     val r = diameter / 2f
@@ -390,9 +308,6 @@ fun Color.mix(other: Color, t: Float) = Color(
     alpha,
 )
 
-/**
- * O recipiente padrão, com o canto grande do slot do inventário.
- */
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,
@@ -404,10 +319,6 @@ fun PixelCard(
     Box(if (onClick != null) base.pixelClickable(PixelCorner.LARGE, onClick) else base, content = content)
 }
 
-/**
- * Botão de ação. Enquanto pressionado, afunda o bisel, clareia e ganha a
- * borda amarela.
- */
 @Composable
 fun PixelButton(
     text: String,
@@ -447,7 +358,6 @@ fun PixelButton(
     }
 }
 
-/** Etiqueta de categoria (Textura, Armas, Cheat...). */
 @Composable
 fun PixelTag(text: String, fill: Color = Bl.TitleFill, modifier: Modifier = Modifier) {
     Box(
@@ -458,11 +368,6 @@ fun PixelTag(text: String, fill: Color = Bl.TitleFill, modifier: Modifier = Modi
         Text(text, fontFamily = PixelFont, fontSize = Ts.Small.sp, color = Color.White)
     }
 }
-
-// ------------------------------ scrollbar ------------------------------
-//
-// Aparece ao rolar e some sozinha. Sem ela, uma lista longa não dá pista
-// nenhuma de tamanho — e as listas de mods e de itens são longas.
 
 @Composable
 fun PixelScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
@@ -525,12 +430,6 @@ private fun Scrollbar(
 }
 
 
-// ------------------------------- seletor -------------------------------
-
-/**
- * Campo de escolha: o valor no meio e as setas do jogo (TexturePackButtons)
- * nas pontas. Afundado, como campo de entrada, no tom próprio dos seletores.
- */
 @Composable
 fun PixelSelect(value: String, onPrev: () -> Unit, onNext: () -> Unit,
                 modifier: Modifier = Modifier, label: String? = null) {

@@ -32,8 +32,6 @@ import dev.bunnyloader.game.SaveFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// ========================= Mundos e personagens =========================
-
 private fun displayName(context: Context, uri: Uri): String =
     runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -41,19 +39,12 @@ private fun displayName(context: Context, uri: Uri): String =
         }
     }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "arquivo"
 
-/**
- * Importar mundos e personagens de fora (outro aparelho, backup, o Terraria
- * oficial do PC). Cada botão abre o seletor com vários arquivos: o `.wld` ou o
- * `.plr` e, se houver, os arquivos do Bunny Loader do mesmo save
- * (`Mundo.wld.bl`, `Mundo.wld.tiles.bl`...), que guardam o que é de mod.
- */
 @Composable
 fun SavesCard(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     val players = remember(version) { SaveFiles.players(ctx).size }
     val worlds = remember(version) { SaveFiles.worlds(ctx).size }
-    // O aviso antes de escolher, e o resultado depois: os dois em diálogo.
     var asking by remember { mutableStateOf<SaveFiles.Kind?>(null) }
     var report by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
 
@@ -108,7 +99,6 @@ fun SavesCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** O aviso antes do seletor: o que acontece com o arquivo e o que levar junto. */
 @Composable
 private fun ImportWarning(kind: SaveFiles.Kind, onCancel: () -> Unit, onContinue: () -> Unit) {
     val world = kind == SaveFiles.Kind.WORLD
@@ -138,7 +128,6 @@ private fun ImportWarning(kind: SaveFiles.Kind, onCancel: () -> Unit, onContinue
     }
 }
 
-/** Um diálogo no painel do launcher: título e o conteúdo empilhado. */
 @Composable
 fun PixelDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -152,18 +141,11 @@ fun PixelDialog(title: String, onDismiss: () -> Unit, content: @Composable () ->
     }
 }
 
-// =============================== Licenças ===============================
-
-/** Os textos de assets/legal/: cópias de LICENSE.md e THIRD_PARTY_NOTICES.md (syncLegal no build). */
 private enum class LegalText(val title: String, val file: String) {
     LICENSE("License", "LICENSE.md"),
     THIRD_PARTY("ThirdParties", "THIRD_PARTY_NOTICES.md"),
 }
 
-/**
- * A licença do app e os avisos das bibliotecas. MIT e BSD pedem que o aviso vá
- * junto com o binário; é aqui que ele vai.
- */
 @Composable
 fun LicensesCard(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
@@ -198,7 +180,6 @@ fun LicensesCard(modifier: Modifier = Modifier) {
                 style = MdStyle(),
                 image = { null },
                 sprite = { _, _ -> null },
-                // Sem navegador instalado o openUri lança; o toque só não faz nada.
                 openUrl = { url -> runCatching { uriHandler.openUri(url) } },
             )
         }

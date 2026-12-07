@@ -3,12 +3,6 @@ package dev.bunnyloader.catalog
 import android.content.Context
 import java.io.File
 
-/**
- * O compilador dos mods C# com fontes, o mesmo BunnyLoader.Compiler do app:
- * Mono + Roslyn + as referências da API em `assets/dotnet/` (o build copia a
- * pasta do app), extraídos para `filesDir/dotnet` na primeira vez e a cada APK
- * novo. O Mono sobe no primeiro build e fica.
- */
 class CompilerRuntime(private val context: Context) {
     class Report(
         val status: String,
@@ -25,7 +19,6 @@ class CompilerRuntime(private val context: Context) {
 
     private var dir: String? = null
 
-    /** Compila o projeto do `entry` (content/MeuMod.cs de um pacote extraído), a não ser que o bin/ esteja em dia. */
     fun build(entry: File, force: Boolean = false): Report {
         val runtime = dir ?: prepare().also { dir = it }
         val text = String(nativeBuild(runtime, context.applicationInfo.nativeLibraryDir, entry.absolutePath, force), Charsets.UTF_8)
@@ -55,11 +48,6 @@ class CompilerRuntime(private val context: Context) {
         private const val STAMP = ".stamp"
         private var loaded = false
 
-        /**
-         * A criptografia do .NET (o Roslyn calcula SHA-1 e SHA-256) precisa do
-         * JNI_OnLoad dela, que só o System.loadLibrary roda; o Mono vem antes
-         * do host para o dlopen dele achar a lib no namespace do app.
-         */
         @Synchronized
         private fun loadLibraries() {
             if (loaded) return
@@ -72,7 +60,6 @@ class CompilerRuntime(private val context: Context) {
         @JvmStatic
         private external fun nativeBuild(runtimeDir: String, nativeDir: String, entry: String, force: Boolean): ByteArray
 
-        /** O BuildResult.ToReport() do C#. */
         fun parse(text: String): Report {
             var status = "failed"
             var reason = ""

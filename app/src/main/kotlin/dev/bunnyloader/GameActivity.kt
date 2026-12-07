@@ -28,43 +28,19 @@ import dev.bunnyloader.nativebridge.NativeConfig
 import java.io.File
 import java.lang.ref.WeakReference
 
-/**
- * Sobe o jogo dentro do processo :game.
- *
- * Com o runtime INTEGRADO não há Context alheio para forjar: as .so vêm do
- * nosso próprio `nativeLibraryDir` e os assets do nosso próprio AssetManager.
- * Sumiram daqui os overrides de getResources/getAssets/getApplicationInfo/
- * getPackageCodePath — eles existiam apenas para apontar a Unity aos arquivos
- * de outro app.
- *
- * O que continua valendo: esta Activity precisa SER o Context passado à
- * UnityPlayer, porque o construtor dela faz `instanceof Activity` direto, sem
- * desembrulhar ContextWrapper.
- */
 class GameActivity : Activity() {
 
     companion object {
         private var currentRef: WeakReference<GameActivity>? = null
 
-        /** A tela do jogo aberta agora: o ServerSync mostra os diálogos nela. */
         val current: GameActivity? get() = currentRef?.get()
 
-        /** Logs de sessao guardados em logs/ (o desta mais os anteriores). */
         private const val LOGS_KEPT = 3
 
-        /**
-         * Núcleo de mods. Religado agora que o hosting está provado (o jogo
-         * renderiza dentro do nosso processo). Detalhe importante: a libil2cpp
-         * do jogo passa a viver no NOSSO namespace de linker, então o
-         * dlopen(RTLD_NOLOAD) da sonda deve enxergá-la — era justamente isso que
-         * faltava quando o jogo rodava no processo dele.
-         */
         private const val ENABLE_NATIVE_CORE = true
     }
 
     private var host: UnityHost? = null
-
-    // --- boot ----------------------------------------------------------------
 
     override fun onCreate(savedInstanceState: Bundle?) {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -75,8 +51,6 @@ class GameActivity : Activity() {
         BootLog.captureLogcat(this)
         BootLog.add(this, "=== GameActivity.onCreate ===")
 
-        // O launcher já barra o JOGAR; esta é a segunda trava, para nenhum
-        // caminho (reinício, atalho) abrir o jogo sem passar pela checagem.
         val eligibility = Eligibility.check(this)
         BootLog.add(this, "eligibility: $eligibility")
         if (eligibility != Eligibility.Status.OK) {
@@ -86,9 +60,6 @@ class GameActivity : Activity() {
             return
         }
 
-        // O runtime integrado está nesta build? Um APK sem os arquivos compila
-        // e instala igual; sem esta checagem o sintoma seria um SIGSEGV dentro
-        // da Unity.
         if (!BundledRuntime.isPresent(this)) {
             fail(
                 "This build does not contain the game runtime (libil2cpp.so missing " +
@@ -100,17 +71,12 @@ class GameActivity : Activity() {
         BootLog.add(this, "bundled runtime: " + BundledRuntime.describe(this))
         BundledRuntime.pairipCheck(this)?.let { fail(it, null); return }
 
-        // Carrega a pilha nativa POR NOME: as .so estão no nosso próprio
-        // nativeLibraryDir, já no caminho de busca do ClassLoader. Toda a
-        // ginástica de cópia e de caminho absoluto existia só porque os
-        // binários viviam em outro app.
         BundledRuntime.load()?.let {
             fail("Could not load the game runtime: $it", null)
             return
         }
         BootLog.add(this, "runtime loaded")
 
-        // Depois das libs do jogo carregadas: a sonda precisa achar a libil2cpp.
         if (ENABLE_NATIVE_CORE) startNativeCore() else
             BootLog.add(this, "native core DISABLED")
 
@@ -132,22 +98,11 @@ class GameActivity : Activity() {
         BootLog.add(this, "=== UnityPlayer running ===")
     }
 
-    /**
-     * Fase 2+. Precisa rodar ANTES da Unity carregar a libil2cpp.so, para o
-     * watcher pendente de il2cpp_init ja estar registrado. Falha aqui nao e
-     * fatal: o jogo sobe sem mods.
-     */
-    /**
-     * `logs/bunny_2026-09-25_14-03-27.txt`, um por sessao, ao lado de
-     * bunny_packs, Players e Worlds: o modder abre no gerenciador de arquivos.
-     * Ficam os [LOGS_KEPT] mais novos (o desta sessao e os anteriores, para
-     * quando o jogo fechou sozinho); o mais velho e apagado.
-     */
     private fun newLogFile(dir: File): File {
         dir.mkdirs()
         dir.listFiles { f -> f.isFile && f.name.startsWith("bunny_") && f.name.endsWith(".txt") }
             .orEmpty()
-            .sortedByDescending { it.name }   // o nome e a data: ordem de texto = ordem de tempo
+            .sortedByDescending { it.name }
             .drop(LOGS_KEPT - 1)
             .forEach { it.delete() }
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.US)
@@ -163,8 +118,6 @@ class GameActivity : Activity() {
         val repo = ModRepository(this)
         val prefs = dev.bunnyloader.ui.Prefs(this)
         val logFile = newLogFile(File(repo.modsDir.parentFile ?: filesDir, "logs"))
-        // A volta a um servidor depois da sincronização de mods: os mods dele,
-        // nesta abertura só.
         val session = ServerSync.takeSession(this)
         if (session != null) Log.i(TAG, "mod sync: opening with the server's ${session.mods.size} packages")
         val enabledMods = session?.mods ?: repo.enabledSpecs()
@@ -175,11 +128,6 @@ class GameActivity : Activity() {
                     modsDir = repo.modsDir.absolutePath,
                     enabledMods = enabledMods.toTypedArray(),
                     logPath = logFile.absolutePath,
-                    // Canal de dev: adb push <arquivo> para a NOSSA pasta
-                    // externa. A do Terraria nao serve — desde o Android 11
-                    // um app nao escreve em Android/data de outro. Desligado
-                    // nas Configuracoes, vai vazio e o nucleo nem tenta abrir
-                    // o arquivo a cada quadro.
                     cmdPath = if (prefs.devChannel) {
                         File(getExternalFilesDir(null), "bunny/cmd")
                             .also { it.parentFile?.mkdirs() }.absolutePath
@@ -187,9 +135,6 @@ class GameActivity : Activity() {
                     showErrors = prefs.errorPanel,
                     verboseLog = prefs.verboseLog,
                     gameVersion = BundledRuntime.VERSION_CODE,
-                    // Início rápido: vale também para o Reiniciar do Mod
-                    // Menu, que abre esta Activity de novo. Mundo vazio =
-                    // só a abertura rápida, parando no título.
                     fastBoot = prefs.quickStart,
                     quickPlayer = if (prefs.quickWorldFile.isNotEmpty()) prefs.quickPlayer else "",
                     quickWorld = prefs.quickWorldFile,
@@ -214,28 +159,14 @@ class GameActivity : Activity() {
     }
 
 
-    // --- glue que o C# do Terraria acessa por JNI NA ACTIVITY --------------
-    //
-    // O Terraria customizou a com.unity3d.player.UnityPlayerActivity dele com
-    // campos e métodos próprios, e o código IL2CPP os procura por nome na
-    // Activity corrente. Sem eles o boot morre em:
-    //   NoSuchFieldError: no "Ljava/lang/Object;" field "PressedStates"
-    // Conferido no dex de 1.4.5.6.4 (dexdump da UnityPlayerActivity).
-    // @JvmField é obrigatório: precisam ser CAMPOS Java com estes nomes exatos.
-
     @JvmField var MouseInside: Boolean = false
     @JvmField var MouseMode: Int = 0
-    @JvmField val PressedStates = BooleanArray(330)   // tamanho conferido no dex
+    @JvmField val PressedStates = BooleanArray(330)
     @JvmField var mUnityPlayer: Any? = null
 
     fun IsKeyPressed(code: Int): Boolean =
         code >= 0 && code < PressedStates.size && PressedStates[code]
 
-    /**
-     * Keycode do Android -> KeyCode da Unity: a mesma tabela da
-     * UnityPlayerActivity do jogo (lida do classes.dex da 1.4.5.8.6). Tecla
-     * fora dela vira 0 (KeyCode.None), como lá.
-     */
     fun GetUnityKeyCode(androidKeyCode: Int): Int = when (androidKeyCode) {
         in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> androidKeyCode - KeyEvent.KEYCODE_A + 'a'.code
         in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> androidKeyCode - KeyEvent.KEYCODE_1 + '1'.code
@@ -246,8 +177,8 @@ class GameActivity : Activity() {
         KeyEvent.KEYCODE_SPACE -> ' '.code
         KeyEvent.KEYCODE_MINUS -> '-'.code
         KeyEvent.KEYCODE_EQUALS -> '='.code
-        KeyEvent.KEYCODE_DEL -> 8                  // Backspace
-        KeyEvent.KEYCODE_FORWARD_DEL -> 127        // Delete
+        KeyEvent.KEYCODE_DEL -> 8
+        KeyEvent.KEYCODE_FORWARD_DEL -> 127
         KeyEvent.KEYCODE_SHIFT_LEFT -> 304
         KeyEvent.KEYCODE_SHIFT_RIGHT -> 303
         KeyEvent.KEYCODE_ENTER -> 13
@@ -287,8 +218,6 @@ class GameActivity : Activity() {
         if (u > 0 && u < PressedStates.size) PressedStates[u] = down
     }
 
-    // --- ciclo de vida (espelha a UnityPlayerActivity) -----------------------
-
     override fun onStart() { super.onStart(); host?.start(); DiscordPresence.show() }
     override fun onResume() { super.onResume(); host?.resume(); ModAudio.resumeAll() }
     override fun onPause() { super.onPause(); host?.pause(); ModAudio.pauseAll() }
@@ -299,8 +228,6 @@ class GameActivity : Activity() {
         val hadHost = host != null
         DiscordPresence.stop {
             host?.destroy()
-            // So derruba o processo se a Unity chegou a subir; num erro de boot,
-            // matar na hora atrapalha a leitura do log.
             if (hadHost) Process.killProcess(Process.myPid())
         }
         super.onDestroy()
@@ -329,8 +256,6 @@ class GameActivity : Activity() {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) host?.lowMemory()
     }
 
-    // --- input ---------------------------------------------------------------
-
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_MULTIPLE && host?.injectEvent(event) == true) return true
         return super.dispatchKeyEvent(event)
@@ -351,8 +276,6 @@ class GameActivity : Activity() {
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean =
         host?.injectEvent(event) ?: super.onGenericMotionEvent(event)
-
-    // -------------------------------------------------------------------------
 
     private fun fail(what: String, t: Throwable?) {
         BootLog.fail(this, what, t)

@@ -26,16 +26,8 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 
-/** O convite do servidor do Bunny Loader no Discord. */
 const val DISCORD_URL = "https://discord.gg/uPFkuJXMJz"
 
-/**
- * O cartão do Discord, no Início e nas Configurações. O cartão inteiro é o
- * botão; o "Entrar" à direita só diz o que o toque faz.
- *
- * O ícone (26x18, desenhado em 2x: pixel da arte inteiro na tela) sobe e
- * desce devagar, só na camada.
- */
 @Composable
 fun DiscordCard(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
@@ -45,7 +37,6 @@ fun DiscordCard(modifier: Modifier = Modifier) {
         infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "discord sobe")
     val step = with(LocalDensity.current) { 1.dp.toPx() }
     PixelCard(modifier.fillMaxWidth(), fill = Bl.Discord, onClick = {
-        // Sem navegador nem o app do Discord o openUri lança; o toque só não faz nada.
         runCatching { uriHandler.openUri(DISCORD_URL) }
     }) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -21,12 +21,6 @@ import java.io.InputStream
 import java.net.URLEncoder
 import java.security.MessageDigest
 
-/**
- * O publish.py e o manager.py em Kotlin, só com a API do GitHub: sem git no
- * celular, o índice vira um commit feito pela API de Git (blobs, árvore,
- * commit e o ref andando para a frente). A ordem é a mesma de lá: Release
- * primeiro, índice depois.
- */
 class Publisher(token: String, private val uploads: File, private val discord: Discord,
                 private val csharp: CSharpBuild) {
     private val gh = token.takeIf { it.isNotEmpty() }?.let(::GitHub)
@@ -51,7 +45,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         val loadMs: Long = 0,
     )
 
-    /** Tudo o que a tela mostra: a chave, a ponta do índice, a rede e os mods. */
     fun state(): JsonObject {
         val h = head ?: loadHead().also { head = it }
         return buildJsonObject {
@@ -115,8 +108,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
 
     fun discordRetry() = discord.flush()
 
-    // ------------------------------------------------------------ chave de acesso
-
     private fun account(): JsonObject {
         account?.let { return it }
         val g = gh ?: return buildJsonObject {
@@ -151,8 +142,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
             }
         }
     }
-
-    // ------------------------------------------------------------ leitura
 
     private fun loadHead(): Head {
         val started = System.currentTimeMillis()
@@ -204,7 +193,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         ))
     }
 
-    /** Entradas antigas do índice não levam o manifesto: lê o da vitrine, como o manager.py. */
     private fun storeManifest(h: Head, uid: String): JsonObject {
         val g = gh ?: return JsonObject(emptyMap())
         val sha = h.files["${Repo.STORE}mods/$uid/manifest.json"] ?: return JsonObject(emptyMap())
@@ -213,7 +201,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         }
     }
 
-    /** Um JSON de store/ na mesma ponta (stats.json da Action, featured.json); sem ele, vazio. */
     private fun storeJson(h: Head, name: String): JsonObject {
         val g = gh
         val path = Repo.STORE + name
@@ -235,8 +222,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         val blob = g.call("GET", "${Repo.API}/git/blobs/$sha")!!.jsonObject
         return String(Base64.decode(blob.text("content"), Base64.DEFAULT), Charsets.UTF_8).removePrefix("\uFEFF")
     }
-
-    // ------------------------------------------------------------ pacote enviado
 
     fun saveUpload(name: String, input: InputStream): File {
         val target = uploadFile(name)
@@ -309,9 +294,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         }
     }
 
-    // ------------------------------------------------------------ publicar e tirar
-
-    /** `dry`: confere e monta tudo, como o --dry-run do publish.py, sem gravar nada no GitHub. */
     fun publish(file: File, dry: Boolean = false) {
         val g = gh ?: throw Fail(I18n.tr("sem chave: gere o APK com o tokenmodscsharp.txt", "no access key: build the APK with tokenmodscsharp.txt"))
         if (!file.isFile) throw Fail(I18n.tr("o arquivo enviado não está mais aqui; envie de novo", "the uploaded file is gone; upload it again"))
@@ -346,7 +328,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
                 })
                 put("files", buildJsonArray { files.forEach { add(JsonPrimitive(it)) } })
                 put("manifest", Json.parseToJsonElement(pkg.manifestText))
-                // Como o publish.py: a data em que o mod entrou, mantida nas versões novas.
                 (if (old == null) utcNow() else old.text("publishedAt"))?.let { put("publishedAt", it) }
             }
             log(I18n.tr("  vitrine: ${files.joinToString(", ")}", "  store page: ${files.joinToString(", ")}"))
@@ -438,11 +419,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         log(I18n.tr("  Release ${pkg.tag} publicada", "  Release ${pkg.tag} published"))
     }
 
-    /**
-     * Um commit no main do repositório de mods com as mudanças que `build` monta sobre a ponta
-     * atual. Se o branch andou no meio (outra publicação, o PC), refaz em cima
-     * da ponta nova em vez de sobrescrever.
-     */
     private fun commitIndex(g: GitHub, message: String, dry: Boolean = false,
                             build: (Head) -> Pair<List<JsonObject>, List<JsonObject>>) {
         repeat(3) { attempt ->
@@ -495,7 +471,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
         }
     }
 
-    /** O aviso no Discord do commit que acabou de entrar; uma falha aqui não desfaz a publicação. */
     private fun announce(h: Head, after: List<JsonObject>, changes: List<JsonObject>, commit: String) {
         if (!discord.configured) return
         try {
@@ -568,7 +543,6 @@ class Publisher(token: String, private val uploads: File, private val discord: D
             return names.ifEmpty { listOfNotNull(manifest.text("author")?.takeIf { it.isNotEmpty() }) }.joinToString(", ")
         }
 
-        /** O version_key do manager.py: números por pedaço, o resto vale 0. */
         fun compareVersions(a: String, b: String): Int {
             fun key(v: String) = v.removePrefix("v").split('.', '-', '+').map { it.toIntOrNull() ?: 0 }
             val ka = key(a)

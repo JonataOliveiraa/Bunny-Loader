@@ -2,7 +2,6 @@ package dev.bunnyloader.mods
 
 import java.util.concurrent.Semaphore
 
-/** Shared byte budget and decode slots for still images and animations. */
 internal class MediaCache<K, V>(
     private val maxBytes: Int,
     private val maxEntries: Int = 256,
@@ -23,7 +22,6 @@ internal class MediaCache<K, V>(
 
     fun peek(key: K): V? = synchronized(lock) { entries[key]?.value }
 
-    /** Blocking: call off the UI thread. Concurrent readers share one decode. */
     fun get(key: K, load: () -> V?): V? {
         synchronized(lock) {
             while (key in loading) lock.wait()
@@ -41,7 +39,6 @@ internal class MediaCache<K, V>(
             val size = value?.let(weight)?.coerceAtLeast(0) ?: 0
 
             synchronized(lock) {
-                // Failed decodes are cached too; a new file revision gets a new key.
                 if (size <= maxBytes) {
                     entries[key] = Entry(value, size)
                     bytes += size

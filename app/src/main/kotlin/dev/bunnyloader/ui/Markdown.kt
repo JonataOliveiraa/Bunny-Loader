@@ -63,29 +63,6 @@ import dev.bunnyloader.mods.IconAnimation
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
 
-/**
- * Markdown dos pacotes: `description.md`, `description_<culture>.md`,
- * `changelog.md`, `changelog_<culture>.md`, `license.md` e as abas do manifesto.
- *
- * Feito aqui, e não com uma biblioteca, porque o texto tem de sair do mesmo
- * material que o resto do launcher: fonte pixelada com o contorno preto do
- * Terraria, painéis com bisel, imagem sem filtro. Uma biblioteca de Markdown
- * traria a tipografia dela.
- *
- * O que entende (o guia docs/mods/13-pagina-do-pacote.md mostra cada um):
- * títulos `#`..`######`, parágrafo, `**negrito**`, `*itálico*`, `~~riscado~~`,
- * `==marcado==`, `` `código` ``, bloco de código, link, imagem do pacote
- * (sozinha na linha vira bloco; no meio do texto vira ícone; um `{width=64
- * align=right float=left}` logo depois dá tamanho e lugar), citação, os
- * avisos do GitHub (`> [!NOTE]`...), listas (com número, com marcador, de
- * tarefa e aninhadas), tabela, linha `---`, e os contêineres `::: center`,
- * `::: spoiler Título`, `::: panel` e `::: group`. Do Terraria: `[c/FF8800:texto]` pinta,
- * `[i:757]` desenha o item e `[b:3]` o buff.
- */
-
-// ================================ estilo ================================
-
-/** As cores com que o Markdown desenha. A ficha monta isto do tema do pacote. */
 data class MdStyle(
     val text: Color = Bl.TextDim,
     val heading: Color = Bl.Text,
@@ -93,11 +70,6 @@ data class MdStyle(
     val panel: Color = Bl.Panel,
 )
 
-/**
- * O que o texto referencia de fora dele. `image` recebe o caminho relativo à
- * raiz do pacote (e devolve os quadros: GIF anima); `sprite`, o tipo (`i`
- * item, `b` buff) e o id do jogo.
- */
 class MdContext(
     val style: MdStyle,
     val image: (String) -> IconAnimation?,
@@ -106,8 +78,6 @@ class MdContext(
 )
 
 private val LocalMdCenter = compositionLocalOf { false }
-
-// ================================ blocos ================================
 
 sealed interface MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock
@@ -122,20 +92,12 @@ sealed interface MdBlock {
     data object Rule : MdBlock
 }
 
-/** Uma medida de imagem: em dp ("pixels" do launcher) ou em % da largura do texto. */
 data class ImageLength(val value: Float, val percent: Boolean = false)
 
-/**
- * O `{...}` depois de uma imagem: `{width=128}`, `{h=24}`, `{64x32}`,
- * `{50% align=right}`, `{float=left width=40%}`. `align` posiciona a imagem
- * sozinha na linha; `float` a põe ao lado do bloco seguinte.
- */
 data class ImageAttrs(
     val width: ImageLength? = null,
     val height: ImageLength? = null,
-    /** "left", "center", "right" ou null (o padrão do lugar). */
     val align: String? = null,
-    /** "left", "right" ou null. */
     val float: String? = null,
 ) {
     companion object {
@@ -193,7 +155,6 @@ data class ImageAttrs(
     }
 }
 
-/** `checked` é null num item comum, e true/false num `- [x]`/`- [ ]`. */
 data class ListItem(val checked: Boolean?, val children: List<MdBlock>)
 
 object Markdown {
@@ -217,7 +178,6 @@ object Markdown {
 
     private fun isBlank(line: String) = line.isBlank()
 
-    /** Linha que começa um bloco novo: interrompe um parágrafo. */
     private fun startsBlock(line: String) =
         HEADING.matches(line) || RULE.matches(line) || FENCE.matches(line) ||
             QUOTE.matches(line) || CONTAINER.matches(line) || IMAGE_LINE.matches(line) ||
@@ -236,7 +196,7 @@ object Markdown {
                 val body = mutableListOf<String>()
                 i++
                 while (i < lines.size && !lines[i].trimStart().startsWith(fence)) body += lines[i++]
-                i++ // a cerca de fechamento (ou o fim)
+                i++
                 out += MdBlock.Code(fenceMatch.groupValues[2], body.joinToString("\n").trimEnd())
                 continue
             }
@@ -310,8 +270,6 @@ object Markdown {
                 continue
             }
 
-            // Parágrafo: até a linha em branco ou o começo de outro bloco. Dois
-            // espaços ou `\` no fim da linha quebram a linha; o resto vira espaço.
             val text = StringBuilder()
             while (i < lines.size && !isBlank(lines[i]) && (text.isEmpty() || !startsBlock(lines[i]))) {
                 val l = lines[i]
@@ -325,11 +283,6 @@ object Markdown {
         return out
     }
 
-    /**
-     * Uma lista: os itens que começam no mesmo recuo e com o mesmo tipo de
-     * marcador. O que vem recuado embaixo de um item é dele (outro parágrafo,
-     * uma sublista), e é lido de novo como blocos.
-     */
     private fun parseList(lines: List<String>, from: Int, out: MutableList<MdBlock>): Int {
         var i = from
         val first = LIST.matchEntire(lines[i]) ?: EMPTY_LIST.matchEntire(lines[i])!!
@@ -351,17 +304,14 @@ object Markdown {
                 val l = lines[i]
                 if (isBlank(l)) { sawBlank = true; body += ""; i++; continue }
                 val lead = l.length - l.trimStart().length
-                // O próximo marcador no mesmo nível fecha este item, mesmo
-                // quando é 2., 3. etc. (não interrompem parágrafos comuns).
                 val next = LIST.matchEntire(l) ?: EMPTY_LIST.matchEntire(l)
                 if (next != null && lead <= indent) break
                 if (lead >= contentIndent) {
                     body += l.substring(contentIndent.coerceAtMost(lead)); sawBlank = false; i++
                 } else if (!sawBlank && lead > indent && LIST.matches(l)) {
-                    // Sublista recuada menos que o texto do item (`- a` / `  - b`).
                     body += l.substring(lead.coerceAtMost(indent + 2)); i++
                 } else if (!sawBlank && !startsBlock(l)) {
-                    body += l.trim(); i++ // continuação preguiçosa do parágrafo
+                    body += l.trim(); i++
                 } else break
             }
             while (body.lastOrNull()?.isBlank() == true) body.removeAt(body.lastIndex)
@@ -369,7 +319,6 @@ object Markdown {
             val checked = task?.let { it.groupValues[1] != " " }
             if (task != null) body[0] = task.groupValues[2]
             items += ListItem(checked, parseBlocks(body))
-            // Uma linha em branco entre itens não fecha a lista; outra coisa, sim.
             if (sawBlank && i < lines.size && !LIST.matches(lines[i])) break
         }
         out += MdBlock.ListBlock(ordered, start, items)
@@ -384,8 +333,6 @@ object Markdown {
     }
 }
 
-// ================================ inline ================================
-
 sealed interface MdInline {
     data class Text(val text: String) : MdInline
     data class Bold(val children: List<MdInline>) : MdInline
@@ -395,12 +342,7 @@ sealed interface MdInline {
     data class Code(val text: String) : MdInline
     data class Link(val url: String, val children: List<MdInline>) : MdInline
     data class Tint(val color: Color, val children: List<MdInline>) : MdInline
-    /**
-     * Imagem do pacote (`img:<caminho>`) ou sprite do jogo (`spr:<tipo>:<id>`),
-     * com o tamanho do `{...}` que vier colado nela.
-     */
     data class Picture(val key: String, val alt: String, val attrs: ImageAttrs = ImageAttrs()) : MdInline {
-        /** Um por tamanho: a mesma imagem pode aparecer pequena e grande na frase. */
         val slot: String get() = if (attrs.width == null && attrs.height == null) key
             else "$key#${attrs.width?.value}x${attrs.height?.value}"
     }
@@ -475,7 +417,6 @@ object MdInlineParser {
                     continue
                 }
             }
-            // Link solto (https://...) também vira link: é como todo mundo escreve.
             if ((c == 'h') && (rest.startsWith("https://") || rest.startsWith("http://")) &&
                 (i == 0 || !s[i - 1].isLetterOrDigit())) {
                 val url = rest.takeWhile { !it.isWhitespace() && it != ')' && it != ']' }
@@ -513,7 +454,6 @@ object MdInlineParser {
         return out
     }
 
-    /** O fecho de um `**`/`*`/`~~`: não vale logo depois de espaço, nem vazio. */
     private fun findClose(s: String, from: Int, pair: String): Int {
         if (from >= s.length || s[from].isWhitespace()) return -1
         var j = from
@@ -521,7 +461,6 @@ object MdInlineParser {
             j = s.indexOf(pair, j)
             if (j < 0) return -1
             if (j > from && !s[j - 1].isWhitespace() && s[j - 1] != '\\') {
-                // `*` único não fecha no meio de um `**`.
                 if (pair.length == 1 && j + 1 < s.length && s[j + 1] == pair[0]) { j += 2; continue }
                 if (pair == "_" && j + 1 < s.length && s[j + 1].isLetterOrDigit()) { j++; continue }
                 return j
@@ -542,7 +481,6 @@ object MdInlineParser {
     }
 }
 
-/** `#RGB`, `#RRGGBB` ou `#AARRGGBB`; null para o resto. */
 fun parseHexColor(s: String?): Color? {
     val hex = s?.trim()?.removePrefix("#") ?: return null
     val v = hex.toLongOrNull(16) ?: return null
@@ -557,12 +495,6 @@ fun parseHexColor(s: String?): Color? {
     }
 }
 
-// =============================== desenho ===============================
-
-/**
- * O documento inteiro, bloco a bloco. Uma imagem com `float` vai ao lado do
- * bloco seguinte (o parágrafo, a lista, um `::: group` com vários).
- */
 @Composable
 fun MarkdownView(blocks: List<MdBlock>, ctx: MdContext, modifier: Modifier = Modifier, progressive: Boolean = false) {
     val shown = if (progressive) rememberShownBlocks(blocks) else blocks.size
@@ -597,18 +529,12 @@ private fun rememberShownBlocks(blocks: List<MdBlock>): Int {
 private const val FIRST_BLOCKS = 4
 private const val BLOCKS_PER_FRAME = 2
 
-/**
- * A imagem num lado e o bloco no outro. A largura da imagem é a do `{...}`
- * (até 60% do texto); sem ela, 40%.
- */
 @Composable
 private fun FloatingImage(image: MdBlock.Image, beside: MdBlock, ctx: MdContext) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val full = maxWidth
         val asked = image.attrs.width?.let { if (it.percent) full * (it.value / 100f) else it.value.dp + 4.dp }
         val cell = (asked ?: full * 0.4f).coerceAtMost(full * 0.6f)
-        // Dentro da célula, a imagem enche a largura; só com a altura pedida,
-        // ela segue a altura (e cabe na célula).
         val inner = if (image.attrs.width == null && image.attrs.height != null) image
             else image.copy(attrs = image.attrs.copy(width = ImageLength(100f, percent = true), align = null))
         val left = image.attrs.float == "left"
@@ -628,8 +554,6 @@ fun MdBlockView(block: MdBlock, ctx: MdContext) {
             val size = when (block.level) { 1 -> Ts.Big; 2 -> Ts.Head; 3 -> Ts.Item; else -> Ts.Body }
             Column(Modifier.fillMaxWidth().padding(top = if (block.level <= 2) 6.dp else 2.dp)) {
                 MdText(block.text, ctx, size = size, color = st.heading)
-                // O título grande ganha um fio no tom de destaque, como a faixa
-                // dos títulos de seção do launcher, só que fina.
                 if (block.level <= 2) {
                     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(2.dp)
                         .pixelPanel(fill = st.accent.copy(alpha = if (block.level == 1) 0.9f else 0.45f),
@@ -656,7 +580,6 @@ fun MdBlockView(block: MdBlock, ctx: MdContext) {
                 MarkdownView(block.children, ctx, Modifier.fillMaxWidth())
             }
             "spoiler", "details", "detalhes" -> Spoiler(block, ctx)
-            // Só junta blocos, sem painel: para pôr vários ao lado de uma imagem.
             "group", "grupo" -> MarkdownView(block.children, ctx, Modifier.fillMaxWidth())
             else -> Column(
                 Modifier.fillMaxWidth().pixelPanel(fill = st.panel.mix(Bl.Night, 0.3f), raised = false)
@@ -674,14 +597,6 @@ fun MdBlockView(block: MdBlock, ctx: MdContext) {
 
 private fun MdContext.copyStyle(style: MdStyle) = MdContext(style, image, sprite, openUrl)
 
-/**
- * Texto com marcação, com o contorno preto do PixelText.
- *
- * O contorno (um texto desenhado quatro vezes) e o de cima precisam do MESMO
- * layout, então os dois levam as mesmas marcas que mudam medida (negrito,
- * itálico, código, os espaços das imagens); só o de cima leva cor, fundo,
- * imagem e link.
- */
 @Composable
 fun MdText(
     source: String,
@@ -746,11 +661,6 @@ fun MdText(
 
 private val MD_OUTLINE = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
 
-/**
- * O espaço de cada imagem na linha. Sem `{...}`, a altura de uma linha e pouco
- * e a largura na proporção da arte; com `{width=..}`/`{height=..}`, o tamanho
- * em dp (o `%` não vale no meio da frase).
- */
 private fun inlineContent(
     slots: Map<String, MdInline.Picture>,
     pictures: Map<String, IconAnimation>,
@@ -804,8 +714,6 @@ private fun render(
             }
             is MdInline.Link -> {
                 val url = n.url
-                // Só web e e-mail: o texto é de terceiros, e um `intent:` ou
-                // `file:` abriria qualquer coisa no aparelho.
                 val safe = url.startsWith("https://") || url.startsWith("http://") || url.startsWith("mailto:")
                 if (paint && safe) {
                     withLink(LinkAnnotation.Clickable(url,
@@ -818,10 +726,8 @@ private fun render(
                 }
             }
             is MdInline.Picture -> {
-                // O Compose recusa texto alternativo vazio, e `![](x.png)` é o
-                // jeito comum de pôr um ícone na frase.
                 if (n.key in pictures) appendInlineContent(n.slot, n.alt.ifEmpty { "￼" })
-                else append(n.alt) // imagem que não existe: o texto alternativo
+                else append(n.alt)
             }
         }
     }
@@ -844,15 +750,6 @@ private fun CodeBlock(block: MdBlock.Code) {
     }
 }
 
-/**
- * Imagem do pacote, sem filtro e ampliada por número inteiro, para o pixel
- * continuar quadrado. A que não cabe encolhe para a largura, aí com filtro (o
- * contrário viraria um mosaico). GIF anima.
- *
- * Com `{width=..}`/`{height=..}`, o tamanho pedido (dp ou % da largura do
- * texto; só um dos dois mantém a proporção). `align` põe à esquerda, no
- * centro ou à direita; sem ele, vale o `::: center` em volta.
- */
 @Composable
 private fun MdImage(block: MdBlock.Image, ctx: MdContext, modifier: Modifier = Modifier.fillMaxWidth()) {
     val picture = produceState<IconAnimation?>(null, block.src, ctx) {
@@ -901,7 +798,6 @@ private fun MdImage(block: MdBlock.Image, ctx: MdContext, modifier: Modifier = M
     }
 }
 
-/** Os avisos do GitHub, com os nomes em português também. */
 @Composable
 private fun Callout(block: MdBlock.Callout, ctx: MdContext) {
     val (label, tint) = when (block.kind) {

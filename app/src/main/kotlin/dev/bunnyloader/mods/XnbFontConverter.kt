@@ -9,18 +9,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * Converte as fontes de um resource pack do PC (Content/Fonts/<Fonte>.xnb, ReLogic
- * DynamicSpriteFont) para o formato que o nucleo le: <Fonte>.json (blfont/1)
- * + paginas PNG de ate 2048, na resolucao original (scale 1). E o mesmo que
- * `tools/mods/fonts.py xnb` faz.
- */
 internal object XnbFontConverter {
     private const val FIELDS = "code,page,bx,by,bw,bh,cx,cy,cw,ch,leftBearing,width,rightBearing"
     private const val PAGE = 2048
     private const val PADDING = 2
 
-    /** As fontes do jogo que um pacote pode trocar (o nome do .xnb do PC). */
     private val TARGETS = listOf("Mouse_Text", "Item_Stack", "Death_Text", "Combat_Text", "Combat_Crit")
 
     class Page(val width: Int, val height: Int, val rgba: ByteArray)
@@ -29,10 +22,6 @@ internal object XnbFontConverter {
 
     class Font(val spacing: Float, val lineSpacing: Int, val pages: List<Page>, val glyphs: List<Glyph>)
 
-    /**
-     * Converte os .xnb de [folder] no lugar e apaga os originais convertidos.
-     * Devolve quantas fontes ficaram prontas e o motivo de cada uma que falhou.
-     */
     fun convertFolder(folder: File): Pair<Int, List<String>> {
         var converted = 0
         val failures = mutableListOf<String>()
@@ -81,15 +70,8 @@ internal object XnbFontConverter {
         File(folder, "$name.json").writeText(meta.toString())
     }
 
-    /** [page, x, y] de cada glifo na pagina nova; glifo vazio fica em [0, 0, 0]. */
     private class Packed(val spots: Array<IntArray>, val pageHeights: List<Int>)
 
-    /**
-     * Reempacota os glifos em paginas de ate PAGE x PAGE, em prateleiras. Um
-     * pacote com CJK tem ~100 paginas pequenas no XNB: cada uma viraria uma
-     * textura (o jogo congelava segundos ao aplicar) e quebraria o lote de
-     * desenho a cada troca de pagina.
-     */
     private fun pack(font: Font): Packed {
         val spots = Array(font.glyphs.size) { IntArray(3) }
         val heights = mutableListOf<Int>()
@@ -125,7 +107,6 @@ internal object XnbFontConverter {
         return Packed(spots, heights)
     }
 
-    /** A pagina nova: RGBA pre-multiplicado do XNB -> ARGB direto (glifo branco com transparencia). */
     private fun drawPage(font: Font, packed: Packed, index: Int, height: Int): Bitmap {
         val pixels = IntArray(PAGE * height) { 0x00FFFFFF }
         for ((i, g) in font.glyphs.withIndex()) {
@@ -149,8 +130,6 @@ internal object XnbFontConverter {
     }
 
     private fun unpremultiply(c: Int, a: Int) = minOf(255, (c * 255 + a / 2) / a)
-
-    // ---- Leitura do XNB ----
 
     private class Reader(val data: ByteArray, var pos: Int) {
         private val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
@@ -186,7 +165,6 @@ internal object XnbFontConverter {
 
         fun text(): String = String(take(var7()), Charsets.UTF_8)
 
-        /** Um char gravado pelo BinaryWriter: UTF-8 de 1 a 4 bytes. */
         fun char(): Int {
             require(pos < data.size) { "truncated XNB" }
             val first = data[pos].toInt() and 0xFF
@@ -206,11 +184,11 @@ internal object XnbFontConverter {
         val r = Reader(data, 10)
         val readers = List(r.var7()) { r.text().also { r.i32() } }
         require(readers.firstOrNull()?.contains("DynamicSpriteFontReader") == true) { "not a ReLogic DynamicSpriteFont" }
-        r.var7()   // recursos compartilhados
-        r.var7()   // leitor do objeto principal
+        r.var7()
+        r.var7()
         val spacing = r.f32()
         val lineSpacing = r.i32()
-        r.char()   // caractere padrao
+        r.char()
         val pages = mutableListOf<Page>()
         val glyphs = mutableListOf<Glyph>()
         val seen = HashSet<Int>()
@@ -245,8 +223,6 @@ internal object XnbFontConverter {
         require(pages.isNotEmpty() && glyphs.isNotEmpty()) { "font without glyphs" }
         return Font(spacing, lineSpacing, pages, glyphs)
     }
-
-    // ---- Texturas: SurfaceFormat 0 Color, 4 Dxt1, 5 Dxt3, 6 Dxt5 ----
 
     private fun decode(data: ByteArray, width: Int, height: Int, format: Int): ByteArray = when (format) {
         0 -> {

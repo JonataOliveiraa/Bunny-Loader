@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 
-/** O arraste só começa depois que o conteúdo chega ao topo da rolagem. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StorePullToRefresh(

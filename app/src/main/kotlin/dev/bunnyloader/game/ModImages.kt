@@ -8,21 +8,9 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Imagens dos efeitos de tela (graphics/TextureRegistry.cpp): o PNG do mod
- * vira RGBA cru para o GL, e a LUT neutra vira PNG para o modder editar.
- *
- * A Unity deste build nao entrega os pixels de uma textura sem as icalls que o
- * "Strip Engine Code" tirou; o BitmapFactory decodifica igual em qualquer
- * versao do Android.
- */
 object ModImages {
     private const val TAG = "BunnyLoader"
 
-    /**
-     * [largura, altura] (int32 little-endian) + RGBA de 8 bits por pixel, alfa
-     * reto (nao pre-multiplicado), linhas de cima para baixo. null se nao deu.
-     */
     @JvmStatic
     fun decodeRgba(path: String): ByteArray? {
         val options = BitmapFactory.Options().apply {
@@ -39,8 +27,6 @@ object ModImages {
 
         try {
             val out = ByteBuffer.allocate(8 + bitmap.width * bitmap.height * 4).order(ByteOrder.LITTLE_ENDIAN)
-            // Pixels a partir do byte 0 e o cabecalho por ultimo: copiar a
-            // partir da posicao 8 derrubava o jogo em aparelhos antigos.
             bitmap.copyPixelsToBuffer(out)
             val bytes = out.array()
             System.arraycopy(bytes, 0, bytes, 8, bytes.size - 8)
@@ -52,12 +38,6 @@ object ModImages {
         }
     }
 
-    /**
-     * A LUT neutra em tira (size*size x size): cada fatia de size x size e um
-     * azul, o vermelho cresce para a direita e o verde para BAIXO (a linha de
-     * cima e verde 0, como as LUTs do ReShade). Editada num programa de foto e
-     * salva, vira a gradacao do ScreenPresets.ColorGrade.
-     */
     @JvmStatic
     fun saveNeutralLut(path: String, size: Int): Boolean {
         if (size < 2 || size > 64) return false

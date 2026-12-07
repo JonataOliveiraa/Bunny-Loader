@@ -22,7 +22,6 @@ object Repo {
 }
 
 class GitHub(private val token: String) {
-    /** null no 404, como o gh() do publish.py; outro erro vira Fail com o que o servidor disse. */
     fun call(method: String, url: String, body: JsonElement? = null): JsonElement? =
         send(method, url, body?.toString()?.toByteArray(), "application/json")
 
@@ -56,7 +55,6 @@ class GitHub(private val token: String) {
             .writeTimeout(3, TimeUnit.MINUTES)
             .build()
 
-        /** Sem token: o índice público e o .bl de um Release. */
         fun download(url: String): ByteArray {
             val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
             val started = System.nanoTime()
@@ -70,7 +68,6 @@ class GitHub(private val token: String) {
     }
 }
 
-/** O que a tela mostra da rede: pedidos, bytes, a última latência e a cota da API. */
 object Traffic {
     var requests = 0; private set
     var sent = 0L; private set

@@ -14,37 +14,12 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-/**
- * Os mods instalados, em `Android/data/com.bunnyloader/bunny_packs/<uid>/` — a
- * mesma pasta de onde o núcleo nativo carrega. Importar é desempacotar ali; não
- * há segundo lugar nem índice paralelo que possa discordar do disco.
- *
- * Fica no armazenamento externo do app, ao lado de `Players/` e `Worlds/`, de
- * propósito: dá para abrir num gerenciador de arquivos (ou `adb push`), mexer
- * no `main.js` ou numa textura e só reabrir o jogo. Pasta colada ali à mão
- * aparece na lista como qualquer pacote importado.
- *
- * Um pacote é um zip (`.bl`, `.bmod` ou `.zip`). O conteúdo esperado está em
- * Catalog.Companion.
- */
 class ModRepository(private val context: Context) {
     val modsDir: File = packsDir(context).also { migrateFrom(File(context.filesDir, "mods"), it) }
     private val prefs = context.getSharedPreferences("mods", Context.MODE_PRIVATE)
     private val orderPrefs = context.getSharedPreferences("mod_order", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
-    /**
-     * Ordenada pela escolha do usuario; sem escolha, pelo uid.
-     *
-     * A ordem de carga vira a ordem da CADEIA de hooks: quando dois mods
-     * hookam o mesmo metodo, o primeiro carregado roda por fora e decide se o
-     * segundo chega a rodar. Deixar isso a cargo do `listFiles()` faria dois
-     * aparelhos se comportarem diferente com os mesmos mods.
-     *
-     * Pasta sem uid valido e ignorada aqui, e nao so recusada no import: o
-     * disco pode ter sobra de uma versao anterior, e o que esta funcao devolve
-     * e exatamente a lista que vai para o nucleo nativo carregar.
-     */
     fun list(): List<ModManifest> {
         val found = modsDir.listFiles().orEmpty()
         .filter { it.isDirectory && !it.name.startsWith('.') }
@@ -87,13 +62,6 @@ class ModRepository(private val context: Context) {
     private fun enabledUids(packages: List<ModManifest>): Set<String> =
         packages.filter { !it.isOutdated && isEnabled(it.uid) }.map { it.uid }.toSet()
 
-    /**
-     * Pasta colada à mão com outro nome (`bunny_packs/MeuMod/`) vira
-     * `bunny_packs/<uid>/`: é por esse nome que o núcleo carrega e a lista
-     * acha o pacote. Antes ela entrava na contagem de ligados, mas não
-     * aparecia na lista nem carregava. Se já existe a pasta do uid, a cópia
-     * fica de fora (a do uid vale).
-     */
     private fun settle(dir: File, manifest: ModManifest): Boolean {
         if (dir.name == manifest.uid) return true
         val target = File(modsDir, manifest.uid)
@@ -101,11 +69,6 @@ class ModRepository(private val context: Context) {
         return dir.renameTo(target)
     }
 
-    /**
-     * Um pacote desempacotado e conferido, ainda fora da lista: `installed` é o
-     * manifesto do mesmo uid já instalado (null se é novo). `commit` o põe no
-     * lugar; `discard` joga fora.
-     */
     class StagedPackage internal constructor(
         val manifest: ModManifest,
         val installed: ModManifest?,
@@ -113,14 +76,11 @@ class ModRepository(private val context: Context) {
         internal val temp: File,
     )
 
-    /** Instala um pacote escolhido pelo seletor de arquivos (sem perguntar nada). */
     fun import(uri: Uri): Result<ModManifest> = stage(uri).mapCatching { commit(it).getOrThrow() }
 
-    /** O mesmo import, para um pacote já no disco (o que o RemoteCatalog baixou). */
     fun import(file: File, validate: (ModManifest) -> Unit = {}): Result<ModManifest> =
         stage(file, validate).mapCatching { commit(it).getOrThrow() }
 
-    /** Desempacota e confere; onProgress vai de 0 a 1 (o tamanho vem do seletor). */
     fun stage(uri: Uri, onProgress: (Float) -> Unit = {}): Result<StagedPackage> =
         stageFrom(sizeOf(uri), onProgress = onProgress) { context.contentResolver.openInputStream(uri) }
 
@@ -133,16 +93,6 @@ class ModRepository(private val context: Context) {
         } ?: -1L
     }.getOrDefault(-1L)
 
-    /**
-     * Desempacota num diretório temporário primeiro: se o zip não tiver
-     * manifesto, ou pedir uma versão do loader que não existe, nada chega na
-     * lista — em vez de deixar meio mod instalado e o jogo carregar pela
-     * metade no próximo boot.
-     *
-     * O temporário fica DENTRO de bunny_packs (pasta oculta, que a lista
-     * ignora): o pacote pronto entra no lugar com um rename, sem copiar tudo
-     * de novo do armazenamento interno para o externo.
-     */
     private fun stageFrom(
         size: Long,
         validate: (ModManifest) -> Unit = {},
@@ -162,9 +112,6 @@ class ModRepository(private val context: Context) {
             }
             onProgress(UNZIP_SHARE)
 
-            // Alguns compactadores põem tudo dentro de uma pasta com o nome do
-            // pacote. Se a raiz só tem um diretório e o manifesto está lá, sobe um
-            // nível — senão o mod instalaria com um andar a mais e não carregaria.
             val root = TexturePackFiles.importRoot(temp)
             TexturePackFiles.convertPcPack(root)
 
@@ -198,7 +145,6 @@ class ModRepository(private val context: Context) {
                 require(entryOf(root) != null) { "pacote sem ${manifest.id}.cs ou ${manifest.id}.dll na raiz" }
             }
 
-            // Admission runs before replacing an existing installation.
             validate(manifest)
             val installed = dirOf(manifest.uid)?.let { readManifest(it) }
             StagedPackage(manifest, installed, root, temp)
@@ -208,17 +154,11 @@ class ModRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Põe o pacote no lugar (substituindo o instalado do mesmo uid). Um mod
-     * NOVO entra no topo da lista, como quem acabou de ser ligado.
-     */
     fun commit(staged: StagedPackage): Result<ModManifest> = runCatching {
         try {
             val manifest = staged.manifest
             val target = File(modsDir, manifest.uid)
             val isNew = !target.exists()
-            // O antigo sai do caminho com um rename e só depois é apagado: o
-            // novo entra inteiro, mesmo se apagar demorar ou falhar.
             val old = File(modsDir, ".old-${manifest.uid}")
             old.deleteRecursively()
             if (target.exists() && !target.renameTo(old)) target.deleteRecursively()
@@ -241,7 +181,6 @@ class ModRepository(private val context: Context) {
         return if (modsDir.isDirectory && modsDir.canWrite()) inside else File(context.cacheDir, "import")
     }
 
-    /** Conta os bytes lidos do arquivo (o zip comprimido) para o progresso. */
     private class CountingInputStream(input: InputStream, private val onRead: (Long) -> Unit) : FilterInputStream(input) {
         private var count = 0L
         private var reported = 0L
@@ -253,7 +192,6 @@ class ModRepository(private val context: Context) {
 
         private fun advance(n: Long) {
             count += n
-            // Um aviso a cada 64 KB basta para a barra andar sem afogar a UI.
             if (count - reported >= 64 * 1024) {
                 reported = count
                 onRead(count)
@@ -261,7 +199,6 @@ class ModRepository(private val context: Context) {
         }
     }
 
-    /** Empacota o estado atual da pasta do mod como um ZIP .bl reimportável. */
     fun export(uid: String, uri: Uri): Result<Unit> = runCatching {
         val dir = requireNotNull(dirOf(uid)) { "mod $uid não encontrado" }
         require(readManifest(dir)?.uid == uid) { "manifesto inválido de $uid" }
@@ -292,24 +229,11 @@ class ModRepository(private val context: Context) {
     fun setEnabled(id: String, enabled: Boolean) {
         prefs.edit().putBoolean(id, enabled).apply()
     }
-    /**
-     * Um mod sem escolha registrada segue o padrao das Configuracoes. E o que
-     * faz "Ligar ao instalar" valer para o proximo pacote sem precisar varrer
-     * a lista inteira gravando preferencia para cada um.
-     */
     fun isEnabled(id: String): Boolean = prefs.getBoolean(id, defaultEnabled)
 
     private val defaultEnabled: Boolean
         get() = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             .getBoolean("enableOnInstall", true)
-    /**
-     * O que vai para o núcleo nativo: `uid=entry` para mods, `uid=@texture`
-     * para PNGs sem codigo e `uid=@font` para fontes (Fonts/).
-     *
-     * Os dois juntos na mesma entrada, e não em duas listas alinhadas por
-     * índice, que é uma dessincronização esperando acontecer. O núcleo parte
-     * no primeiro `=`.
-     */
     fun enabledSpecs(): List<String> =
         list().filter { !it.isOutdated && isEnabled(it.uid) }.mapNotNull { m -> nativeEntry(m)?.let { "${m.uid}=$it" } }
 
@@ -352,10 +276,8 @@ class ModRepository(private val context: Context) {
         PackType.MOD -> entryName(m.uid)
     }
 
-    /** O nome do arquivo de entrada do mod no disco (`MyMod.dll` ou `MyMod.cs`). */
     fun entryName(uid: String): String? = dirOf(uid)?.let { entryOf(it)?.name }
 
-    /** O pacote esta no disco: script de mod, imagens de textura ou fontes no lugar. */
     fun hasEntry(uid: String): Boolean = dirOf(uid)?.let { entryOf(it) != null } ?: false
 
     private fun entryOf(dir: File): File? {
@@ -372,11 +294,6 @@ class ModRepository(private val context: Context) {
         .firstOrNull { it.isFile }
         ?.let { f -> runCatching { json.decodeFromString<ModManifest>(f.readText()) }.getOrNull() }
 
-    /**
-     * Protege contra zip slip: nenhuma entrada pode escrever fora do alvo.
-     * Devolve quantas entradas leu — zero é "não era zip", que o
-     * ZipInputStream não acusa sozinho.
-     */
     private fun unzip(input: InputStream, target: File): Int {
         var count = 0
         val base = target.canonicalPath + File.separator
@@ -402,34 +319,22 @@ class ModRepository(private val context: Context) {
         return count
     }
 
-    /** A pasta de um mod instalado, se ele está no disco. */
     fun dirOf(uid: String): File? = File(modsDir, uid).takeIf { it.isDirectory }
 
     fun nameOf(uid: String): String? = dirOf(uid)?.let(::readManifest)?.let { it.name.ifBlank { it.id } }
 
     companion object {
         const val BL_VERSION = 3
-        /** A extração é quase todo o trabalho do import: o resto (conferir, mover) é o fim da barra. */
         private const val UNZIP_SHARE = 0.95f
         private const val COPY_BUFFER = 64 * 1024
-        /** O formato mais antigo que ainda carrega (ModManifest.blVersion). */
         const val MIN_BL_VERSION = 3
         const val PACKS_DIR = "bunny_packs"
 
-        /**
-         * `Android/data/<pacote>/bunny_packs`. getExternalFilesDir aponta para
-         * `.../<pacote>/files`; o pai é a pasta do app, a mesma dos saves. Sem
-         * armazenamento externo (raro), cai na pasta interna.
-         */
         fun packsDir(context: Context): File {
             val base = context.getExternalFilesDir(null)?.parentFile ?: context.filesDir
             return File(base, PACKS_DIR).apply { mkdirs() }
         }
 
-        /**
-         * Até 2026-09-24 os mods moravam em `filesDir/mods`, invisível para o
-         * usuário. Muda uma vez: o que já existe no destino ganha (é mais novo).
-         */
         private fun migrateFrom(old: File, target: File) {
             val children = old.listFiles() ?: return
             for (dir in children) {

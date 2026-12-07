@@ -21,18 +21,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
 
-/**
- * O "Reiniciar" do Mod Menu: fecha o jogo e abre de novo, para os mods serem
- * lidos outra vez da pasta.
- *
- * Mora no processo do launcher, e não no :game. O Mod Menu abre esta tela e
- * mata o processo do jogo logo em seguida; aqui se espera o processo antigo
- * sumir (`/proc/<pid>`) antes de abrir a GameActivity, para ela nascer num
- * processo novo, com a Unity, o IL2CPP e o motor JS do zero.
- *
- * Tela preta com a animação de carregamento: é o que aparece entre o jogo
- * fechar e a Unity desenhar o primeiro quadro.
- */
 class RestartActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -76,7 +64,6 @@ class RestartActivity : Activity() {
         return box
     }
 
-    /** A animação de carregamento: spr_loading, uma tira vertical de quadros quadrados. */
     internal class LoadingStrip(context: Context) : View(context) {
         private val strip: Bitmap? = runCatching {
             BitmapFactory.decodeResource(context.resources, R.drawable.spr_loading,
@@ -100,10 +87,8 @@ class RestartActivity : Activity() {
     }
 
     companion object {
-        /** O pid do processo do jogo que está fechando. */
         const val EXTRA_PID = "pid"
         private const val POLL_MS = 40L
-        /** Se ele não sumir nesse tempo, abre assim mesmo. */
         private const val WAIT_MS = 5000L
         private const val FRAME_MS = 125L
     }

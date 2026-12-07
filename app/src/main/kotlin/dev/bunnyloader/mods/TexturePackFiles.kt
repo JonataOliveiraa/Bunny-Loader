@@ -12,7 +12,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Importa resource packs do PC sem executar codigo do pacote. */
 internal object TexturePackFiles {
     private const val TAG = "BunnyLoader"
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
@@ -24,7 +23,6 @@ internal object TexturePackFiles {
         it.isFile && it.extension.equals("png", ignoreCase = true)
     } == true
 
-    /** Fonts/: um .json por fonte do jogo (Mouse_Text.json...) e as paginas PNG. */
     fun fonts(dir: File): File? = listOf("Fonts", "Content/Fonts")
         .map { File(dir, it) }.firstOrNull { it.isDirectory }
 
@@ -61,8 +59,6 @@ internal object TexturePackFiles {
             runCatching { json.parseToJsonElement(it.readText()).jsonObject["SteamEntryId"]?.jsonPrimitive?.content }
                 .getOrNull()?.takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) }
         }
-        // Workshop preserva a identidade entre atualizacoes. Sem Workshop,
-        // nome+autor identifica a importacao local (nao publica no catalogo).
         val identity = workshop?.let { "steam-workshop:$it" } ?: "pc-resource-pack:$author\n$name"
         val uid = UUID.nameUUIDFromBytes(identity.toByteArray(Charsets.UTF_8)).toString()
         val manifest = ModManifest(
@@ -83,11 +79,6 @@ internal object TexturePackFiles {
         return manifest
     }
 
-    /**
-     * Content/Fonts/<Fonte>.xnb do PC viram blfont/1 no lugar. Um pacote de imagens
-     * com fontes que nao convertem instala so as imagens; um pacote so de
-     * fontes sem nenhuma que converta e recusado com o motivo.
-     */
     private fun convertPcFonts(root: File): Boolean {
         val folder = fonts(root) ?: return false
         val (converted, failures) = XnbFontConverter.convertFolder(folder)

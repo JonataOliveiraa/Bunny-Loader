@@ -7,7 +7,6 @@ import java.io.File
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
-/** SAF trees remain authoritative. A fresh private snapshot is used only while packaging. */
 class SourceLocations(private val context: Context, val local: ModSources) {
     data class Location(val id: String, val label: String)
     private val json = Json { ignoreUnknownKeys = true }
@@ -156,7 +155,6 @@ class SourceLocations(private val context: Context, val local: ModSources) {
             copyFromTree(folder, target, mutableSetOf(), 0)
             return ModSources(staging).build("Project", output)
         } finally {
-            // staging is a freshly generated UUID directory under our private cache.
             staging.deleteRecursively()
         }
     }

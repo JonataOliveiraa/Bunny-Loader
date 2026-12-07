@@ -15,45 +15,23 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/**
- * A sincronização de mods com um servidor (a opção da tela de Host). O
- * servidor recusa quem entra com mods diferentes dos dele e manda a lista
- * dele, na ordem de carga; o jogo chama [offer] com ela. Aqui cada mod vira
- * uma ação:
- *  - do servidor, já instalado na versão dele: entra (ligado, se estava desligado);
- *  - do servidor, na loja na versão dele: baixa;
- *  - do servidor, nem um nem outro: o jogador instala à mão (fica em `missing`);
- *  - do jogador, que o servidor não tem: fica de fora desta vez.
- *
- * A tela é do jogo (ServerSyncMenu, em JS): ela lê o andamento em [state] e
- * responde com [apply] ou [cancel]. Aceito, o jogo reinicia com exatamente os
- * mods do servidor, na ordem dele (a ordem dá os números de item e NPC), mais
- * os pacotes de textura do jogador, e volta a entrar no servidor sozinho. A
- * escolha vale uma abertura ([takeSession] apaga o arquivo): a próxima
- * abertura normal é a do jogador.
- */
 object ServerSync {
     private const val TAG = "BunnyLoader"
     private const val SESSION = "server_session.json"
 
-    /** Um mod do servidor, como o jogo manda (Mod.uuid/id/name/version). */
     @Serializable
     data class HostMod(val uid: String, val id: String = "", val name: String = "", val version: String = "")
 
-    /** O que o jogo manda: os mods do servidor e como voltar a ele. */
     @Serializable
     data class Offer(
         val mods: List<HostMod>,
         val address: String,
         val port: Int = 7777,
         val password: String = "",
-        /** O arquivo do personagem (`Bench.plr`). */
         val player: String,
-        /** Os pacotes de textura ligados (uids), que seguem na volta. */
         val textures: List<String> = emptyList(),
     )
 
-    /** A próxima abertura: os mods (`uid=entry`, na ordem) e o servidor. */
     @Serializable
     data class Session(
         val mods: List<String>,
@@ -63,11 +41,6 @@ object ServerSync {
         val player: String,
     )
 
-    /**
-     * O que a tela mostra. `phase`: idle, checking, ready (dá para
-     * sincronizar), missing (falta o que a loja não tem), applying (baixando),
-     * error (`message`). As listas são os nomes, prontos para a tela.
-     */
     @Serializable
     data class State(
         val phase: String = "idle",
@@ -75,7 +48,6 @@ object ServerSync {
         val enable: List<String> = emptyList(),
         val disable: List<String> = emptyList(),
         val missing: List<String> = emptyList(),
-        /** Baixando: qual (nome), o número dele, quantos e quanto dele já veio (0..1). */
         val current: String = "",
         val step: Int = 0,
         val steps: Int = 0,
@@ -89,7 +61,6 @@ object ServerSync {
     private var offer: Offer? = null
     private var plan: ServerModSync.Plan? = null
 
-    /** Do jogo (JNI, thread do jogo): confere, numa thread à parte, o que muda. */
     @JvmStatic
     fun offer(text: String) {
         val offer = runCatching { json.decodeFromString<Offer>(text) }.getOrElse {
@@ -126,11 +97,9 @@ object ServerSync {
         }.start()
     }
 
-    /** O andamento, em JSON (State). Qualquer thread. */
     @JvmStatic
     fun state(): String = json.encodeToString(state)
 
-    /** O jogador aceitou: baixa, grava a sessão e reinicia. Só com a fase `ready`. */
     @JvmStatic
     fun apply() {
         val context = GameActivity.current?.applicationContext ?: return
@@ -163,7 +132,6 @@ object ServerSync {
         }.start()
     }
 
-    /** O jogador desistiu (ou a tela fechou). */
     @JvmStatic
     fun cancel() {
         synchronized(lock) {
@@ -173,7 +141,6 @@ object ServerSync {
         }
     }
 
-    /** Na abertura do jogo: a sessão pedida pela sincronização, uma vez só. */
     fun takeSession(context: Context): Session? {
         val file = File(context.filesDir, SESSION)
         if (!file.isFile) return null
@@ -189,7 +156,6 @@ object ServerSync {
     private fun plan(context: Context, offer: Offer): ServerModSync.Plan {
         val repo = ModRepository(context)
         val store = RemoteCatalog(context, Catalog(context))
-        // A loja na hora: sem rede, a última lista baixada.
         val shop = if (!RemoteCatalog.ENABLED) emptyList()
         else runCatching { runBlocking { store.refresh() } }.getOrElse { store.cached() }
             .entries.mapNotNull { it.remote }
@@ -200,10 +166,8 @@ object ServerSync {
 
     private fun label(mod: HostMod) = ServerModSync.label(mod)
 
-    /** Os mods do servidor na ordem dele, como o launcher os passa ao jogo. */
     private fun writeSession(context: Context, repo: ModRepository, offer: Offer) {
         val installed = repo.list()
-        // Fontes so mudam a letra: ficam as do jogador, sem passar pelo servidor.
         val fonts = installed.filter { it.packType == PackType.FONT && !it.isOutdated && repo.isEnabled(it.uid) }.map { it.uid }
         val specs = ServerModSync.sessionSpecs(offer.mods, installed, offer.textures, fonts) { repo.entryName(it.uid) }
         offer.mods.forEach { require(repo.hasEntry(it.uid)) { "${label(it)} ficou sem o arquivo de entrada" } }
@@ -212,7 +176,6 @@ object ServerSync {
         Log.i(TAG, "mod sync: session saved (${specs.size} packages, ${offer.address}:${offer.port})")
     }
 
-    /** Como o Reiniciar do Mod Menu: a RestartActivity do launcher e o fim deste processo. */
     private fun relaunch(context: Context) {
         val intent = Intent().apply {
             setClassName(context.packageName, "dev.bunnyloader.RestartActivity")

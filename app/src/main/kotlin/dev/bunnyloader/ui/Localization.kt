@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import bunny.MenuLocalization
 import bunny.TranslationCatalog
 
-/** A leitura observável recompõe os textos quando a escolha muda. */
 object UiLocalization {
     var choice by mutableStateOf("")
         private set
@@ -31,8 +30,7 @@ object UiLocalization {
     }
 }
 
-/** O texto da chave (nome em inglês, em assets/localization/<cultura>.json) no idioma ativo. */
 fun tr(key: String, vararg args: Any?): String {
-    UiLocalization.language // Registra a dependência mesmo fora de uma função @Composable.
+    UiLocalization.language
     return MenuLocalization.text(key, *args)
 }

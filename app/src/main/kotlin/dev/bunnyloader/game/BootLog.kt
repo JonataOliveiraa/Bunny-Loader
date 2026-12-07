@@ -11,10 +11,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Trail of the hosted boot, written to a file in filesDir (shared by both app
- * processes) so the launcher can show it without adb.
- */
 object BootLog {
     private const val FILE = "hosted-boot.log"
     private const val MOD_LINES = 200
@@ -39,7 +35,6 @@ object BootLog {
         root?.stackTrace?.take(6)?.forEach { add(ctx, "     at $it") }
     }
 
-    /** Catches exceptions from any thread; Unity throws on its own threads after onCreate. */
     fun installCrashHandler(ctx: Context) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, t ->
@@ -59,7 +54,6 @@ object BootLog {
 
     private fun logcatFile(ctx: Context) = File(ctx.filesDir, "hosted-logcat.log")
 
-    /** Captures this process's own logcat; Unity prints the reason right before aborting. */
     fun captureLogcat(ctx: Context) {
         val out = logcatFile(ctx)
         runCatching { out.writeText("") }
@@ -83,11 +77,6 @@ object BootLog {
         }.apply { isDaemon = true }.start()
     }
 
-    /**
-     * The Diagnostics report a player copies and sends after a crash: header,
-     * why the game closed, then the session details. The cause comes first so a
-     * phone screenshot already shows it.
-     */
     fun read(ctx: Context): String = clean(
         header(ctx) +
             section("Why the game closed (latest first)") + exitReasons(ctx) +
@@ -132,7 +121,6 @@ object BootLog {
     private fun timestamp(millis: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(millis))
 
-    /** Newest session log (`logs/bunny_<date>.txt`); after a crash it is the session that fell. */
     private fun lastSessionLog(ctx: Context): File? {
         val base = ctx.getExternalFilesDir(null)?.parentFile ?: return null
         return File(base, "logs").listFiles { f -> f.name.startsWith("bunny_") && f.name.endsWith(".txt") }
@@ -158,7 +146,6 @@ object BootLog {
         }
     }.getOrElse { "(could not read: ${it.javaClass.simpleName})\n" }
 
-    /** Cause lines first: after a JNI FatalError, ART dumps a huge stack that buries the message. */
     private fun lastLogcat(ctx: Context): String = runCatching {
         val lines = logcatFile(ctx).readLines()
         if (lines.isEmpty()) return@runCatching "(empty)\n"
@@ -189,7 +176,6 @@ object BootLog {
         return text.isEmpty() || unityFrame.matches(text)
     }
 
-    /** Why the app's processes died (Android 11+); native crashes also carry the tombstone. */
     private fun exitReasons(ctx: Context): String = runCatching {
         if (Build.VERSION.SDK_INT < 30) return@runCatching "(requires Android 11+)\n"
         val am = ctx.getSystemService(ActivityManager::class.java)

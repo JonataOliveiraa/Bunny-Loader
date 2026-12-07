@@ -89,10 +89,6 @@ fun ModUpdatesDialog(shell: Shell) {
     }
 }
 
-/**
- * Uma linha da janela. O retorno é o próprio botão: vira a barra do download
- * e depois a marca de atualizado, sem sumir da lista.
- */
 @Composable
 private fun UpdateNoticeRow(entry: Catalog.Entry, shell: Shell) {
     val done = shell.isUpdated(entry)

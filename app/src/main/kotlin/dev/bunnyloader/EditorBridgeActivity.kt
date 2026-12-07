@@ -14,21 +14,6 @@ import dev.bunnyloader.game.Eligibility
 import dev.bunnyloader.mods.EditorBridge
 import dev.bunnyloader.mods.ModSourcesDocumentsProvider
 
-/**
- * A porta de entrada do BL Editor (com.bunnyloader.editor), um APK à parte.
- *
- * Só apps assinados com a mesma chave chegam aqui (permissão de assinatura
- * no manifesto). Duas ações:
- *  - [ACTION_CONNECT] devolve a árvore da pasta ModSources e as das pastas
- *    adicionadas em Mod Sources ([EXTRA_LOCATIONS]), com leitura e escrita
- *    persistentes: o editor edita os projetos no lugar, sem root e sem passar
- *    pelo seletor de pastas do sistema;
- *  - [ACTION_TEST] empacota o projeto [EXTRA_PROJECT] da pasta [EXTRA_LOCATION],
- *    instala, liga e abre o jogo (reiniciando, se ele já estiver aberto).
- *
- * Tela transparente: enquanto empacota, quem aparece é o próprio editor.
- * Erro volta como [RESULT_ERROR] com o texto em [EXTRA_ERROR].
- */
 class EditorBridgeActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -59,7 +44,6 @@ class EditorBridgeActivity : Activity() {
         finish()
     }
 
-    /** Sem o Terraria o mod ainda é instalado; só o jogo não abre. */
     private fun test(project: String, location: String) {
         val context = applicationContext
         Thread {
@@ -101,7 +85,6 @@ class EditorBridgeActivity : Activity() {
         }
     }
 
-    /** Jogo aberto: fecha e abre de novo pelo RestartActivity, como o "Reiniciar" do Mod Menu. */
     private fun launchGame() {
         val game = (getSystemService(ACTIVITY_SERVICE) as ActivityManager).runningAppProcesses
             ?.firstOrNull { it.processName == "$packageName:game" }
@@ -125,7 +108,6 @@ class EditorBridgeActivity : Activity() {
         private const val REQUEST_COMPILE = 1
         const val ACTION_CONNECT = "com.bunnyloader.action.CONNECT_EDITOR"
         const val ACTION_TEST = "com.bunnyloader.action.TEST_SOURCE"
-        /** O nome da pasta do projeto dentro de [EXTRA_LOCATION] (ModSources, se vazio). */
         const val EXTRA_PROJECT = "project"
         const val EXTRA_LOCATION = "location"
         const val EXTRA_LOCATIONS = "locations"

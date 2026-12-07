@@ -10,18 +10,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
-/**
- * O pacote como os players recebem, igual ao do publish.py do repositório de
- * mods: mod só com fontes (`<id>.cs` na raiz) sai compilado, com o `<id>.dll`
- * no lugar dos .cs, e sem bin/, obj/, build/, .csproj nem arquivo com ponto.
- */
 class CSharpBuild(private val build: (File) -> CompilerRuntime.Report, private val work: File) {
     class Outcome(val file: File, val info: JsonObject?)
 
-    /**
-     * O `file` pronto para publicar: o mesmo arquivo, se já está assim; senão,
-     * reescrito. Erro de compilação vira Fail com as primeiras mensagens.
-     */
     fun prepare(file: File, log: (String) -> Unit): Outcome {
         val (id, names) = BlPackage(file).use { it.id to it.names }
         val kept = names.filter(::packaged).toSet()
@@ -77,7 +68,6 @@ class CSharpBuild(private val build: (File) -> CompilerRuntime.Report, private v
         }
     }
 
-    /** O mesmo zip, na mesma ordem, só com as entradas de `keep`, e as de `added` no fim. */
     private fun rewrite(file: File, keep: Set<String>, added: Map<String, File>) {
         val temp = File(file.path + ".tmp")
         ZipFile(file).use { zip ->

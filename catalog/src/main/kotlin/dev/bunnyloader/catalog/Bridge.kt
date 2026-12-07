@@ -16,10 +16,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.Executors
 
-/**
- * O `/api/...` da página, respondido aqui em vez do manager.py. Um pedido de
- * cada vez, numa thread só: todos mexem no mesmo branch.
- */
 class Bridge(private val publisher: Publisher, private val openPicked: () -> InputStream?,
              private val reply: (Int, String) -> Unit) {
     private val worker = Executors.newSingleThreadExecutor()

@@ -14,7 +14,6 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
-/** SAF view of the app-private ModSources directory. */
 class ModSourcesDocumentsProvider : DocumentsProvider() {
 
     private fun rootDirectory(): File {

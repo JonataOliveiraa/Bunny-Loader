@@ -18,7 +18,6 @@ class BlPackageTest {
     private val manifest = """{"uid":"12345678-1234-1234-1234-123456789abc","id":"Test","version":"1.0.0",""" +
         """"name":"Test","blVersion":3,"theme":{"background":"docs/bg.gif"}}"""
 
-    /** Um .bl válido; a descrição vai sem compressão, com \n (o que a cópia como texto estraga). */
     private fun valid(manifestText: String = manifest): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->

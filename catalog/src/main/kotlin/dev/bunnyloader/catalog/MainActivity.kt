@@ -19,10 +19,6 @@ import androidx.webkit.WebViewAssetLoader
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
-/**
- * A página do catálogo (assets/index.html), servida dos assets numa WebView.
- * Quem responde o `/api/...` dela é a [Bridge].
- */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var pending: ValueCallback<Array<Uri>>? = null
@@ -61,8 +57,7 @@ class MainActivity : ComponentActivity() {
                     if (request.url.host == HOST) return false
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, request.url))
-                    } catch (_: ActivityNotFoundException) {
-                    }
+                    } catch (_: ActivityNotFoundException) {}
                     return true
                 }
             }

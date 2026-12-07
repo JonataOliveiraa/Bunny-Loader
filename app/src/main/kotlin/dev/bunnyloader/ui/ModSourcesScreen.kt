@@ -167,7 +167,6 @@ fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
     }
 }
 
-/** Shared by Settings and the sources list. Removes registrations, never source files. */
 @Composable
 fun SourceLocationsSettings(shell: Shell) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->

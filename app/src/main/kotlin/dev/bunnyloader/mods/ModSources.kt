@@ -10,7 +10,6 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Projetos locais: edita fontes e empacota um .bl, sem compilar JavaScript. */
 class ModSources(val root: File, private val basicSwordImage: (() -> InputStream)? = null) {
     data class Project(
         val key: String,
@@ -152,7 +151,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         Project(id, manifest.name, manifest, folder = id)
     }
 
-    /** Somente arquivos que o editor pode abrir; recursos binários ainda entram no pacote. */
     fun files(key: String): List<String> = operation("Não foi possível listar os arquivos") {
         val directory = projectDirectory(key)
         sourceFiles(directory).filter { editable(it.first) && it.second.length() <= MAX_TEXT_BYTES }
@@ -175,7 +173,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         file.writeBytes(bytes)
     }
 
-    /** Exporta um ZIP padrão; a identidade do manifesto nunca é regenerada. */
     fun build(key: String, output: File): ModManifest = operation("Não foi possível empacotar o mod") {
         val directory = projectDirectory(key)
         val manifest = loadManifest(directory)
@@ -198,8 +195,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
                     zip.closeEntry()
                 }
             }
-            // Android/Linux substitui diretamente. Windows exige liberar o destino antes;
-            // nesse caso, mantém o pacote antigo como backup até concluir a troca.
             if (!temporary.renameTo(destination)) {
                 check(destination.isFile, "Não foi possível substituir o pacote de saída")
                 val backup = File.createTempFile(".bunny-backup-", ".bl", parent)
@@ -335,8 +330,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
     }
 
     private fun editable(path: String) = path.substringAfterLast('.', "").lowercase(Locale.ROOT) in TEXT_EXTENSIONS
-    // Resolve somente o pai: diferenças no último componente denunciam links,
-    // inclusive links que apontam para outra pasta dentro do próprio projeto.
     private fun symbolicLink(file: File): Boolean {
         val absolute = file.absoluteFile
         val parent = absolute.parentFile ?: return false

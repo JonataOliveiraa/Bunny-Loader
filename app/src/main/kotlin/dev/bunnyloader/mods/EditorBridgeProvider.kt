@@ -8,12 +8,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 
-/**
- * O "salvar instala" do BL Editor: `call("install", projeto)` empacota,
- * instala e liga o mod sem abrir tela nenhuma (uma Activity a cada salvar
- * roubaria o foco do editor). Protegido pela mesma permissão de assinatura da
- * EditorBridgeActivity. Volta `ok` e, se falhou, `error`.
- */
 class EditorBridgeProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 

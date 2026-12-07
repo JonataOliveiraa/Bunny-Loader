@@ -5,22 +5,6 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Leitura das dependências (DT_NEEDED) de uma .so ELF64.
- *
- * Existe por um motivo bem específico: saber se a `libunity.so` da versão que
- * vamos rodar linka contra a `libpairipcore.so`.
- *
- *   sem PairIP (1.4.5.6.4 e a 1.4.5.8.6 integrada) → libmain, libandroid, liblog, libz, libEGL, libm, libdl, libc
- *   1.4.5.8.6 da Play → ...os mesmos + libpairipcore.so
- *
- * Nas duas versões a `libpairipcore.so` ESTÁ dentro do APK, então "existe no
- * APK" não serve para decidir se devemos carregá-la. Carregá-la sem que nada
- * precise é acordar um anti-tamper à toa — e é exatamente o que o TL Pro não
- * faz (a cópia que eles distribuem simplesmente não tem essa .so).
- *
- * Lê só os cabeçalhos e a .dynamic; não carrega os 13 MB do arquivo.
- */
 object ElfInfo {
     private const val PT_LOAD = 1
     private const val PT_DYNAMIC = 2
@@ -28,14 +12,8 @@ object ElfInfo {
     private const val DT_NEEDED = 1L
     private const val DT_STRTAB = 5L
 
-    /** Segmento carregável: usado para converter vaddr em offset de arquivo. */
     private class Load(val off: Long, val vaddr: Long, val filesz: Long)
 
-    /**
-     * @return os nomes em DT_NEEDED, ou lista vazia se o arquivo não for um
-     *   ELF64 legível. Nunca lança: quem chama trata "não sei" como "assume o
-     *   comportamento conservador".
-     */
     fun needed(f: File): List<String> = runCatching {
         RandomAccessFile(f, "r").use { raf ->
             fun read(at: Long, n: Int): ByteBuffer {
@@ -65,7 +43,6 @@ object ElfInfo {
             }
             if (dynOff == 0L || dynSize == 0L) return emptyList()
 
-            // Duas passadas: a DT_STRTAB pode vir depois das DT_NEEDED.
             val dyn = read(dynOff, dynSize.toInt())
             var strtabVaddr = -1L
             val offsets = ArrayList<Long>()

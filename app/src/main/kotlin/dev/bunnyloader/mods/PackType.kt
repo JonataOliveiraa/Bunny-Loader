@@ -1,14 +1,5 @@
 package dev.bunnyloader.mods
 
-/**
- * O tipo de um pacote, pelo `type` do manifesto. Só separa as listas do
- * launcher (Explorar e Pacotes). Texturas carregam PNGs e fontes, Fonts/,
- * ambas sem arquivo JavaScript.
- *
- * O manifesto pode escrever em inglês ou português, no singular ou plural:
- * quem faz pacote não deveria ter de adivinhar a grafia. O que não bate com
- * nada é mod, o mesmo que não escrever o campo.
- */
 enum class PackType(val label: String) {
     MOD("Mods"),
     TEXTURE("Textures"),

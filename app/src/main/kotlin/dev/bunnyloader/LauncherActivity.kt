@@ -81,12 +81,6 @@ import dev.bunnyloader.ui.Prefs
 import dev.bunnyloader.ui.LocalRemoteFiles
 import dev.bunnyloader.ui.LocalRemoteMedia
 
-/**
- * Launcher do Bunny Loader.
- *
- * Quatro abas num rodapé de terra, com o botão de jogar erguido no meio: a
- * navegação fica nas bordas e o centro é a única ação que importa.
- */
 class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,7 +119,6 @@ class LauncherActivity : ComponentActivity() {
     }
 }
 
-/** Mantém downloads, importações e a mesma trava durante recriações da Activity. */
 private class LauncherState(val shell: Shell) : ViewModel() {
     override fun onCleared() { shell.close() }
 }
@@ -141,9 +134,6 @@ private enum class Tab(val icon: Int, val label: String) {
 private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     val ctx = LocalContext.current
     val prefs = remember { Prefs(ctx) }
-    // Saveable: o seletor de arquivos (mundos) pode fazer o
-    // sistema recriar a Activity, e a resposta dele só chega à aba que pediu
-    // se ela for a mesma na volta.
     var tab by rememberSaveable { mutableStateOf(Tab.INICIO) }
     var blocked by remember { mutableStateOf<Eligibility.Status?>(null) }
     var askLanguage by remember { mutableStateOf(!prefs.launchedBefore) }
@@ -152,15 +142,11 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
 
     BackHandler(enabled = openMod != null) { openMod = null }
 
-    // Voltou do jogo ou do gerenciador de arquivos: relê bunny_packs, que pode
-    // ter pacote novo ou editado à mão.
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 shell.rescan()
-                // Sem forçar: voltar do jogo dentro do intervalo não pede a
-                // lista de novo (e, passado o intervalo, o ETag evita baixá-la).
                 shell.refreshRemote()
             }
         }
@@ -168,8 +154,6 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    // Guardada: `shell::requestRemoteFiles` é um objeto novo a cada recomposição,
-    // e um valor novo num staticCompositionLocal recompõe a tela inteira.
     val requestFiles = remember(shell) { shell::requestRemoteFiles }
     val mediaEntry = remember(shell) { shell::mediaEntry }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -177,14 +161,10 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
         LocalRemoteMedia provides mediaEntry,
     ) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bl.BackdropTop, Bl.BackdropBottom)))) {
-        // A ficha aberta pode trazer o fundo do mod (theme.background).
         openMod?.let { shell.entry(it) }?.let { entry ->
             androidx.compose.runtime.key(entry.uid) { ModBackdrop(entry, shell.catalog, Modifier.fillMaxSize()) }
         }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // Teto de largura: o layout foi pensado para um celular em pé. Solto num
-            // tablet ou no emulador deitado, uma linha de mod com 1600px vira uma
-            // faixa vazia com um ícone perdido na esquerda.
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
                     val detail = openMod?.let { shell.entry(it) }
@@ -222,13 +202,6 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     }
 }
 
-// ------------------------------- rodapé -------------------------------
-
-/**
- * A barra de baixo: cada aba é um slot com canto em degrau, a aba atual é o slot
- * dourado e sobe um pouco. O botão de jogar é um disco em pixel de arte erguido
- * no meio.
- */
 @Composable
 private fun NavBar(current: Tab, onSelect: (Tab) -> Unit, onStart: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(112.dp)) {
@@ -239,8 +212,6 @@ private fun NavBar(current: Tab, onSelect: (Tab) -> Unit, onStart: () -> Unit) {
                 .drawBehind {
                     val u = 2.dp.toPx()
                     val bar = Bl.GamePanel
-                    // Contorno, uma linha de luz e o corpo; embaixo, um tom mais
-                    // fundo dá peso à barra sem sombra projetada.
                     drawRect(Bl.Outline, size = Size(size.width, u * 2))
                     drawRect(bar, Offset(0f, u * 2), Size(size.width, size.height))
                     drawRect(bar.mix(Color.White, 0.18f), Offset(0f, u * 2), Size(size.width, u))
@@ -263,11 +234,6 @@ private fun NavBar(current: Tab, onSelect: (Tab) -> Unit, onStart: () -> Unit) {
     }
 }
 
-/**
- * O disco de jogar, desenhado pixel a pixel (43 de lado, 2 dp cada): contorno,
- * aro com luz em cima e sombra embaixo, miolo na cor de título e um
- * brilho curto no alto. No toque, o contorno fica amarelo e o miolo clareia.
- */
 @Composable
 private fun PlayButton(onStart: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
@@ -287,8 +253,6 @@ private fun PlayButton(onStart: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         androidx.compose.foundation.Image(disk, tr("Play"), Modifier.size(86.dp),
             filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
-        // Centro ótico, não geométrico: o triângulo tem a massa na base
-        // (à esquerda) e a arte traz a sombra embaixo à direita.
         PixelIcon(R.drawable.ic_start, 44.dp, Modifier.offset(x = 3.dp, y = if (pressed) 3.dp else 1.dp))
     }
 }

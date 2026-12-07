@@ -17,7 +17,6 @@ import java.util.zip.ZipInputStream
 
 class Fail(message: String) : Exception(message)
 
-/** Um .bl aberto e conferido com as regras do publish.py (que são as do import do app). */
 class BlPackage(val file: File) : Closeable {
     val bytes: ByteArray = file.readBytes()
     val sha256: String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
@@ -92,7 +91,6 @@ class BlPackage(val file: File) : Closeable {
 
     override fun close() = zip.close()
 
-    /** O que a ficha do mod precisa antes de baixar o pacote inteiro. */
     fun storeFiles(): List<String> {
         val files = STORE_ROOT_FILES.filter { it in names }.toMutableList()
         files += names.filter { LOCALIZED_PAGE.matches(it) }.sorted()
@@ -101,7 +99,6 @@ class BlPackage(val file: File) : Closeable {
             val f = ((page as? JsonObject)?.get("file") as? JsonPrimitive)?.contentOrNull ?: ""
             if (f in names) files += f
         }
-        // O fundo da ficha (theme.background), quando é imagem e não cor.
         val background = (((manifest["theme"] as? JsonObject)?.get("background")) as? JsonPrimitive)
             ?.contentOrNull?.trim().orEmpty()
         if (background.isNotEmpty() && !HEX_COLOR.matches(background)) {
@@ -136,7 +133,6 @@ class BlPackage(val file: File) : Closeable {
         private val MD_IMAGE = Regex("!\\[[^\\]]*\\]\\(([^)\\s]+)")
         private val TEXTURE_KINDS = setOf("texture", "textures", "textura", "texturas", "resourcepack", "resource-pack")
         private val FONT_KINDS = setOf("font", "fonts", "fonte", "fontes")
-        // As capas na ordem do Catalog.BANNERS do app: ele usa a primeira que existir.
         private val STORE_ROOT_FILES = listOf("manifest.json", "icon.png", "icon.gif",
             "banner.gif", "banner.png", "banner.webp", "banner.jpg", "banner.jpeg",
             "description.md", "changelog.md", "license.md")
@@ -146,8 +142,6 @@ class BlPackage(val file: File) : Closeable {
 
         fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
-        // Abrir não basta: estragado no caminho, o zip às vezes abre e só falha
-        // ao ler uma entrada, e o pacote quebrado iria para a Release.
         private fun open(file: File, bytes: ByteArray): ZipFile {
             val zip = try {
                 ZipFile(file)
@@ -161,7 +155,6 @@ class BlPackage(val file: File) : Closeable {
             return zip
         }
 
-        /** Todas as entradas lidas até o fim, com o CRC conferido (o ZipInputStream confere). */
         fun intact(bytes: ByteArray): Boolean = try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 var entries = 0
@@ -175,12 +168,6 @@ class BlPackage(val file: File) : Closeable {
             false
         }
 
-        /**
-         * Por que estes bytes não abrem como zip, do jeito que quem publica
-         * entende (o mesmo texto do publish.py). O .bl costuma chegar estragado
-         * no caminho: mandado por app de mensagem, copiado como texto, baixado
-         * pela página e não pelo arquivo.
-         */
         fun notZipReason(data: ByteArray): String {
             if (data.isEmpty()) return I18n.tr("o arquivo está vazio (0 bytes); exporte de novo", "the file is empty (0 bytes); export it again")
             val head = String(data, 0, minOf(512, data.size), Charsets.ISO_8859_1).trimStart().lowercase()
@@ -216,7 +203,6 @@ class BlPackage(val file: File) : Closeable {
             return out.toByteArray()
         }
 
-        // A assinatura do fim do diretório (PK 05 06) fica nos últimos 64 KB + 22 bytes.
         private fun hasEndRecord(data: ByteArray): Boolean {
             val from = maxOf(0, data.size - 65_557)
             return (from until data.size - 3).any {
