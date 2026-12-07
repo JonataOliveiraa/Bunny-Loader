@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0, 1 and 2 are done. The other phases are proposals.
+Status: phases 0 to 3 are done. The other phases are proposals.
 
 ## 1. What the repository holds today
 
@@ -301,6 +301,11 @@ Delete `samples/ExampleMod`, the five JavaScript samples, the QuickJS `.gitignor
 line and the QuickJS mentions in test manifests (`js-final` keeps everything).
 `docs/historico/mods-js` and `referencia-js` stay, because the history folder keeps
 records as written. Size: about 570 files fewer.
+
+Done: the six JavaScript samples went, along with the JavaScript tools that no
+longer ran (`tools/temple`, `tools/editor`, the JavaScript API catalog in
+`tools/docs`, `tools/mod-art.py` and the texture pack test mods), and
+`samples/ExampleModCSharp` became `samples/ExampleMod`.
 
 ### Phase 4: tests
 

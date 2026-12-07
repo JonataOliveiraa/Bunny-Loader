@@ -6,7 +6,7 @@
   "author": "test",
   "category": "Utilidade",
   "summary": "Uses the C# Example Mod's shortsword, spear, flail, yoyo, whip, energy sword, drill, pickaxe and hamaxe on a slime held in place.",
-  "description": "Needs samples/ExampleModCSharp enabled next to it. Logs csexmelee SHOT <name>, csexmelee <case>: ok | FAIL and csexmelee END pass=N fail=M.",
+  "description": "Needs samples/ExampleMod enabled next to it. Logs csexmelee SHOT <name>, csexmelee <case>: ok | FAIL and csexmelee END pass=N fail=M.",
   "updated": "2026-11-03",
   "blVersion": 3,
   "gameVersion": [

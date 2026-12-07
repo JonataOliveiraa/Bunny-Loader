@@ -6,7 +6,7 @@
   "author": "test",
   "category": "Utilidade",
   "summary": "Equips the C# Example Mod's boots, resource accessory, shield dash, wasp nest, custom draw wings, costume and beard, and checks the resource weapon, bar and pickup.",
-  "description": "Needs samples/ExampleModCSharp enabled next to it. Logs csexplayer SHOT <name>, csexplayer <case>: ok | FAIL and csexplayer END pass=N fail=M.",
+  "description": "Needs samples/ExampleMod enabled next to it. Logs csexplayer SHOT <name>, csexplayer <case>: ok | FAIL and csexplayer END pass=N fail=M.",
   "updated": "2026-11-03",
   "blVersion": 3,
   "gameVersion": [

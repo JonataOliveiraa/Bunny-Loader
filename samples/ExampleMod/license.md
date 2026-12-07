@@ -1,4 +1,4 @@
-O Example Mod C# do Bunny Loader é um port do **ExampleMod do tModLoader**, e
+O Example Mod do Bunny Loader é um port do **ExampleMod do tModLoader**, e
 segue a mesma licença do original, a MIT. O aviso do tModLoader vai junto, como
 a licença pede.
 

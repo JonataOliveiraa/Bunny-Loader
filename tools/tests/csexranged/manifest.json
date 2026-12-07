@@ -6,7 +6,7 @@
   "author": "test",
   "category": "Utilidade",
   "summary": "The C# Example Mod's rocket launcher and its ammo matches, the weapon with several prefix categories, the golf ball and the advanced animated projectile.",
-  "description": "Needs samples/ExampleModCSharp enabled next to it. Logs csexranged SHOT <name>, csexranged <case>: ok | FAIL and csexranged END pass=N fail=M.",
+  "description": "Needs samples/ExampleMod enabled next to it. Logs csexranged SHOT <name>, csexranged <case>: ok | FAIL and csexranged END pass=N fail=M.",
   "updated": "2026-11-03",
   "blVersion": 3,
   "gameVersion": [

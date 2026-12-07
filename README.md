@@ -80,7 +80,7 @@ version is in [changelogs](changelogs/).
 ## Acknowledgments
 
 - The **tModLoader Team**, for the design of the mod classes and the original
-  ExampleMod that our [Example Mod](samples/ExampleModCSharp) ports.
+  ExampleMod that our [Example Mod](samples/ExampleMod) ports.
 - **GST378** and **Animatak_**, authors of ExMod, the community port of
   tModLoader's ExampleMod to mobile, which helped shape our first examples.
 - **TL Pro**, whose publicly documented scripting API (`NativeClass`,

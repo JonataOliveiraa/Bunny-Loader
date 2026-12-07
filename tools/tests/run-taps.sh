@@ -23,7 +23,7 @@ pixels() { awk -v x="$1" -v y="$2" -v w="$width" -v ui="${UIW:-1019}" 'BEGIN { p
 
 env=()
 [ "${NOENV:-0}" = 1 ] || env=(csenv)
-[ "${SAMPLE:-0}" = 1 ] && env+=("$(cd "$here/../.." && (pwd -W 2>/dev/null || pwd))/samples/ExampleModCSharp")
+[ "${SAMPLE:-0}" = 1 ] && env+=("$(cd "$here/../.." && (pwd -W 2>/dev/null || pwd))/samples/ExampleMod")
 [ -n "${EXTRA:-}" ] && env+=(${EXTRA})
 prepare "$dev" 1 "$test" "${env[@]}"
 launch "$dev"

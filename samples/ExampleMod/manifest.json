@@ -1,11 +1,11 @@
 {
   "uid": "06d3ecd1-1f04-4925-a886-35c7c5120906",
   "id": "ExampleMod",
-  "name": "Example Mod C#",
+  "name": "Example Mod",
   "localizedSummaries": {
     "en-US": "The tModLoader ExampleMod in C#, ported as the C# loaders arrive. For now: the Example Item, the Sword, the recipes, the Example armor with its set bonus, the Example robe, the Example life fruit and mana crystal, the Example immunity accessory, the Example buffs and buff potion, wings and shield, the Example damage class with its weapon and stat bonus accessory, the Example shotgun, minigun, sword and magic weapon."
   },
-  "version": "0.46.0",
+  "version": "0.46.1",
   "authors": [
     {
       "name": "Potato",

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "test",
   "category": "Utilidade",
-  "summary": "ExampleBossAuraEffect from samples/ExampleModCSharp: spawns the Minion Boss and checks the .fxc aura follows it, grows with damage and ends with it.",
+  "summary": "ExampleBossAuraEffect from samples/ExampleMod: spawns the Minion Boss and checks the .fxc aura follows it, grows with damage and ends with it.",
   "description": "Build with tools/tests/build-cs.sh csexfxc and run with SAMPLE=1. Logs csexfxc SHOT <name>, csexfxc <case>: ok | FAIL and csexfxc END pass=N fail=M.",
   "updated": "2026-11-24",
   "blVersion": 3,

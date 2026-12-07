@@ -25,7 +25,7 @@ On 2026-10-31, MuMu 127.0.0.1:16416:
 | cstownnpc, NOENV=1 | 33/33 |
 | NativeApi order | 99 entries, pass |
 | Debug APK | Build passes; packaged runtime matches the built DLL |
-| ExampleModCSharp | Complete sample compiles |
+| ExampleMod | Complete sample compiles |
 
 The tile guide and phase-5 plan record the mobile rendering/light/map limitations and the deferred systems. This suite does not validate multiplayer tile synchronization.
 

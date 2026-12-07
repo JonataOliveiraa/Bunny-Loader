@@ -6,7 +6,7 @@ dev="${DEVICE:-127.0.0.1:16384}"
 run() {
     local test="$1" env=()
     [ "${NOENV:-0}" = 1 ] || env=(csenv)
-    [ "${SAMPLE:-0}" = 1 ] && env+=("$(cd "$here/../.." && (pwd -W 2>/dev/null || pwd))/samples/ExampleModCSharp")
+    [ "${SAMPLE:-0}" = 1 ] && env+=("$(cd "$here/../.." && (pwd -W 2>/dev/null || pwd))/samples/ExampleMod")
     [ -n "${EXTRA:-}" ] && env+=(${EXTRA})
     prepare "$dev" 1 "$test" "${env[@]}"
     launch "$dev"

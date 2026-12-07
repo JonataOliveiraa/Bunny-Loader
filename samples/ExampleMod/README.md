@@ -1,4 +1,4 @@
-# Example Mod C#
+# Example Mod
 
 The tModLoader `ExampleMod`, ported to Bunny Loader. Of its 451 active files, 438
 are here or have their API covered. This file lists what is not here and why.

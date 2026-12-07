@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.46.1
+
+- O nome agora é só Example Mod: a versão em JavaScript saiu do Bunny Loader.
+
 ## 0.46.0
 
 - Corante de Exemplo: agora usa o próprio shader, o `ExampleEffect.fx` do

@@ -6,7 +6,7 @@
   "author": "test",
   "category": "Utilidade",
   "summary": "ExampleVine hanging from ExampleBlock next to vanilla vines, with the vine strips drawn per frame.",
-  "description": "Needs samples/ExampleModCSharp enabled next to it. Logs csexvine SHOT vines, csexvine <case>: ok | FAIL and csexvine END pass=N fail=M.",
+  "description": "Needs samples/ExampleMod enabled next to it. Logs csexvine SHOT vines, csexvine <case>: ok | FAIL and csexvine END pass=N fail=M.",
   "updated": "2026-11-27",
   "blVersion": 3,
   "gameVersion": [

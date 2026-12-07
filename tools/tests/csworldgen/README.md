@@ -27,7 +27,7 @@ On 2026-10-31, MuMu `127.0.0.1:16416`:
 | NativeApi instruction/order checks | 7/7, 105 entries |
 | Runtime and ARM64 APK | Build passes; packaged runtime matches the built DLL |
 | Test fixture | Compiles without warnings |
-| Complete ExampleModCSharp | Compiles with its 19 existing nullable warnings |
+| Complete ExampleMod | Compiles with its 19 existing nullable warnings |
 
 Integer, double and string configuration reads are checked against a native `JObject` created by the fixture. The native per-pass objects also receive missing-key checks. The chest fixture checks tile type preservation, rather than chest inventory or networking.
 

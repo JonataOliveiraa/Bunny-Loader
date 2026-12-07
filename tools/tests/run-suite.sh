@@ -33,7 +33,7 @@ trap 'kill $watcher 2>/dev/null' EXIT
 for t in "$@"; do
     manifest="$here/$t/manifest.json"
     sample=0
-    grep -qE "SAMPLE=1|ExampleModCSharp|Example Mod" "$manifest" 2>/dev/null && sample=1
+    grep -qE "SAMPLE=1|ExampleMod|Example Mod" "$manifest" 2>/dev/null && sample=1
     grep -lq '"ExampleMod/' "$here/$t"/src/*.cs 2>/dev/null && sample=1
     noenv=0
     grep -q "NOENV=1" "$manifest" "$here/$t"/src/*.cs 2>/dev/null && noenv=1

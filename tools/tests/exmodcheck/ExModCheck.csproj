@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../../samples/ExampleModCSharp/**/*.cs" Exclude="../../../samples/ExampleModCSharp/bin/**;../../../samples/ExampleModCSharp/obj/**" />
+    <Compile Include="../../../samples/ExampleMod/**/*.cs" Exclude="../../../samples/ExampleMod/bin/**;../../../samples/ExampleMod/obj/**" />
     <ProjectReference Include="../../../app/src/main/csharp/BunnyLoader/BunnyLoader.csproj" Private="false" />
   </ItemGroup>
 

@@ -169,7 +169,7 @@ android {
 
 }
 
-val BUNDLED_SAMPLES = listOf("ExampleModCSharp")
+val BUNDLED_SAMPLES = listOf("ExampleMod")
 
 val BENCH_TESTS = listOf("benchcs", "hookcs", "compilebench")
 
