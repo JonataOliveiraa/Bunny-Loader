@@ -171,14 +171,14 @@ android {
 
 val BUNDLED_SAMPLES = listOf("ExampleMod")
 
-val BENCH_TESTS = listOf("benchcs", "hookcs", "compilebench")
+val BENCH_TESTS = mapOf("benchcs" to "perf/bench", "hookcs" to "perf/hookcalls", "compilebench" to "perf/compile")
 
 val buildBenchTests by tasks.registering {
     enabled = benchBuild
     dependsOn("buildBunnyLoaderCs")
     doLast {
-        for (test in listOf("benchcs", "hookcs", "compilebench")) {
-            val csproj = rootProject.file("tools/tests/$test/src").listFiles { f -> f.extension == "csproj" }!!.single()
+        for (test in BENCH_TESTS.values) {
+            val csproj = rootProject.file("tests/$test/src").listFiles { f -> f.extension == "csproj" }!!.single()
             project.exec { commandLine("dotnet", "build", csproj.absolutePath, "-c", "Release", "-nologo", "-v", "q") }
         }
     }
@@ -191,8 +191,11 @@ val syncSampleMods by tasks.registering(Sync::class) {
     }
     if (benchBuild) {
         dependsOn(buildBenchTests)
-        from(rootProject.file("tools/tests")) {
-            include(BENCH_TESTS.flatMap { listOf("$it/manifest.json", "$it/content/**") })
+        for ((name, test) in BENCH_TESTS) {
+            from(rootProject.file("tests/$test")) {
+                include("manifest.json", "content/**")
+                into(name)
+            }
         }
     }
     into(movableAssets.map { it.dir("mods") })

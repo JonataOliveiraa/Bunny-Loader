@@ -1,0 +1,13 @@
+m0-csnet net/packets env=harness/env kit=0 endhost=csnet.ping.from.[0-9]+:.ok endclient=csnet.END
+m0-csnetitem net/item env=harness/env kit=0 endclient=csnetitem.client:.sent
+m0-csnetplayer net/player env=harness/env kit=0 endhost=csnetplayer.END endclient=csnetplayer.client.END at=csnetplayer.client.END=>kill-client
+m0-csextraai projectiles/extraai env=harness/env kit=0
+m0-csnpcdraw npc/draw env=harness/env kit=0
+m0-cspvp items/pvp env=none kit=0 endhost=cspvp.[a-z]+.END endclient=cspvp.[a-z]+.END
+m0-csbiomemp world/biomemp env=harness/env kit=0
+m0-csconfigmp config/mp env=harness/env kit=0
+m0-cstileentity-1 tiles/entity env=harness/env kit=0 results=host
+m0-cstileentity-2 tiles/entity env=harness/env kit=0 keepsaves=1 results=host
+m0-csinvasionmp world/invasionmp env=harness/env kit=0
+m0-csexmp examplemod/mp env=harness/env kit=0 sample=1 wait=420
+m0-csissuesmp loader/issuesmp env=none kit=0

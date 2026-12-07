@@ -1,1 +1,0 @@
-m12 csmpm12 sample=1 wait=400 select=^m12/

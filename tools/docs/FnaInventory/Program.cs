@@ -21,7 +21,7 @@ if (!Directory.Exists(fnaDir) || Directory.GetFiles(fnaDir, "*.cs").Length == 0)
 
 if (!Directory.Exists(ourDirs[1]))
 {
-    Console.Error.WriteLine("generated proxies missing: build BunnyLoader.dll first (tools/tests/build-cs.sh or gradle)");
+    Console.Error.WriteLine("generated proxies missing: build BunnyLoader.dll first (tests/build-cs.sh or gradle)");
     return 1;
 }
 

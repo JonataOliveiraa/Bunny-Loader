@@ -1,1 +1,0 @@
-sweep csmpsweep csmpdiff sample=1 wait=1800

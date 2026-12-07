@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0 to 3 are done. The other phases are proposals.
+Status: phases 0 to 4 are done. The other phases are proposals.
 
 ## 1. What the repository holds today
 
@@ -324,6 +324,14 @@ tests/
 
 `run-*.sh` resolve paths by area. The memories and the wiki that cite
 `tools/tests/<name>` are updated in the same change.
+
+Done: 205 folders moved into 15 areas, plus `harness/` for `env`, `auto`, the
+shared stubs and `wldmake`, and `loader/` for loading, the API and its gaps.
+The multiplayer packs lost the `csmp` prefix too. The log tag stays the
+manifest `id` in lowercase, so no check changed its lines (only `cstprim` and
+`cstprimperf` became `csprim` and `csprimperf`, the ids they already had). The
+runners take a path (`npc/ai`), an id (`CsNpcAi`) or the tag (`csnpcai`).
+`build-cs.sh` with no argument builds every package with a `src/`.
 
 ### Phase 5: native names
 

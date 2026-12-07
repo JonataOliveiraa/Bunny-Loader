@@ -1,0 +1,17 @@
+{
+  "uid": "ebbee8f8-7618-42dc-b06d-0696981cd3ae",
+  "id": "CsUse",
+  "name": "Teste: hooks de uso de item do C#",
+  "version": "1.0.0",
+  "author": "teste",
+  "category": "Utilidade",
+  "summary": "CanUseItem, UseItem, UseAnimation, UseStyle, HoldStyle, HoldItem, HoldoutOffset e UpdateInventory do ModItem e do GlobalItem.",
+  "description": "Compilar antes com tests/build-cs.sh items/use. No mundo, loga 'csuse <caso>: ok | FAIL' e 'csuse END'. Depois, use a Espada Usada: o log conta os hooks.",
+  "updated": "2026-10-28",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

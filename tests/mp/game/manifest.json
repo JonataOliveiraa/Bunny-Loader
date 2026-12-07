@@ -1,0 +1,17 @@
+{
+  "uid": "66fec13f-8722-4983-92d7-60d3ce1f6db1",
+  "id": "CsMpGame",
+  "name": "Test: multiplayer scenarios M2 to M9 (world, items, player, projectiles, NPCs, systems)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "multiplayer scenarios M2 to M9 (world, items, player, projectiles, NPCs, systems)",
+  "description": "Multiplayer test pack built on tests/mp/kit; run by tests/mp/mp.py.",
+  "updated": "2026-11-27",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

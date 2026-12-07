@@ -301,32 +301,9 @@ gradle :catalog:testDebugUnitTest :catalog:assembleDebug
 
 ## Tests
 
-The tests are **C# mods**: each folder in [`tests/`](tests) installs into the
-game, does what it tests for real (uses the item, summons the boss, saves and
-reloads the world) and writes one log line per check, ending in
-`<test> END pass=N fail=M`.
-
-[`tests/run-cs.sh`](tests/run-cs.sh) builds nothing: it installs the test (with
-`csenv` and `csauto`), opens the game, enters the test world, waits for `END`
-and prints the result lines. [`tests/run-mp.sh`](tests/run-mp.sh) does the same
-on two emulators, host and client. [`tests/build-cs.sh`](tests/build-cs.sh)
-compiles the test packages.
-
-```bash
-bash tools/tests/build-cs.sh csconfig
-bash tools/tests/run-cs.sh csconfig
-CLIENT=127.0.0.1:16417 bash tools/tests/run-mp.sh csconfigmp
-```
-
-| Test | What it checks | Needs the Example Mod |
-|---|---|---|
-| **The bridge** | | |
-| `tilesettled` | Mod tile readiness, including zero registered tiles: keeps quick start from waiting forever without the Example Mod. A standalone binary (`tilesettled/run.sh`), without opening the game or touching saves. | no |
-| **Content** | | |
-| `loadordersort` | Sorting by `dependencies` (`mods/LoadOrder.cpp`) and reading the field from the manifest (`mods/ManifestText.cpp`): a dependency before whoever asks for it, the launcher's order for the rest, missing/cycle/ambiguous id disables the mod, an already sorted list does not change (the sync's). Runs on the PC: `wsl bash tools/tests/loadordersort/run.sh`. | no |
-| `soundasync` | A bounded SFX queue off the game thread: states/failures, cancellation, concurrent pause, retention and an Android A/B with normal and extreme load and bursts. Shares soundfilter's runner with `--suite soundasync`; see the [README](tests/soundasync/README.md). | save copies only |
-| `launcherperf` | Launcher loading: cache/concurrency, GIFs and per-uid invalidation, with an A/B comparison of Explore, Settings and the page on Android. See the [README](tests/launcherperf/README.md) and the [results](tests/launcherperf/RESULTADOS.md). | restores preferences/cache; does not start the game |
-| **Multiplayer** | | |
+The tests live in [`tests/`](../tests) at the top of the repository: C# mods
+grouped by area, their runners and the multiplayer battery. See its
+[README](../tests/README.md).
 
 [`mp-session.sh`](mp-session.sh) starts a multiplayer session between two
 MuMu instances: one hosts, the other joins, with no new enemies and during the

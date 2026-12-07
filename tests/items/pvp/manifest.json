@@ -1,0 +1,17 @@
+{
+  "uid": "629d8b91-fda3-497e-8d5c-df69da4dbb6e",
+  "id": "CsPvp",
+  "name": "Teste: PvP do item no C#",
+  "version": "1.0.0",
+  "author": "teste",
+  "category": "Utilidade",
+  "summary": "CanHitPvp, ModifyHitPvp, OnHitPvp e os dados do item do atacante pela rede.",
+  "description": "Compilar antes com tests/build-cs.sh items/pvp. Instalar nos dois, sem o harness/env no cliente (a vítima precisa tomar dano). O anfitrião bate no cliente; os dois logam 'cspvp <caso>: ok | FAIL' e 'cspvp host END' / 'cspvp client END'.",
+  "updated": "2026-10-29",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

@@ -1,3 +1,0 @@
-traffic-sample csmpm12 sample=1 select=^diag/diag-traffic$ wait=200
-traffic-plain csmpm12 select=^diag/diag-traffic$ wait=200
-anchors csmpm12 sample=1 select=^diag/diag-anchors$ wait=200

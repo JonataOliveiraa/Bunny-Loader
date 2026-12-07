@@ -1,1 +1,0 @@
-stay csmpm12 sample=1 select=^diag/diag-stay$ wait=200

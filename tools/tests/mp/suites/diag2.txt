@@ -1,1 +1,0 @@
-stubborn csmpm12 sample=1 select=^diag/diag-stubborn-tiles

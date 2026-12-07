@@ -7,7 +7,7 @@ out = sys.argv[1]
 count = int(sys.argv[2]) if len(sys.argv) > 2 else 1500
 here = os.path.dirname(os.path.abspath(__file__))
 repo = os.path.abspath(os.path.join(here, "..", ".."))
-texture = os.path.join(repo, "tools", "tests", "csmusicmenu", "BoxItem.png")
+texture = os.path.join(repo, "tests", "audio", "musicmenu", "BoxItem.png")
 api = os.path.join(repo, "app", "build", "csharp", "BunnyLoader", "BunnyLoader.dll").replace("\\", "/")
 
 os.makedirs(os.path.join(out, "src"), exist_ok=True)

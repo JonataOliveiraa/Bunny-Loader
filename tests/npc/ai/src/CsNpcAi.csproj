@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DebugType>embedded</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <OutDir>$(MSBuildThisFileDirectory)../</OutDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../app/src/main/csharp/BunnyLoader/BunnyLoader.csproj" Private="false" />
+    <Compile Include="../../../../samples/ExampleMod/Content/NPCs/ExampleCustomAISlimeNPC.cs" Link="Content/ExampleCustomAISlimeNPC.cs" />
+    <Compile Include="../../../../samples/ExampleMod/Content/NPCs/PartyZombie.cs" Link="Content/PartyZombie.cs" />
+    <Compile Include="../../../harness/shared/ExampleSurfaceBiomeStub.cs" Link="Content/ExampleSurfaceBiomeStub.cs" />
+    <Compile Include="../../../harness/shared/ExampleBuffStubs.cs" Link="Content/ExampleBuffStubs.cs" />
+    <Compile Include="../../../harness/shared/ExampleBannerStub.cs" Link="Content/ExampleBannerStub.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,17 @@
+{
+  "uid": "c7ad6097-df69-4e8a-9b2d-b8377465f4f0",
+  "id": "CsNpc",
+  "name": "Test: ModNPC and GlobalNPC (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "NPC registration, instances, defaults, globals and cloning.",
+  "description": "Build with tests/build-cs.sh npc/modnpc. Logs csnpc <case>: ok | FAIL and csnpc END pass=N fail=M.",
+  "updated": "2026-10-30",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

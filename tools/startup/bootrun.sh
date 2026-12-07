@@ -5,7 +5,7 @@ dev="${DEVICE:-127.0.0.1:16384}"
 pkg="${BL_PKG:-com.bunnyloader}"
 here="$(cd "$(dirname "$0")" && pwd -W)"
 out="$1"; label="$2"; runs="$3"; shift 3
-auto=$(python -I -c "import json,sys; print(json.load(open(sys.argv[1],encoding='utf-8'))['uid'])" "$here/../tests/csauto/manifest.json")
+auto=$(python -I -c "import json,sys; print(json.load(open(sys.argv[1],encoding='utf-8'))['uid'])" "$here/../../tests/harness/auto/manifest.json")
 mkdir -p "$out"
 {
     printf '<?xml version='"'"'1.0'"'"' encoding='"'"'utf-8'"'"' standalone='"'"'yes'"'"' ?>\n<map>\n'

@@ -1,0 +1,17 @@
+{
+  "uid": "6c1d664e-a702-4d59-9359-a47be091b18b",
+  "id": "CsWall",
+  "name": "Test: ModWall (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "ModWall: registration, DefaultToPlaceableWall, WallFrame, PlaceInWorld after a player places it (GlobalWall first), KillWall/NumDust/CreateDust/KillSound, Drop with the placing item and RegisterItemDrop, AnimateWall, ModifyLight, RandomUpdate, the ModWall and GlobalWall order of KillWall, NumDust, CanPlace, PreDraw, WallFrame, RandomUpdate and ModifyLight as in tModLoader, and the wall kept in the saved world.",
+  "description": "Build with tests/build-cs.sh tiles/wall; run twice, the second time with KEEPSAVES=1. Logs cswall <case>: ok | FAIL and cswall END pass=N fail=M.",
+  "updated": "2026-11-14",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

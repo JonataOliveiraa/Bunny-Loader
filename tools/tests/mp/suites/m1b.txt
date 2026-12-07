@@ -1,2 +1,0 @@
-m1-sync-accept csmpjoin hostonly=csmpextra clientdisabled=csmpextra select=^m1/(names|mod-list)$ expectclient=accepts.the.mod.sync wait=420
-m1-sync-download csmpjoin hostonly=hellomod select=^m1/(names|mod-list)$ expectclient=accepts.the.mod.sync wait=600

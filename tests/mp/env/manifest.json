@@ -1,0 +1,17 @@
+{
+  "uid": "a95730a7-514a-49bf-b172-760a6f385ead",
+  "id": "CsMpEnv",
+  "name": "Test helper: multiplayer environment (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Loaded in every multiplayer test run: god mode for each local player, no natural spawns, noon, no rain, no events, no coin or tombstone drops.",
+  "description": "Pushed by tests/mp/mp.py. Other packs turn parts off with Call(\"time\", false) and the like. Logs 'csmpenv ready' in the world.",
+  "updated": "2026-11-27",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

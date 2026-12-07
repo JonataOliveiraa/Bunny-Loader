@@ -1,0 +1,3 @@
+traffic-sample m12 sample=1 select=^diag/diag-traffic$ wait=200
+traffic-plain m12 select=^diag/diag-traffic$ wait=200
+anchors m12 sample=1 select=^diag/diag-anchors$ wait=200

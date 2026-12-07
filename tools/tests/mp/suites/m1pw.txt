@@ -1,2 +1,0 @@
-m1-password-ok csmpjoin password=secret select=^m1/names$
-m1-password-wrong kit=0 "hostrole=host BagTest QA_B1_Sonda secret" "clientrole=client MPCliente 10.0.2.2 7777 wrong" refusal=left.the.connection.screen expectclient=left.the.connection.screen:.mode.[0-9]+.->.31 wait=150

@@ -1,0 +1,17 @@
+{
+  "uid": "2d5f3a7b-6ab1-4736-9722-b499c7402aba",
+  "id": "CsNetTrace",
+  "name": "Test: network traffic per message id (T9)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "network traffic per message id (T9)",
+  "description": "Multiplayer test pack built on tests/mp/kit; run by tests/mp/mp.py.",
+  "updated": "2026-11-27",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}
