@@ -2,7 +2,7 @@ from pathlib import Path
 import struct
 
 root = Path(__file__).resolve().parents[3]
-image = (root / "refs/libil2cpp.so").read_bytes()
+image = (root / "local/refs/libil2cpp.so").read_bytes()
 checks = [
     ("throw", 0x11741C4, (0x1E220100, 0x1E200980, 0xAA1303E0, 0xAA1F03E1)),
     ("shoot", 0x117844C, (0x1E220100, 0x1E200980, 0xAA1303E0, 0xAA1F03E1)),

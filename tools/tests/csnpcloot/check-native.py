@@ -3,7 +3,7 @@ import re
 import struct
 
 root = Path(__file__).resolve().parents[3]
-image = (root / "refs/libil2cpp.so").read_bytes()
+image = (root / "local/refs/libil2cpp.so").read_bytes()
 checks = [
     ("PreKill", 0x12BD4E8, (0xF94002E0, 0xB940E008, 0x35000068, 0x97D10865)),
     ("OnKill", 0x12BD558, (0xAA1303E0, 0xAA1403E1, 0x94000861, 0xAA1F03E0)),

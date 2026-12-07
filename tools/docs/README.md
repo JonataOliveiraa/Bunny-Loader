@@ -7,7 +7,7 @@
 without one). For every public class of Bunny Loader's C# API it says whether
 tModLoader has the same member, and it takes the descriptions from
 tModLoader's code documentation, so it needs the tModLoader checkout at
-`exmod_tmod/` and the decompiled source of Terraria for PC:
+`local/tModLoader/` and the decompiled source of Terraria for PC:
 
 ```powershell
 cd tools/docs/ApiReference

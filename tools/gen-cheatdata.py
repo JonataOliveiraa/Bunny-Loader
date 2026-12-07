@@ -1,4 +1,4 @@
-"""Gera tools/cheatbridge/bunny/CheatData.java a partir de refs/dump.cs.
+"""Gera tools/cheatbridge/bunny/CheatData.java a partir de local/refs/dump.cs.
 
 Por que gerar em vez de digitar: o menu antigo tinha "Life Crystal = 12", que
 e Minerio de Ferro. Aqui cada nome e resolvido contra as constantes de NPCID do
@@ -13,7 +13,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DUMP = os.path.join(ROOT, "refs", "dump.cs")
+DUMP = os.path.join(ROOT, "local", "refs", "dump.cs")
 OUT = os.path.join(ROOT, "tools", "cheatbridge", "bunny", "CheatData.java")
 
 
@@ -146,7 +146,7 @@ def main():
 
     header = (
         "package bunny;\n\n"
-        "// GERADO por tools/gen-cheatdata.py a partir de refs/dump.cs. Nao editar.\n"
+        "// GERADO por tools/gen-cheatdata.py a partir de local/refs/dump.cs. Nao editar.\n"
         "//\n"
         "// Cada nome foi resolvido contra as constantes de NPCID do jogo. O\n"
         "// menu antigo trazia \"Life Crystal = 12\", que e Minerio de Ferro: id\n"

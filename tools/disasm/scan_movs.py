@@ -3,7 +3,7 @@ uso: python scan_movs.py 389
 """
 import bisect, pickle, struct, sys, collections
 
-SO = r"C:\Scripts\Bunny Loader\refs\libil2cpp.so"
+SO = r"C:\Scripts\Bunny Loader\local\refs\libil2cpp.so"
 CACHE = r"C:\Scripts\Bunny Loader\tools\disasm\script.pkl"
 methods, meta = pickle.load(open(CACHE, "rb"))
 addrs = [a for a, _ in methods]

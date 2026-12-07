@@ -6,7 +6,7 @@ essa forma. Na 1.4.5.8 eles comparam com registrador: ver scan_reglimit.py.
 uso: python scan_halved.py 0xc00 [0xc01 ...]
 """
 import bisect, pickle, struct, sys, collections
-SO = r"C:\Scripts\Bunny Loader\refs\libil2cpp.so"
+SO = r"C:\Scripts\Bunny Loader\local\refs\libil2cpp.so"
 CACHE = r"C:\Scripts\Bunny Loader\tools\disasm\script.pkl"
 methods, meta = pickle.load(open(CACHE, "rb"))
 addrs = [a for a, _ in methods]

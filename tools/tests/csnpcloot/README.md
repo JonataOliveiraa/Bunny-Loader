@@ -25,7 +25,7 @@ change the world item list. Each run must end with `END pass=N fail=0`.
 
 `check-native.py` verifies the six ARM64 instruction guards against the
 mobile library and the appended C++/C# NativeApi table order. It requires
-the local `refs/libil2cpp.so` dump.
+the local `local/refs/libil2cpp.so` dump.
 
 Regressions: `csnpc`, `csnpcai`, `csnpchit`, `csnpcproj`, `csitems` and
 `NOENV=1 DEVICE=127.0.0.1:16416 bash tools/tests/run-cs.sh csnpccontact`.

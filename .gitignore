@@ -118,3 +118,4 @@ tools/docs/FnaInventory/obj/
 
 # Clone da wiki do GitHub (fonte dos guias, repositório próprio).
 /wiki/
+/local/

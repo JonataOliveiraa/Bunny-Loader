@@ -1,6 +1,6 @@
 package bunny;
 
-// GERADO por tools/gen-cheatdata.py a partir de refs/dump.cs. Nao editar.
+// GERADO por tools/gen-cheatdata.py a partir de local/refs/dump.cs. Nao editar.
 //
 // Cada nome foi resolvido contra as constantes de NPCID do jogo. O
 // menu antigo trazia "Life Crystal = 12", que e Minerio de Ferro: id

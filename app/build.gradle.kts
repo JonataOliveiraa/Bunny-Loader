@@ -162,7 +162,7 @@ android {
     // -Pbl.uiOnly=true deixa os assets de fora (ver `packaging`): é o modo de
     // iterar em tela, onde o jogo nem sobe.
     if ((project.findProperty("bl.uiOnly") as String?)?.toBoolean() != true) {
-        sourceSets["main"].assets.srcDir("../terraria1456_assets/src/main/assets")
+        sourceSets["main"].assets.srcDir("../local/game-assets")
     }
 
     // Os mods de samples/ em BUNDLED_SAMPLES viram o catálogo embutido do launcher. Uma cópia, não
@@ -277,14 +277,14 @@ val syncSampleMods by tasks.registering(Sync::class) {
 }
 
 /**
- * _sprites/{item,npc}/<id>.png -> assets/sprites/, para o menu de cheats.
+ * local/sprites/{item,npc}/<id>.png -> assets/sprites/, para o menu de cheats.
  *
  * Vem de fora porque nao da para tirar de dentro: o atlas do jogo vive so na
  * GPU (medido — isReadable = 0, e Blit/ReadPixels/GetNativeTexturePtr foram
  * removidos deste binario). Sao 3,9 MB num APK de 184.
  */
 val syncSprites by tasks.registering(Sync::class) {
-    from(rootProject.file("_sprites")) { exclude("README.md") }
+    from(rootProject.file("local/sprites"))
     into(movableAssets.map { it.dir("sprites") })
 }
 /**
@@ -411,7 +411,7 @@ val syncMonoCryptoJar by tasks.registering(Sync::class) {
 /**
  * A API C# (src/main/csharp/BunnyLoader), compilada pelo SDK do .NET. O
  * proprio build dela roda o ProxyGen, que gera as proxies do jogo a partir de
- * refs/DummyDll (o dump local, ver refs/README.md).
+ * local/refs/DummyDll (o dump local, gerado pelo tools/dump.sh).
  */
 val buildBunnyLoaderCs by tasks.registering(Exec::class) {
     val source = file("src/main/csharp/BunnyLoader")
@@ -419,7 +419,7 @@ val buildBunnyLoaderCs by tasks.registering(Exec::class) {
     inputs.files(fileTree(source) { exclude("bin/**", "obj/**") })
     inputs.files(fileTree(file("src/main/csharp/ProxyGen")) { exclude("bin/**", "obj/**") })
     inputs.files(fileTree(file("src/main/csharp/BunnyLoader.Compiler")) { exclude("bin/**", "obj/**") })
-    inputs.files(rootProject.file("refs/DummyDll/Assembly-CSharp.dll"))
+    inputs.files(rootProject.file("local/refs/DummyDll/Assembly-CSharp.dll"))
     outputs.dir(out)
     commandLine(
         "dotnet", "build", File(source, "BunnyLoader.csproj").absolutePath,

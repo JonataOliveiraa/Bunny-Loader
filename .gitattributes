@@ -16,5 +16,3 @@ gradlew text eol=lf
 *.dat   binary
 *.dll   binary
 *.wld   binary
-ports/textures/**/bl/** -text
-ports/textures/**/pc/** -text

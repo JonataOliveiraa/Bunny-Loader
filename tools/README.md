@@ -7,9 +7,9 @@ None of them run by themselves in the build; they are all called by hand.
 | Script | What it does |
 |---|---|
 | [`ui.sh`](ui.sh) | A short UI cycle: builds without the game's assets and `.so` files, installs, opens and takes a screenshot (~6 s). |
-| [`dump.sh`](dump.sh) | Regenerates `refs/` from the installed game (pull + extraction + Il2CppDumper). |
-| [`dumpgrep.sh`](dumpgrep.sh) | Extracts a class, struct or enum block from `refs/dump.cs`. |
-| [`gen-cheatdata.py`](gen-cheatdata.py) | Generates `cheatbridge/bunny/CheatData.java` (the hand-picked NPCs) from `refs/dump.cs`. Items do not go through here: the menu sorts them by the game's own fields. |
+| [`dump.sh`](dump.sh) | Regenerates `local/refs/` from the installed game (pull + extraction + Il2CppDumper). |
+| [`dumpgrep.sh`](dumpgrep.sh) | Extracts a class, struct or enum block from `local/refs/dump.cs`. |
+| [`gen-cheatdata.py`](gen-cheatdata.py) | Generates `cheatbridge/bunny/CheatData.java` (the hand-picked NPCs) from `local/refs/dump.cs`. Items do not go through here: the menu sorts them by the game's own fields. |
 | [`build-cheatbridge-dex.sh`](build-cheatbridge-dex.sh) | Compiles the cheat menu to dex and embeds it as a C header. |
 | [`bin2header.py`](bin2header.py) | Binary → C array. Used by the script above. |
 | [`ui-sprites.py`](ui-sprites.py) | Crops the game's UI textures the menu uses (Journey hours, arrows) and the "?" for a missing mod item (`content/items/UnloadedIcon.h`). Receives the game's `Images` folder. |
@@ -18,7 +18,7 @@ None of them run by themselves in the build; they are all called by hand.
 ```bash
 tools/ui.sh                                     # iterate on screen
 tools/dump.sh                                   # full pipeline
-tools/dump.sh --skip-pull                       # reuses refs/base.apk
+tools/dump.sh --skip-pull                       # reuses local/refs/base.apk
 tools/dumpgrep.sh Projectile Terraria           # inspect a class
 ```
 
@@ -339,4 +339,4 @@ day.
 |---|---|
 | [`bisect/`](bisect) | `buildat.sh <commit>` builds an old commit's APK in a worktree outside the repository (third-party sources, assets and the game's `.so` files linked through junctions and undone before deleting) and leaves it at `out/bisect/app-<commit>.apk`: the binary search for a regression. One build at a time. Careful: MuMu only has a 60 Hz screen, and another instance running on the PC distorts the measurement. |
 | [`crash-trials/`](crash-trials) | Creates worlds in a row on MuMu, restarting the app on each attempt, and counts crashes ([history](../docs/historico/AVALIACAO-PONTE-E-CRASH.md)). |
-| [`disasm/`](disasm) | Annotated disassembly of `libil2cpp.so` (`prep.sh` generates the caches from `refs/`). Compiled limits: `scan_limits.py` (`cmp #N`), `scan_loops.py` (end of a loop in bytes), `scan_movs.py` (`new T[N]`) and `scan_halved.py` (the drop's `0 < x < N` done by halves). See [content under the hood](../https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Native-Content#the-compiled-limits). |
+| [`disasm/`](disasm) | Annotated disassembly of `libil2cpp.so` (`prep.sh` generates the caches from `local/refs/`). Compiled limits: `scan_limits.py` (`cmp #N`), `scan_loops.py` (end of a loop in bytes), `scan_movs.py` (`new T[N]`) and `scan_halved.py` (the drop's `0 < x < N` done by halves). See [content under the hood](../https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Native-Content#the-compiled-limits). |

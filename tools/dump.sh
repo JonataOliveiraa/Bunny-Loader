@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Regenera refs/ a partir do Terraria instalado no dispositivo/emulador.
+# Regenera local/refs/ a partir do Terraria instalado no dispositivo/emulador.
 #
 #   tools/dump.sh                    # usa o primeiro device do adb
 #   ADB_SERIAL=127.0.0.1:16384 tools/dump.sh
 #   IL2CPPDUMPER=/c/tools/Il2CppDumper.exe tools/dump.sh
-#   tools/dump.sh --skip-pull        # reaproveita refs/base.apk
+#   tools/dump.sh --skip-pull        # reaproveita local/refs/base.apk
 #
-# Nada aqui é versionado: refs/ está no .gitignore.
+# Nada aqui é versionado: local/ está no .gitignore.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REFS="$ROOT/refs"
+REFS="$ROOT/local/refs"
 PKG="${PKG:-com.and.games505.TerrariaPaid}"
 ABI="${ABI:-arm64-v8a}"
 SKIP_PULL=0
@@ -43,9 +43,9 @@ if [ "$SKIP_PULL" -eq 0 ]; then
     echo "==> pull: $APK_PATH"
     adb "${D[@]}" pull "$APK_PATH" "$REFS/base.apk"
 else
-    echo "==> reaproveitando refs/base.apk"
+    echo "==> reaproveitando local/refs/base.apk"
 fi
-[ -f "$REFS/base.apk" ] || { echo "ERRO: refs/base.apk ausente." >&2; exit 1; }
+[ -f "$REFS/base.apk" ] || { echo "ERRO: local/refs/base.apk ausente." >&2; exit 1; }
 
 # --- versão do jogo (registre no mod.json dos mods) ---
 adb "${D[@]}" shell dumpsys package "$PKG" 2>/dev/null \

@@ -5,7 +5,7 @@ da.py nao consegue dizer o que cada um carrega.
 """
 import os, pickle, struct
 HERE = os.path.dirname(__file__)
-b = open(os.path.join(HERE, "..", "..", "refs", "libil2cpp.so"), "rb").read()
+b = open(os.path.join(HERE, "..", "..", "local", "refs", "libil2cpp.so"), "rb").read()
 shoff = struct.unpack_from("<Q", b, 0x28)[0]
 shentsize, shnum, shstrndx = struct.unpack_from("<HHH", b, 0x3a)
 secs = [struct.unpack_from("<IIQQQQ", b, shoff + i * shentsize) for i in range(shnum)]

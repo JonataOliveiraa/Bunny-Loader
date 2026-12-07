@@ -3,7 +3,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DUMP = ROOT / "refs/dump.cs"
+DUMP = ROOT / "local/refs/dump.cs"
 OUT = ROOT / "app/src/main/csharp/ProxyGen/generic-instances.txt"
 
 NAMESPACE = re.compile(r"^// Namespace: ?(.*)$")

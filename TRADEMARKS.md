@@ -4,7 +4,7 @@ The code license ([LICENSE.md](LICENSE.md)) covers the code. It does not grant
 any right to the project's identity. This policy covers the following marks:
 
 - the name **Bunny Loader**;
-- the bunny logo, the app icon, and the title art (`_icons/launcher/titulo.png`,
+- the bunny logo, the app icon, and the title art (`docs/imagens/titulo.png`,
   `app/src/main/res/drawable-nodpi/img_title.png`, `ic_bunny_*`);
 - the package name `com.bunnyloader` and the `dev.bunnyloader` namespace as the
   identity of a published app.

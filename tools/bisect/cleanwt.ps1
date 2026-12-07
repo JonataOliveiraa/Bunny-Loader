@@ -2,7 +2,7 @@ param([string]$W)
 # Desfaz as juncoes da worktree e so entao apaga a pasta. Nunca segue juncao:
 # um Remove-Item recursivo por cima de uma juncao apagaria os assets do jogo.
 if (-not $W -or $W.Length -lt 20 -or -not (Test-Path -LiteralPath $W)) { "caminho invalido: '$W'"; exit 1 }
-foreach ($rel in @('app\src\main\cpp\third_party\quickjs', 'terraria1456_assets\src\main\assets', 'licensing-classes')) {
+foreach ($rel in @('app\src\main\cpp\third_party\quickjs', 'terraria1456_assets\src\main\assets', 'licensing-classes', 'local\game-assets', 'local\sprites')) {
     $j = Join-Path $W $rel
     $i = Get-Item -LiteralPath $j -Force -ErrorAction SilentlyContinue
     if ($i -and $i.LinkType -eq 'Junction') { cmd /c rmdir "$j" }

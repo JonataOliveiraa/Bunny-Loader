@@ -9,7 +9,7 @@ welcome.
   PolyForm Noncommercial License 1.0.0, not under an OSI license.
 - The game binaries and data are not in the repository, and never will be.
   Do not commit Terraria files (`.so`, `global-metadata.dat`, `data.unity3d`,
-  dumps from `refs/`), the Unity classes, the Andy font, keystores or tokens.
+  dumps from `local/refs/`), the Unity classes, the Andy font, keystores or tokens.
   `.gitignore` already blocks the usual paths.
 - The guides live in the [wiki](https://github.com/JonataOliveiraa/Bunny-Loader/wiki), in English: making mods, the API
   reference, and, under [Contributing](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Contributing), how the native

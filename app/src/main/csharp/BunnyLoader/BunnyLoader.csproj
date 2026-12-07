@@ -15,7 +15,7 @@
     <ProxyGenDll>$(MSBuildThisFileDirectory)../ProxyGen/bin/Release/net10.0/ProxyGen.dll</ProxyGenDll>
     <ProxyGenTypes>$(MSBuildThisFileDirectory)../ProxyGen/types.txt</ProxyGenTypes>
     <ProxyGenGenerics>$(MSBuildThisFileDirectory)../ProxyGen/generic-instances.txt</ProxyGenGenerics>
-    <ProxyGenDummy>$(RepoRoot)refs/DummyDll</ProxyGenDummy>
+    <ProxyGenDummy>$(RepoRoot)local/refs/DummyDll</ProxyGenDummy>
     <ProxyGenOut>$(RepoRoot)app/build/generated/csharp/</ProxyGenOut>
   </PropertyGroup>
 

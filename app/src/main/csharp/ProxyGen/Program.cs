@@ -39,7 +39,7 @@ static class Program
         }
         if (!File.Exists(Path.Combine(dummy, "Assembly-CSharp.dll")))
         {
-            Console.Error.WriteLine($"ProxyGen: {dummy}/Assembly-CSharp.dll not found (run tools/dump.sh, see refs/README.md)");
+            Console.Error.WriteLine($"ProxyGen: {dummy}/Assembly-CSharp.dll not found (run tools/dump.sh, which writes local/refs)");
             return 3;
         }
 
@@ -110,7 +110,7 @@ static class Program
         foreach (string m in missing) Console.WriteLine($"ProxyGen: skipped type {m}");
         if (listed.Count == 0)
         {
-            Console.Error.WriteLine($"ProxyGen: none of the listed types is in {dummy}/Assembly-CSharp.dll (see refs/README.md)");
+            Console.Error.WriteLine($"ProxyGen: none of the listed types is in {dummy}/Assembly-CSharp.dll (run tools/dump.sh again)");
             return 4;
         }
 
