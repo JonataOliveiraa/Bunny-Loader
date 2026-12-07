@@ -2,9 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- O jogo hospedado roda com AS NOSSAS permissões, não com as dele. Estas
-         são as que o Terraria declara; sem elas o license check do PairIP e a
-         rede do jogo falham. Ver `aapt dump badging` do APK do jogo. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -18,15 +15,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
 
-    <!-- O BL Editor (com.bunnyloader.editor) é outro APK: só ele, assinado com
-         a mesma chave, abre a EditorBridgeActivity. Ele declara a mesma
-         permissão, para valer em qualquer ordem de instalação. -->
     <permission
         android:name="${editorPermission}"
         android:protectionLevel="signature" />
 
-    <!-- A detecção consulta o Terraria instalado — no Android 11+
-         é preciso declarar visibilidade de pacotes. -->
     <queries>
         <package android:name="com.and.games505.TerrariaPaid" />
         <intent>
@@ -38,9 +30,6 @@
         </intent>
     </queries>
 
-    <!-- Jogo, como o manifest do Terraria: o modo de jogo do Android conta por
-         ele. A Samsung ignora (so conta a marca da loja); os 45 fps numa tela de
-         90 Hz sao do alvo de quadros do Unity, ver boot/FramePacing.h. -->
     <application
         android:appCategory="game"
         tools:targetApi="26"
@@ -52,9 +41,6 @@
         android:largeHeap="true"
         android:theme="@style/Theme.BunnyLoader">
 
-        <!-- A Unity lê estes meta-data do pacote HOSPEDEIRO (o nosso) via
-             PackageManager, então precisam existir aqui. Copiados do manifest
-             do Terraria. Ver docs/UNITY-HOSTING.md §5. -->
         <meta-data android:name="unity.splash-mode" android:value="1" />
         <meta-data android:name="unity.splash-enable" android:value="true" />
         <meta-data android:name="unity.launch-fullscreen" android:value="true" />
@@ -81,15 +67,12 @@
             </intent-filter>
         </activity>
 
-        <!-- O "salvar instala" do BL Editor: call("install", projeto), sem tela. -->
         <provider
             android:name=".mods.EditorBridgeProvider"
             android:authorities="${applicationId}.editorbridge"
             android:exported="true"
             android:permission="${editorPermission}" />
 
-        <!-- Conectar e "Testar" do BL Editor. Transparente: quem aparece
-             enquanto empacota é o editor. -->
         <activity
             android:name=".EditorBridgeActivity"
             android:exported="true"
@@ -103,8 +86,6 @@
             </intent-filter>
         </activity>
 
-        <!-- O "Reiniciar" do Mod Menu: no processo do launcher, espera o
-             processo do jogo sumir e abre a GameActivity num processo novo. -->
         <activity
             android:name=".RestartActivity"
             android:exported="false"
@@ -121,9 +102,6 @@
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|fontScale|density"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
-        <!-- Hospeda o Terraria no NOSSO processo. Config espelhada da
-             com.unity3d.player.UnityPlayerActivity do jogo. Processo separado:
-             fechar o jogo derruba Unity+IL2CPP sem matar a UI do launcher. -->
         <activity
             android:name=".GameActivity"
             android:exported="false"
