@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Testa a prontidao de tiles de mod sem abrir o jogo nem alterar saves.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 D="${BL_DEVICE:-127.0.0.1:16384}"

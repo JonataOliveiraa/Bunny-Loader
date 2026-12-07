@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Compila o APK de um commit antigo, para comparar versões (busca binária de
-# uma regressão). A worktree fica fora do repositório e usa por junção o que o
-# git não guarda (QuickJS, assets e libs do jogo); as junções são desfeitas
-# antes de apagar a pasta, então os originais nunca são tocados.
-#
-#   tools/bisect/buildat.sh <commit>          -> out/bisect/app-<commit>.apk
-#
-# Depois, no MuMu: adb install -r -d out/bisect/app-<commit>.apk e medir com
-# tools/tests/frametime (ver tools/README.md). Um de cada vez: gradle com
-# -Xmx1000m, dois ao mesmo tempo derrubam o MuMu.
 set -euo pipefail
 C="${1:?uso: buildat.sh <commit>}"
 R="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Testa a ordenacao por dependencias do nucleo no PC, sem aparelho.
-# No Windows: wsl bash tools/tests/loadordersort/run.sh
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 mkdir -p out/loadordersort

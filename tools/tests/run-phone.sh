@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Roda um pacote de teste C# no celular USB, com backup dos mods, personagem e mundo.
-#
-#   tools/tests/run-phone.sh <pacote> [outro pacote ligado junto]
-#   tools/tests/run-phone.sh restore
 set -u
 export BL_PKG="${BL_PKG:-com.bunnyloader.potatolabs}"
 source "$(dirname "$0")/lib.sh"

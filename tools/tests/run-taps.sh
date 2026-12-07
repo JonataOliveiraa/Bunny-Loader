@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# Roda um pacote de teste C# que pede toques reais: o teste escreve
-# "<pacote> TAP <n> x y" ou "<pacote> SWIPE <n> x1 y1 x2 y2" em unidades de UI
-# e o script toca uma vez por <n>; "<pacote> FTAP <n> x y" toca na fracao da tela
-# (0 a 1), FHOLD segura 300 ms (ou os ms do 3o numero); "<pacote> DRAG <n> x1 y1 x2 y2" aperta, arrasta e solta;
-# "<pacote> FSWIPE <n> x1 y1 x2 y2 [ms]" arrasta em fracoes da tela (900 ms ou os ms do 5o numero);
-# "<pacote> SHOT <n>" so captura a tela.
-# UIW = largura da tela em unidades de UI.
-#
-#   SAMPLE=1 tools/tests/run-taps.sh csemotemenu
 set -u
 source "$(dirname "$0")/lib.sh"
 dev="${DEVICE:-127.0.0.1:16384}"

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Compila os mods C# de teste (o .dll vai para a raiz de cada um). Pede o
-# SDK do .NET e o dump do jogo em local/refs/DummyDll (as proxies sao geradas dele).
-#
-#   tools/tests/build-cs.sh            # todos
-#   tools/tests/build-cs.sh hookcs     # so um
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tests=("$@")

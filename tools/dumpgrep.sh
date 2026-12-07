@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Extrai o bloco de uma classe/struct/enum do local/refs/dump.cs.
-#
-#   tools/dumpgrep.sh Projectile            # qualquer namespace
-#   tools/dumpgrep.sh Entity Terraria       # namespace exato
-#   tools/dumpgrep.sh ItemID Terraria.ID | grep -i minishark
 set -euo pipefail
 
 NAME="${1:?uso: dumpgrep.sh <Nome> [Namespace]}"

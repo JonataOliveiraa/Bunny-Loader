@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Compila tools/cheatbridge/bunny/CheatBridge.java -> dex -> header C embutido.
-# Rode quando mudar o CheatBridge.java. Gera:
-#   app/src/main/cpp/menu/CheatBridgeDex.h  (bytes do classes.dex)
-#
-#   tools/build-cheatbridge-dex.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -21,8 +16,6 @@ cygpath() {
 SRC="app/src/main/java/bunny/TranslationCatalog.java app/src/main/java/bunny/MenuLocalization.java tools/cheatbridge/bunny/CheatBridge.java tools/cheatbridge/bunny/CheatData.java tools/cheatbridge/bunny/DevTools.java"
 OUT=".cheatbridge"
 
-# -encoding UTF-8: sem ele o javac le o fonte na pagina de codigo do Windows e
-# "Poções" sai "PoÃ§Ãµes" no menu.
 echo "==> javac"
 rm -rf "$OUT"; mkdir -p "$OUT/classes"
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -nowarn -encoding UTF-8 \
