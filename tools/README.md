@@ -74,7 +74,7 @@ on the Play Console. What `-Pbl.play=true` changes, compared with the APK:
   certificate and the official key is one (`CN=Android Debug`).
 - The **target SDK** is 36, which Play requires. The APK stays on 34.
 - `dotnet/`, `mods/` and `sprites/` go to the install-time **asset pack**
-  `play_assets`, because the base module has a 200 MB limit. The app reads them
+  `play_assets` (the `play/` module), because the base module has a 200 MB limit. The app reads them
   through `AssetManager`, which sees the pack. Unity's `bin/Data` has to stay in
   the base APK.
 

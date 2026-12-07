@@ -23,7 +23,7 @@ build/
 *.jks
 keystore.properties
 keystore-play.properties
-play_assets/src/main/assets/
+play/src/main/assets/
 
 # --- Bunny Loader ---
 # Dumps do jogo: gerados localmente, NUNCA versionados.

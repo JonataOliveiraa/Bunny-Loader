@@ -22,7 +22,7 @@ val benchBuild = (project.findProperty("bl.bench") as String?)?.toBoolean() ?: f
 val playBuild = (project.findProperty("bl.play") as String?)?.toBoolean() ?: false
 val baseAssets = layout.buildDirectory.dir(if (playBuild) "generated/blAssetsPlay" else "generated/blAssets")
 val movableAssets: Provider<Directory> =
-    if (playBuild) layout.dir(provider { rootProject.file("play_assets/src/main/assets") }) else baseAssets
+    if (playBuild) layout.dir(provider { rootProject.file("play/src/main/assets") }) else baseAssets
 
 val discordSdk = file("libs/discord_partner_sdk.aar")
 val discordAppId = (project.findProperty("bl.discordAppId") as String?)?.trim()?.toLongOrNull() ?: 0L
@@ -169,7 +169,7 @@ android {
     // uma segunda fonte: samples/ continua sendo a verdade, e o que o app lista
     // é exatamente o que o motor carrega.
     sourceSets["main"].assets.srcDir(baseAssets)
-    if (playBuild) assetPacks += ":play_assets"
+    if (playBuild) assetPacks += ":play"
     // A libmonosgen e as libs nativas da BCL, tiradas do pacote do NuGet (ver
     // fetchMonoRuntime, lá embaixo).
     if (csharpEnabled) sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/monoJniLibs"))
@@ -488,7 +488,7 @@ if (csharpEnabled) {
         .configureEach { dependsOn(syncMonoJniLibs) }
 }
 if (playBuild) {
-    project(":play_assets").tasks.configureEach {
+    project(":play").tasks.configureEach {
         dependsOn(syncSampleMods, syncSprites)
         if (csharpEnabled) dependsOn(syncDotnetAssets)
     }
