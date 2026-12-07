@@ -3,9 +3,6 @@ using log4net;
 using Terraria;
 using Terraria.ModLoader;
 
-// Roda o CompilerBench dentro do mundo, depois do benchcs (quadro 120) e do
-// benchjs (quadro 400), na thread do jogo: o jogo para enquanto compila, e a
-// conta sai limpa. Loga "compile ..." e avisa no chat.
 public sealed class CompileBench : Mod
 {
     static ILog log = null!;

@@ -76,8 +76,6 @@ internal static class FrameSkipSetting
         catch (Exception e) { ItemHooks.Report("FrameSkipSetting (save)", e); }
     }
 
-    // TODO: a stall longer than 0.25 s is never caught up in any mode; Game.UnityUpdate resets its clock natively.
-    // TODO: Off and On were only measured on MuMu (60 Hz); check them on a phone with a 90/120 Hz screen (highFrameRate path).
     static void Apply(FrameSkipOption mode)
     {
         Mode = mode;
@@ -93,7 +91,6 @@ internal static class FrameSkipSetting
         else Microsoft.Xna.Framework.On_Game.UnityUpdate -= ForceVariableUpdate;
     }
 
-    // TODO: the once-per-second fps check inside orig can still turn variable mode off for one frame (56-62 updates/s), dropping that frame's backlog.
     static void ForceVariableUpdate(Microsoft.Xna.Framework.On_Game.orig_UnityUpdate orig, Microsoft.Xna.Framework.Game self, float elapsedTime)
     {
         self.updateModeVariable = true;

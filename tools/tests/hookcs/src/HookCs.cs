@@ -53,8 +53,6 @@ public sealed class HookCs : Mod
 
     static string V(Vector2 v) => $"({v.X}, {v.Y})";
 
-    // ---- chamadas ao jogo (sem hook) ----
-
     static void Calls()
     {
         Check("struct layouts match the game", () =>
@@ -151,8 +149,6 @@ public sealed class HookCs : Mod
             item.SetDefaults(98, default);
             return item.type == 98 && item.useTime > 0 && item.damage > 0 ? null : $"type={item.type} useTime={item.useTime} damage={item.damage}";
         });
-        // No menu o getter do Main.myPlayer do celular lanca NullReferenceException
-        // (o jogador local ainda nao existe): uma excecao gerida do jogo.
         Check("game exception becomes GameException: Main.myPlayer in the menu", () =>
         {
             try
@@ -166,8 +162,6 @@ public sealed class HookCs : Mod
                 return null;
             }
         });
-        // Caminho rapido (sem a transicao de GC): a matematica do XNA. O
-        // Matrix.Lerp(Matrix, Matrix, float) do jogo lanca NotImplementedException.
         Check("fast path: game exception still becomes GameException: Matrix.Lerp", () =>
         {
             try
@@ -200,8 +194,6 @@ public sealed class HookCs : Mod
             return a.HasValue && !b.HasValue && back == 1.5f ? null : "conversion";
         });
     }
-
-    // ---- hooks ----
 
     static void Hooks()
     {
@@ -241,7 +233,6 @@ public sealed class HookCs : Mod
             var b = new Vector2(3, 4);
             Vector2.Dot(ref a, ref b, out float d);
             On_Vector2.Dot_refVector2_refVector2_outfloat -= h;
-            // (10*3 + 2*4) * 2 = 76
             return Near(a.X, 10) && Near(d, 76) ? null : $"a.X={a.X} d={d}";
         });
         Check("hook Nullable<Vector3> arg + out Matrix: On_Matrix.CreateBillboard", () =>
@@ -303,7 +294,6 @@ public sealed class HookCs : Mod
             On_Rectangle.Intersects_Rectangle -= h;
             return forced && !normal ? null : $"forced={forced} normal={normal}";
         });
-        // O Matrix.Lerp(Matrix, Matrix, float) do jogo lanca NotImplementedException.
         Check("hook big by-value arg + float + x8 return: On_Matrix.Multiply_Matrix_float", () =>
         {
             On_Matrix.hook_Multiply_Matrix_float h = (orig, m, factor) =>
@@ -355,8 +345,6 @@ public sealed class HookCs : Mod
             On_MathHelper.Hermite -= h;
             return Near(got, baseV) ? null : $"base={baseV} got={got}";
         });
-        // Collision.CanHit(null, null): o jogo le source.position e lanca
-        // NullReferenceException (gerida, pegavel).
         Check("game exception inside orig reaches the hook: On_Collision.CanHit_Entity_Entity", () =>
         {
             bool caught = false;
@@ -371,8 +359,6 @@ public sealed class HookCs : Mod
             return caught && r ? null : $"caught={caught} r={r}";
         });
     }
-
-    // ---- chamadas do proprio jogo ----
 
     static void CountSetDefaults(On_Item.orig_SetDefaults orig, Item self, int type, Terraria.GameContent.Items.ItemVariant variant)
     {

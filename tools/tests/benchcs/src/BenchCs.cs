@@ -10,9 +10,6 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 
-// Os mesmos casos do tools/tests/benchjs, com os mesmos nomes. Mede no quadro
-// 120 dentro do mundo (o benchjs no 400): 3 rodadas de cada caso, mediana,
-// menos o laco vazio. Loga "bench cs <caso>: <valor> <unidade>".
 public sealed unsafe class BenchCs : Mod
 {
     static ILog log = null!;
@@ -42,9 +39,6 @@ public sealed unsafe class BenchCs : Mod
 
     static double Seconds(long ticks) => ticks / (double)Stopwatch.Frequency;
 
-    // ns por iteracao: `loop(n)` roda o caso n vezes por dentro (uma chamada
-    // de delegate por rodada, nao por iteracao: no MuMu ela custa ~1 us).
-    // Mediana das rodadas, menos o laco vazio.
     static double PerOp(Func<int, long> loop, int n, double empty)
     {
         sink += loop(16);
@@ -59,7 +53,6 @@ public sealed unsafe class BenchCs : Mod
         return Math.Max(0, runs[Rounds / 2] - empty);
     }
 
-    // Tempo total de um trabalho inteiro (calculo puro), em microssegundos.
     static double Total(Action work)
     {
         work();
@@ -88,7 +81,6 @@ public sealed unsafe class BenchCs : Mod
         double empty = PerOp(n => { long s = 0; for (int k = 0; k < n; k++) s += k; return s; }, N, 0);
         Report("empty loop", empty, "ns/op");
 
-        // ---- calculo puro ----
         Report("compute: int loop 1M", Total(() =>
         {
             long s = 0;
@@ -131,7 +123,6 @@ public sealed unsafe class BenchCs : Mod
             sink += last!.B;
         }), "us");
 
-        // ---- campos e estaticos ----
         Report("field: p.head", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { s += p.head; } return s + (long)f; }, N, empty), "ns/op");
         Report("field: p.position.X", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { f += p.position.X; } return s + (long)f; }, N, empty), "ns/op");
         Report("field write: p.statLife = p.statLife", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { p.statLife = p.statLife; } return s + (long)f; }, N, empty), "ns/op");
@@ -141,7 +132,6 @@ public sealed unsafe class BenchCs : Mod
         Report("array: p.inventory[p.selectedItem].type", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { s += p.inventory[p.selectedItem].type; } return s + (long)f; }, N, empty), "ns/op");
         Report("array: ItemID.Sets.Deprecated[5]", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { s += ItemID.Sets.Deprecated[5] ? 1 : 0; } return s + (long)f; }, N, empty), "ns/op");
 
-        // ---- chamadas ----
         Vector2 a = new(1, 2), b = new(4, 6);
         Matrix m1 = Matrix.CreateScale(2f), m2 = Matrix.CreateScale(3f);
         Report("call: WorldGen.InWorld(int, int, int)", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { s += WorldGen.InWorld(100 + (k & 7), 100, 0) ? 1 : 0; } return s + (long)f; }, N, empty), "ns/op");
@@ -154,22 +144,16 @@ public sealed unsafe class BenchCs : Mod
         Report("struct: new Vector2(1, 2)", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { f += new Vector2(k, 2).X; } return s + (long)f; }, N, empty), "ns/op");
         Report("struct: new Color(1, 2, 3)", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { s += new Color(k & 255, 2, 3).R; } return s + (long)f; }, N, empty), "ns/op");
 
-        // A mesma chamada sem o CallFrame e sem a guarda de excecao, direto
-        // pelo ponteiro: o custo da protecao.
         MethodRef inWorld = default;
         GameInterop.Method(ref inWorld, WorldGen.Class, "bool InWorld(int x, int y, int fluff)", new[] { -1, -1, -1, -1 });
         var fn = (delegate* unmanaged<int, int, int, nint, byte>)inWorld.Fn;
         nint info = inWorld.Info;
         Report("call: InWorld direct (no guard, C# only)", PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { s += fn(100 + (k & 7), 100, 0, info); } return s + (long)f; }, N, empty), "ns/op");
 
-        // A mesma chamada sem a transicao de GC do Mono (a thread segue
-        // "rodando C#" dentro do jogo) e uma funcao nativa vazia: separam o
-        // custo da transicao do custo do metodo.
         var fnFast = (delegate* unmanaged[SuppressGCTransition]<int, int, int, nint, byte>)inWorld.Fn;
         Report("call: InWorld direct, no GC transition (C# only)", PerOp(n => { long s = 0; for (int k = 0; k < n; k++) { s += fnFast(100 + (k & 7), 100, 0, info); } return s; }, N, empty), "ns/op");
         Report("native: empty native call (C# only)", PerOp(n => { long s = 0; for (int k = 0; k < n; k++) { s += BunnyLoader.Interop.GameInterop.NativeNoOp(); } return s; }, N, empty), "ns/op");
 
-        // ---- hook: o custo de passar por um hook que so chama o orig ----
         double plain = PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { f += MathHelper.Max(k, 3f); } return s + (long)f; }, N, empty);
         On_MathHelper.hook_Max pass = (orig, x, y) => orig(x, y);
         On_MathHelper.Max += pass;
@@ -179,7 +163,6 @@ public sealed unsafe class BenchCs : Mod
         Report("hook: call through pass-through hook", hooked, "ns/op");
         Report("hook: overhead per call", Math.Max(0, hooked - plain), "ns/op");
 
-        // ref/out: o mesmo, num metodo com ref e out (so C#: o benchjs nao tem).
         var q1 = new Quaternion { X = 1, Y = 2, Z = 3, W = 4 };
         var q2 = new Quaternion { X = 5, Y = 6, Z = 7, W = 8 };
         double refPlain = PerOp(n => { long s = 0; float f = 0; for (int k = 0; k < n; k++) { Quaternion.Dot(ref q1, ref q2, out float d); f += d; } return s + (long)f; }, N, empty);

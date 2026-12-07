@@ -3,7 +3,6 @@ using Terraria.ModLoader;
 
 namespace CsItems.Content.Items;
 
-// O ExampleItem do ExampleMod do tModLoader (sem receita e pesquisa, que ainda nao tem loader).
 public class ExampleItem : ModItem
 {
     public override void SetStaticDefaults()

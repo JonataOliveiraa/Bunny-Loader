@@ -40,8 +40,6 @@ public sealed class CSharpHello : Mod
             log.Info($"csharphello hook Minishark on managed thread {Environment.CurrentManagedThreadId}");
     }
 
-    // Coletas do SGen enquanto o jogo roda (e o Boehm dele coleta tambem): a
-    // thread do jogo entra e sai do C# pelo hook no meio delas.
     static void GcStress()
     {
         var keep = new List<byte[]>();

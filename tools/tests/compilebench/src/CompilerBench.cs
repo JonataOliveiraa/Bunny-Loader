@@ -9,13 +9,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
 
-// O compilador do C# (Roslyn) medido com mods gerados, do tamanho de um mod
-// comum ate o de um mod enorme. Sem nada do jogo: o CompileBench chama isto
-// no celular, e o mesmo arquivo roda no PC como referencia.
 public static class CompilerBench
 {
-    // Um "pedaco": uma classe com hooks, metodos com LINQ, lambdas, switch,
-    // strings interpoladas e record structs (~140 linhas).
     const int MethodsPerUnit = 7;
 
     public sealed record Tier(string Name, int Files, int UnitsPerFile, bool Tiny = false);
@@ -42,8 +37,6 @@ public static class CompilerBench
             .ToList();
         log($"compile references: {refs.Count} assemblies in {Ms(t0)} ms");
 
-        // A primeira compilacao paga o JIT do proprio Roslyn: e o que cada
-        // instalacao pagaria num processo novo.
         Run(log, Tiers[0], refs, "cold");
         Run(log, Tiers[0], refs, "warm");
         for (int i = 1; i < Tiers.Length; i++) Run(log, Tiers[i], refs, "warm");
@@ -87,9 +80,6 @@ public static class CompilerBench
                     concurrentBuild: true,
                     nullableContextOptions: NullableContextOptions.Enable));
             using var dll = new MemoryStream();
-            // Sem PDB, sem checksum: o padrao (SHA256) passa pela criptografia
-            // do .NET, que no Android depende de Java e falha aqui
-            // ("CS8113: Invalid hash algorithm name").
             var result = compilation.Emit(dll, options: new EmitOptions(pdbChecksumAlgorithm: default(System.Security.Cryptography.HashAlgorithmName)));
             long compile = Ms(t2);
             long rssPeak = ReadStatusKb("VmRSS");
@@ -99,9 +89,6 @@ public static class CompilerBench
             string run = "";
             if (result.Success)
             {
-                // Carregar e rodar o .dll gerado prova que ele funciona. Fora
-                // do jogo (no PC) o BunnyLoader.dll nao esta carregado: falha
-                // aqui, e os tempos de compilacao seguem valendo.
                 long t3 = Stopwatch.GetTimestamp();
                 try
                 {
@@ -130,7 +117,6 @@ public static class CompilerBench
         }
     }
 
-    // VmRSS/VmHWM do processo (Linux/Android), em KB; 0 fora do Linux.
     static long ReadStatusKb(string key)
     {
         try
@@ -145,8 +131,6 @@ public static class CompilerBench
         catch { }
         return 0;
     }
-
-    // ---- os mods gerados ----
 
     static List<(string, string)> Generate(Tier tier)
     {
