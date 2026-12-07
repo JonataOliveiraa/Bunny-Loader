@@ -5,7 +5,7 @@ the repository is badly organized with a map of what it holds today, a compariso
 with fourteen projects that do the same kind of work (IL2CPP, inline hooks, Unity
 mod loaders, tModLoader), a set of rules, and the order in which to apply them.
 
-Status: phases 0 to 6 are done. Phase 7 is a proposal.
+Status: phases 0 to 7 are done, except removing the old worktrees and branches, which waits for an OK.
 
 ## 1. What the repository holds today
 
@@ -384,6 +384,27 @@ notices point to the new folder.
 - Remove the old worktrees and the merged branches (6.5 GB, only with OK).
 - `docs/historico`: raw data goes into `dados/` subfolders by subject, and file names
   become lowercase-kebab, with redirects in the README table.
+
+Done: `.github/workflows/ci.yml` runs three jobs on pushes to `main` and on pull
+requests. `csharp` builds `ProxyGen`, `BunnyLoader.Compiler` and `csbuild`
+(`BunnyLoader` needs the game dump in `local/refs` and stays local). `android` runs
+the Kotlin unit tests with `-Pbl.nativeBuild=false -Pbl.csharp=false`. `python` runs
+the layout check and the `tools/mods` tests. Along the way:
+
+- `tests/Directory.Build.props` turns off transitive project references, so the
+  test packs no longer copy `BunnyLoader.Compiler.dll` next to their own DLL.
+- The C# projects no longer embed the commit hash: `csharp/Directory.Build.props`
+  turns off the revision in `InformationalVersion` and SourceLink for all three.
+  Before, every commit changed `BunnyLoader.Compiler`'s reference assembly, which
+  forced the full compile of the API (7.6 GB of memory, many minutes) and a new
+  AOT key with no code change.
+- Two phase 6 leftovers spelled the old path in pieces: `tests/mp/mp.py` and
+  `tools/mods/csharp_build.py`. `tools/mods/test_publish.py` was failing before
+  this phase because `publish()` now prepares the C# build before packing.
+- `docs/historico`: the eight uppercase names are lowercase, `dados/` has one
+  folder per subject, and the README lists every document plus a table of old
+  names. Links to code removed with JavaScript point at the `js-final` tag on
+  GitHub.
 
 ## 6. Open decisions
 

@@ -258,7 +258,7 @@ throw is not enough to classify a shader as functional.
 
 ## Reference build
 
-The [refs README](../../refs/README.md) identifies the current dump as
+The [refs README](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/refs/README.md) identifies the current dump as
 Terraria **1.4.5.8.6**. The header of
 `terraria1456_assets/src/main/assets/bin/Data/data.unity3d` identifies Unity
 as **2021.3.56f2**. The older hosting documentation covers 1.4.5.6.4; do not
@@ -290,7 +290,7 @@ in the refs README. Revalidate hashes and addresses after any game update.
 
 ### The XNA layer uses Unity objects
 
-The [texture loader](../../app/src/main/cpp/script/api/Texture.cpp) documents
+The [texture loader](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/api/Texture.cpp) documents
 and uses a `UnityEngine.Texture2D` inside the game's texture. The
 `Microsoft.Xna.Framework.Graphics` name does not imply an implementation
 identical to PC Terraria's.
@@ -356,7 +356,7 @@ changing an isolated material modifies every batch.
 
 ### Bunny already has a hook point for scene effects
 
-[SceneEffectLoader](../../app/src/main/csharp/BunnyLoader/Terraria/ModLoader/SceneEffectLoader.cs)
+[SceneEffectLoader](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/csharp/BunnyLoader/Terraria/ModLoader/SceneEffectLoader.cs)
 calls `SpecialVisuals(player, active)` for both active and inactive effects.
 That allows investigating activation and deactivation by biome/event.
 

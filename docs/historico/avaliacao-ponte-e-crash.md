@@ -3,8 +3,8 @@
 Round of 2026-09-23, on MuMu (x86_64 translating ARM through houdini), Terraria
 1.4.5.6.4, `libbunny` built with `-O2` (it also applies to the debug APK:
 checked in `compile_commands.json`). Raw data in
-[`dados/2026-09-23/`](dados/2026-09-23/); tools in
-[`tools/bench`](../../tools/bench), [`tools/crash-trials`](../../tools/crash-trials)
+[`dados/avaliacao-ponte-e-crash/`](dados/avaliacao-ponte-e-crash/); tools in
+[`tools/bench`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/bench), [`tools/crash-trials`](../../tools/crash-trials)
 and [`tools/disasm`](../../tools/disasm).
 
 > **MuMu is not the device.** Everything here runs translated from ARM, and
@@ -17,7 +17,7 @@ and [`tools/disasm`](../../tools/disasm).
 
 ### How it was measured
 
-[`tools/bench`](../../tools/bench) is a mod: on the player's first update
+[`tools/bench`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/bench) is a mod: on the player's first update
 inside the world, on the game thread, it runs each operation 20,000 times
 (best of 3) and subtracts an empty loop. The hook's cost is (call with a hook)
 − (the same call without a hook), measured before and after installing hooks
@@ -122,7 +122,7 @@ Hermes, not for boundary speed.
 > **Update (2026-09-24): cause found and fixed** — a dangling reference in the
 > hooks' `original()` (`script/bridge/JsHook.cpp`): with nested hooks on the
 > same thread, the result was written to already-freed memory. See
-> [`PONTE-OTIMIZACAO.md`](PONTE-OTIMIZACAO.md), step 2 (0 crashes in 10 rounds
+> [`ponte-otimizacao.md`](ponte-otimizacao.md), step 2 (0 crashes in 10 rounds
 > after the fix). `JsSuspend`, which I had pointed at, was innocent. The text
 > below is the investigation as it stood before that.
 
@@ -153,13 +153,13 @@ libc's string routines, which helped find the function.
 In two crashes, two different threads fell at the same point:
 
 1. **Main thread**, inside our hook
-   ([`bunny_crash1-logcat.txt`](dados/2026-09-23/bunny_crash1-logcat.txt)):
+   ([`bunny_crash1-logcat.txt`](dados/avaliacao-ponte-e-crash/bunny_crash1-logcat.txt)):
    `Main.Draw` → JS hook on `Main.DoDraw` → `JS_Call` → `original()` →
    `callRaw` → `Main.DoDraw` → `DrawMenu` → `GUIStatusMenu.Draw` →
    `GameTipsDisplay.AddNewTip` → `LanguageManager.RandomFromCategories` →
    `Dictionary.get_Keys` → `ClassInit` → **fails**.
 2. **The game's own world generation thread**, with no frame of ours
-   ([`cfgD_crash1-logcat.txt`](dados/2026-09-23/cfgD_crash1-logcat.txt)):
+   ([`cfgD_crash1-logcat.txt`](dados/avaliacao-ponte-e-crash/cfgD_crash1-logcat.txt)):
    `WorldGen.worldGenCallback` → `GenerateWorld` → the dungeon step →
    `DungeonCrawler.SetupDungeonData` → `new DungeonData` → `ClassInit` →
    **fails**.
@@ -189,7 +189,7 @@ the example mods) never fell.
 > with `TaskStop`, but the script's `bash` survived and kept creating worlds.
 > Of the 8 attempts, one gave TIMEOUT because the worlds were deleted in the
 > middle of it; the other 7 count
-> ([`tentativas-cfgE.txt`](dados/2026-09-23/tentativas-cfgE.txt)). To really
+> ([`tentativas-cfgE.txt`](dados/avaliacao-ponte-e-crash/tentativas-cfgE.txt)). To really
 > stop the script: kill its `bash.exe` (`Stop-Process`).
 
 ### What was ruled out

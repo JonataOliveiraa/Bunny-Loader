@@ -89,9 +89,9 @@ The mods in [`samples/`](../../../samples) are complete examples:
 
 | Mod | What it shows |
 |---|---|
-| [`DobroDeDano`](../../../samples/DobroDeDano) | The smallest mod that does something: a hook on `Item.SetDefaults`. |
-| [`VidaCheia`](../../../samples/VidaCheia), [`SemQueda`](../../../samples/SemQueda) | A hook on `Player.Update`, changing the player's fields. |
-| [`HelloMod`](../../../samples/HelloMod) | A faster Minishark; the comment at the top documents the whole API. |
+| [`DobroDeDano`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/samples/DobroDeDano) | The smallest mod that does something: a hook on `Item.SetDefaults`. |
+| [`VidaCheia`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/samples/VidaCheia), [`SemQueda`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/samples/SemQueda) | A hook on `Player.Update`, changing the player's fields. |
+| [`HelloMod`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/samples/HelloMod) | A faster Minishark; the comment at the top documents the whole API. |
 | [`ExampleMod`](../../../samples/ExampleMod) | tModLoader's `ExampleMod`, ported: dozens of items, projectiles, NPCs, a town NPC, a boss, tiles, buffs, recipes, localization, sound, music and screen effects. |
 
 ---

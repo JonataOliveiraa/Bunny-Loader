@@ -26,7 +26,7 @@ bridge keeps finding things by name.
 
 ## The objects the mod sees
 
-[`Bindings.cpp`](../../app/src/main/cpp/script/bridge/Bindings.cpp) defines
+[`Bindings.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Bindings.cpp) defines
 six kinds of JS object, each with a QuickJS exotic *getter/setter* (the
 function that answers **any** property name):
 
@@ -63,7 +63,7 @@ does not reach (a compiler-generated name, for example).
 `self.statLife` in a `Player.Update` hook runs every frame. Resolving the name
 from scratch every time (turning the atom into text, scanning `Player`'s
 hundreds of fields with `strcmp`, walking up the class hierarchy, asking for
-the type) is expensive. [`Members.cpp`](../../app/src/main/cpp/script/bridge/Members.cpp)
+the type) is expensive. [`Members.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Members.cpp)
 resolves **once** per `(class, name)` and stores:
 
 - the key is the **`JSAtom`**, not the text: QuickJS has already interned the
@@ -122,7 +122,7 @@ member, once.
 
 ## Reading and writing: the type system
 
-[`Value.cpp`](../../app/src/main/cpp/script/bridge/Value.cpp) is the **only**
+[`Value.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Value.cpp) is the **only**
 place that touches the game's memory to read or write a value. Before, each
 contact point (instance field, static, array element, argument, return value,
 hook argument) had its own type `if`, and the six copies diverged: an enum
@@ -176,7 +176,7 @@ indexer falls back to the game's `get_Item`/`set_Item`.
 
 ## Calling a game method
 
-[`Invoke.cpp`](../../app/src/main/cpp/script/bridge/Invoke.cpp) has two
+[`Invoke.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Invoke.cpp) has two
 paths:
 
 1. **Direct call** (the normal one): it fills the registers using the same ABI
@@ -239,7 +239,7 @@ inside the C++ one without RTTI, the bridge reads the `type_info` from the
 `__cxa_exception` header, whose position changes with the libc++abi version
 (−88 in libil2cpp's, which is NDK r21's; −80 in newer ones): each candidate is
 only read if `dladdr` says it points into a library. Test:
-[`tools/tests/gameexceptions`](../../tools/tests/gameexceptions).
+[`tools/tests/gameexceptions`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/gameexceptions).
 
 A `GameMethod` is created once per `MethodInfo` and reused:
 `obj['signature']` every frame returns the same object (before, building a new
@@ -254,7 +254,7 @@ pointer would dangle.
 
 ### The anchor: `Roots`
 
-[`Roots.cpp`](../../app/src/main/cpp/script/bridge/Roots.cpp) keeps blocks of
+[`Roots.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Roots.cpp) keeps blocks of
 4096 pointers allocated with `il2cpp_gc_alloc_fixed`: memory the collector
 **scans as a root**, but does not collect. Anchoring an object is writing the
 pointer into a free slot; releasing it is zeroing the slot. Before, it was one
@@ -266,7 +266,7 @@ it falls back to `gchandle`.
 
 `Main.player[0]` read twice returns the **same** JS object, and
 `Main.player[0] === self` is `true`, as in C#.
-[`WrapperMap.h`](../../app/src/main/cpp/script/bridge/WrapperMap.h) is a
+[`WrapperMap.h`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/WrapperMap.h) is a
 pointer → wrapper map with open addressing (linear probing, backward-shift
 deletion), with no allocation per entry.
 
@@ -280,19 +280,19 @@ deletion), with no allocation per entry.
 - The `Pinned` records (one per wrapper) come from a free list, reused.
 
 The map has its own *fuzz* test against `std::unordered_map`
-([`tools/tests/wrappermap`](../../tools/tests/wrappermap), 9 million
+([`tools/tests/wrappermap`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/wrappermap), 9 million
 operations, with a negative control).
 
 QuickJS freeing right away is one of the reasons not to switch engines: V8
 only frees wrappers when its collector runs, and the anchors would pile up
-between collections (see [history](AVALIACAO-PONTE-E-CRASH.md#would-v8-be-worse)).
+between collections (see [history](avaliacao-ponte-e-crash.md#would-v8-be-worse)).
 
 ## Fields and methods the mod adds to the game
 
 In IL2CPP an object's size and each field's position are baked into the
 binary, and all compiled code reads by fixed position: a real field cannot be
 added to `Item`.
-[`ExtraFields.cpp`](../../app/src/main/cpp/script/bridge/ExtraFields.cpp)
+[`ExtraFields.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/ExtraFields.cpp)
 keeps the mod fields (`bl.defineField(Terraria.Item, 'ModItem')`) in a side
 table, indexed by the object, with a **weak reference**
 (`il2cpp_gchandle_new_weakref`): the table does not hold the object, and when
@@ -306,7 +306,7 @@ mod's.
 
 ## `Ref`: `ref` and `out`
 
-[`Ref.cpp`](../../app/src/main/cpp/script/bridge/Ref.cpp): an object with
+[`Ref.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Ref.cpp): an object with
 `.value`. In a hook, the `Ref` arrives **bound** to the address of the
 caller's variable (reading reads the variable, writing changes what the game
 will use) and **comes loose** when the callback returns (it keeps the last
@@ -334,5 +334,5 @@ The full usage is in [guide 2](mods-js/02-ref-e-out.md).
 ## Where each cost number comes from
 
 The bridge's measurements, step by step, are in the
-[optimization history](PONTE-OTIMIZACAO.md); the practical
+[optimization history](ponte-otimizacao.md); the practical
 summary for mod authors is in the [cost guide](mods-js/03-custo-e-desempenho.md).

@@ -1,7 +1,7 @@
 # Architecture decision: how to put Bunny Loader inside Terraria
 
 Status: **open**. Written after Phase 1 ran into PairIP.
-Technical reference: [UNITY-HOSTING.md](UNITY-HOSTING.md).
+Technical reference: [unity-hosting.md](unity-hosting.md).
 
 ---
 

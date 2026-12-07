@@ -3,7 +3,7 @@
 Round of 2026-09-30, on a Galaxy A15 5G (SM-A156M, Android 16, One UI, 90/60 Hz
 screen), Terraria 1.4.5.8.6. The game stayed at **a fixed 45 fps** in Bunny
 Loader (30 to 35 with zoom) and at 60 in TL Pro, on the same device. Tools:
-[`tools/tests/frametime`](../../tools/tests/frametime),
+[`tools/tests/frametime`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/frametime),
 [`tools/bisect`](../../tools/bisect) and adb over ZeroTier.
 
 ## What it was not

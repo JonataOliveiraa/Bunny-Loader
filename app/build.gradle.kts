@@ -367,6 +367,7 @@ val buildBunnyLoaderCs by tasks.registering(Exec::class) {
     inputs.files(fileTree(source) { exclude("bin/**", "obj/**") })
     inputs.files(fileTree(rootProject.file("csharp/ProxyGen")) { exclude("bin/**", "obj/**") })
     inputs.files(fileTree(rootProject.file("csharp/BunnyLoader.Compiler")) { exclude("bin/**", "obj/**") })
+    inputs.files(rootProject.file("csharp/Directory.Build.props"))
     inputs.files(rootProject.file("local/refs/DummyDll/Assembly-CSharp.dll"))
     outputs.dir(out)
     commandLine(

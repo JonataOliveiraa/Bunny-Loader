@@ -43,7 +43,7 @@ anything else.
 
 ## How much each thing costs
 
-Measured with [`tools/bench`](../../../tools/bench), on the MuMu emulator (which
+Measured with [`tools/bench`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/bench), on the MuMu emulator (which
 runs the game's ARM code translated to x86), in nanoseconds (ns; 1 ms =
 1,000,000 ns), above the cost of an empty JS loop:
 
@@ -72,7 +72,7 @@ runs the game's ARM code translated to x86), in nanoseconds (ns; 1 ms =
 > struct view, the same as ~5.
 
 With the game running (the world open, the screen drawing),
-[`tools/tests/opcost`](../../../tools/tests/opcost) measured other values for
+[`tools/tests/opcost`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/opcost) measured other values for
 what per-frame hooks usually do, also on MuMu. The most expensive:
 
 | Operation | ns | Instead |
@@ -337,7 +337,7 @@ Terraria.NPC['void AI()'].hook((original, npc) => {
 });
 ```
 
-To measure the bridge itself, the [`tools/bench`](../../../tools/bench) mod runs
+To measure the bridge itself, the [`tools/bench`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/bench) mod runs
 each operation 20 thousand times, takes the best of 7 and subtracts the empty
 loop; this guide's results came from it. The emulator varies a lot between
 runs (up to 70%): always compare by **alternating** the versions (before,

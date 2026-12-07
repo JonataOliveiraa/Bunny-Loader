@@ -89,7 +89,7 @@ whole group.
 
 ## Wings glowmask
 
-The [WingsGlowmask example](../../../samples/ExampleMod/content/Common/Players/WingsGlowmask.js)
+The [WingsGlowmask example](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/samples/ExampleMod/content/Common/Players/WingsGlowmask.js)
 implements a texture and color per slot, a position next to the wings, the
 animation frame and the `cWings` shader. Register the data with content
 ready, for example in the mod's `PostSetupContent`:
@@ -144,4 +144,4 @@ drawing, registration and the ordering shared with ModPlayer. `Between`,
 `Multiple`, `Transformation`, `IsHeadLayer` and drawing the minimap icon are
 not implemented.
 
-Tests and results: [PlayerDrawLayer suite](../../../tools/tests/playerdrawlayers/README.md).
+Tests and results: [PlayerDrawLayer suite](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/playerdrawlayers/README.md).

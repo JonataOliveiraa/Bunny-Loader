@@ -20,7 +20,7 @@ The classes that ship in the Terraria APK do NOT work: PairIP encrypts the
 string constants of the whole app, including inside the Unity classes — for
 example `UnityPlayer.getNaturalOrientation()` reads a string that should be
 `"window"` and gets `null`, blowing up in `getSystemService(null)`. That is
-what took down Phase 1. See `docs/historico/UNITY-HOSTING.md`.
+what took down Phase 1. See `docs/historico/unity-hosting.md`.
 
 ## Provenance (to reproduce)
 

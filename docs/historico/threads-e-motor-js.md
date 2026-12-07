@@ -45,7 +45,7 @@ throw an error saying so, instead of crashing Unity.
 ## The lock: `JsLock`
 
 Every entry into QuickJS goes through a `JsLock`
-([`script/bridge/ScriptEngine.h`](../../app/src/main/cpp/script/bridge/ScriptEngine.h)):
+([`script/bridge/ScriptEngine.h`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/ScriptEngine.h)):
 the hook dispatcher, mod loading, `bl.onContentReady`, the mod classes'
 native callbacks.
 
@@ -146,7 +146,7 @@ logs (that would be a bug of ours).
 
 The `current_stack_frame` and `stack_top` fields live inside the `JSRuntime`
 struct, which is opaque outside `quickjs.c`. Instead of patching the QuickJS
-clone, [`script/bridge/QuickJsExt.c`](../../app/src/main/cpp/script/bridge/QuickJsExt.c)
+clone, [`script/bridge/QuickJsExt.c`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/QuickJsExt.c)
 does `#include "quickjs.c"` and exposes the **address** of the frame stack and
 access to the native stack top; CMake compiles that file in place of
 `quickjs.c`. Saving and restoring the stack becomes a pointer read and write,
@@ -177,7 +177,7 @@ into the game (`player.GetWeaponDamage(item)`) holds the engine, because the
 method is short and releasing would cost more than the call (a C# property
 went from 4 to 11 ms per 10 thousand calls when it always released).
 
-The [`tools/tests/enginethreads`](../../tools/tests/enginethreads) test
+The [`tools/tests/enginethreads`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/enginethreads) test
 reproduces the extreme case: the game thread sleeps 100 ms on every frame
 inside an `original()`, and the save thread sleeps 1.5 s inside a `ModPlayer`'s
 `SaveData`. With the old rule, 0 frames advanced in 1.5 s; with the new one,
@@ -202,7 +202,7 @@ chooses not to wait:
 Mod music uses both: `UpdateAudio_DecideOnNewMusic` with `'skip'` (the music
 chosen on the previous frame still stands) and `UpdateAudio` with `'original'`
 (the game's fade runs, the mod's skips a frame). The
-[`tools/tests/ifbusy`](../../tools/tests/ifbusy) test holds the engine on a
+[`tools/tests/ifbusy`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/ifbusy) test holds the engine on a
 save thread and checks all three options.
 
 ## The "JS engine busy" warning

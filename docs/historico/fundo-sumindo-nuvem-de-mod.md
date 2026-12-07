@@ -2,12 +2,12 @@
 
 Round of 2026-09-30, on the user's Galaxy A15, with the Example Mod. Sometimes
 the whole surface background vanished and only the sky remained, until the
-game was closed. Tools: [`tools/tests/bgwatch`](../../tools/tests/bgwatch)
-(watches the background), [`tools/tests/cloudforce`](../../tools/tests/cloudforce)
+game was closed. Tools: [`tools/tests/bgwatch`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/bgwatch)
+(watches the background), [`tools/tests/cloudforce`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/cloudforce)
 (forces a mod cloud on screen) and the phone's logcat over ZeroTier. Log
-excerpt: [`dados/2026-09-30/fundo-sumindo-nuvem-de-mod.log`](dados/2026-09-30/fundo-sumindo-nuvem-de-mod.log).
+excerpt: [`dados/fundo-sumindo-nuvem-de-mod/fundo-sumindo-nuvem-de-mod.log`](dados/fundo-sumindo-nuvem-de-mod/fundo-sumindo-nuvem-de-mod.log).
 
-> **Confirmed on 2026-10-10** by [`tools/tests/horizonclouds`](../../tools/tests/horizonclouds),
+> **Confirmed on 2026-10-10** by [`tools/tests/horizonclouds`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/horizonclouds),
 > on MuMu with `NextHorizonRenderer` on: with 13 mod clouds on screen, the
 > three cloud passes close (`CloudsEnd` 3 per frame) and the background draws
 > the 4 layers, as without a mod cloud. Without the mod cloud's mask (the state

@@ -8,18 +8,37 @@ itself; for the current state, the [wiki](https://github.com/JonataOliveiraa/Bun
 
 | Document | What it records |
 |---|---|
-| [UNITY-HOSTING.md](UNITY-HOSTING.md) | What Terraria's `classes.dex` revealed about hosting `UnityPlayer`, and the PairIP wall. |
-| [DECISAO-ARQUITETURA.md](DECISAO-ARQUITETURA.md) | The paths evaluated for putting `libbunny.so` inside the game, and what was measured on each (including the discovery that the hook works on the emulator). The final design was a different one: the game runtime integrated into the app itself (see [Native core](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Native-Core#the-process)). |
-| [AVALIACAO-PONTE-E-CRASH.md](AVALIACAO-PONTE-E-CRASH.md) | The first measurement of the JS → IL2CPP bridge, the comparison with V8, and the hunt for the crash when creating a world. |
-| [PONTE-OTIMIZACAO.md](PONTE-OTIMIZACAO.md) | Optimizing the bridge step by step (roots, identity, method cache, fast index, cheap wrapper), the real cause of the crash when creating a world, and the JS engine's per-thread stack. |
-| [FPS-45-TELA-90HZ.md](FPS-45-TELA-90HZ.md) | The fps stuck at 45 on a 90 Hz screen: Unity's `targetFrameRate` rounding, Samsung's game list (which ignores the manifest) and the target of 61. |
-| [FUNDO-SUMINDO-NUVEM-DE-MOD.md](FUNDO-SUMINDO-NUVEM-DE-MOD.md) | The background that vanished on the phone: the horizon cloud mask (`CloudMasks`) without the mod types, read without checking bounds. **Confirmation on the phone pending.** |
-| [DESEMPENHO-LOADER.md](DESEMPENHO-LOADER.md) | How much the mod loader costs per frame (the fixed cost of entering JS, hooks for methods the class does not write, two-part drawing) and the three optimizations: per-type marks, the `flag` filter and per-frame JS without closures. **Measurement on the phone pending.** |
+| [unity-hosting.md](unity-hosting.md) | What Terraria's `classes.dex` revealed about hosting `UnityPlayer`, and the PairIP wall. |
+| [decisao-arquitetura.md](decisao-arquitetura.md) | The paths evaluated for putting `libbunny.so` inside the game, and what was measured on each (including the discovery that the hook works on the emulator). The final design was a different one: the game runtime integrated into the app itself (see [Native core](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Native-Core#the-process)). |
+| [avaliacao-ponte-e-crash.md](avaliacao-ponte-e-crash.md) | The first measurement of the JS → IL2CPP bridge, the comparison with V8, and the hunt for the crash when creating a world. |
+| [ponte-otimizacao.md](ponte-otimizacao.md) | Optimizing the bridge step by step (roots, identity, method cache, fast index, cheap wrapper), the real cause of the crash when creating a world, and the JS engine's per-thread stack. |
+| [fps-45-tela-90hz.md](fps-45-tela-90hz.md) | The fps stuck at 45 on a 90 Hz screen: Unity's `targetFrameRate` rounding, Samsung's game list (which ignores the manifest) and the target of 61. |
+| [fundo-sumindo-nuvem-de-mod.md](fundo-sumindo-nuvem-de-mod.md) | The background that vanished on the phone: the horizon cloud mask (`CloudMasks`) without the mod types, read without checking bounds. **Confirmation on the phone pending.** |
+| [desempenho-loader.md](desempenho-loader.md) | How much the mod loader costs per frame (the fixed cost of entering JS, hooks for methods the class does not write, two-part drawing) and the three optimizations: per-type marks, the `flag` filter and per-frame JS without closures. **Measurement on the phone pending.** |
 | [pesquisa-shaders.md](pesquisa-shaders.md) | Static analysis of how the mobile game loads and uses shaders, before the screen effects existed (2026-10-03). |
-| [plano-genericos.md](plano-genericos.md) | The plan for calling and hooking the game's generic methods from C# (IL2CPP shared and value-type instances), then writing by hand the texture methods the phone lacks (`SetData(Color[])`, `GetData`, `FromStream`). |
+| [travamento-save-do-mapa.md](travamento-save-do-mapa.md) | The game freezing when entering the world: the map save hook held `LockObject` outside each chunk's lock, inverting the lock order with the game thread. |
+
+## Plans
+
+Each plan keeps its status line as it was when the work closed.
+
+| Document | What it records |
+|---|---|
+| [plano-final-examplemod.md](plano-final-examplemod.md) | Closing the ExampleMod port, the town attack drawing and `ModInvasion`. |
+| [examplemod-tml-split.md](examplemod-tml-split.md) | tModLoader's `ExampleMod` files the sample did not have yet, split into the C1–C5 groups. |
+| [examplemod-codex-report.md](examplemod-codex-report.md) | What the port of groups C1–C5 added to the API and how each group was validated. |
+| [plano-multijogador.md](plano-multijogador.md) | The multiplayer test plan, run on two MuMus: what was built, the 47 runs and the eight loader bugs fixed. |
+| [plano-subworld.md](plano-subworld.md) | Dimensions (subworlds) for C# mods with Bunny Loader's own API, from the PC source and the phone dump. |
+| [plano-catalogo-csharp.md](plano-catalogo-csharp.md) | The online catalog moving to the C# mods repository: store layout, featured pages and install. |
+| [plano-mod-compilado.md](plano-mod-compilado.md) | Compiled mod packages after tModLoader's `.tmod`: no sources in the package and no way back to an editable mod in the app. |
+| [plano-genericos.md](plano-genericos.md) | Calling and hooking the game's generic methods from C# (IL2CPP shared and value-type instances), then writing by hand the texture methods the phone lacks (`SetData(Color[])`, `GetData`, `FromStream`). |
 | [plano-primitivas.md](plano-primitivas.md) | `DrawUserPrimitives`, `BasicEffect` and vertex buffers over the game's `DrawGeometry`: what the phone has, the proof, phase 1 (vertex shader on the CPU) and the GPU and render-target phases left. |
+| [plano-mojoshader.md](plano-mojoshader.md) | Compiled effects (`.fxc`) through MojoShader, so effects from tModLoader mods load as they are. |
+| [plano-lacunas-fna.md](plano-lacunas-fna.md) | The small FNA gaps (struct equality, missing methods, FNA code in C#) and the `SpriteBatch` matrix. |
 | [inventario-fna.md](inventario-fna.md) | Generated by `tools/docs/FnaInventory`: every public FNA type against the mobile game's XNA and what BL exposes, with the kind of work each needs (copy, over the game, new native code, out). |
-| [TRAVAMENTO-SAVE-DO-MAPA.md](TRAVAMENTO-SAVE-DO-MAPA.md) | The game freezing when entering the world: the map save hook held `LockObject` outside each chunk's lock, inverting the lock order with the game thread. |
+| [plano-super-graphics.md](plano-super-graphics.md) | The Super Graphics mod (light, water, sky) built only on the public API. |
+| [plano-wiki.md](plano-wiki.md) | Moving every guide into the GitHub wiki, with code and in-game cutouts. |
+| [plano-organizacao.md](plano-organizacao.md) | The repository organization: the map of what it held, the comparison with similar projects, the rules and the phases that applied them. |
 
 ## The JavaScript engine
 
@@ -36,5 +55,34 @@ API took over; the last version with it is the `js-final` tag (and the
 | [compatibilidade-tmodloader-desenho-banners.md](compatibilidade-tmodloader-desenho-banners.md) | The tModLoader contracts for item drawing, `CloneDefaults` and banners, as analyzed and built in the JS loaders (2026-10-08). |
 | [plano-csharp.md](plano-csharp.md) | The plan that moved every loader to C# and removed JavaScript, phase by phase, with what each phase delivered. What is left is in [Migrating from 0.3](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Migrating-From-0.3#what-is-left-of-the-migration). |
 
-The raw data (crash logs, attempts, benchmark rounds) is in
-[`dados/`](dados/).
+## Raw data
+
+The raw data (crash logs, attempts, benchmark rounds) is in [`dados/`](dados/),
+one folder per subject:
+
+| Folder | Cited by |
+|---|---|
+| [`dados/avaliacao-ponte-e-crash/`](dados/avaliacao-ponte-e-crash/) | [avaliacao-ponte-e-crash.md](avaliacao-ponte-e-crash.md) |
+| [`dados/ponte-otimizacao/`](dados/ponte-otimizacao/) | [ponte-otimizacao.md](ponte-otimizacao.md) |
+| [`dados/desempenho-loader/`](dados/desempenho-loader/) | [desempenho-loader.md](desempenho-loader.md) |
+| [`dados/fundo-sumindo-nuvem-de-mod/`](dados/fundo-sumindo-nuvem-de-mod/) | [fundo-sumindo-nuvem-de-mod.md](fundo-sumindo-nuvem-de-mod.md) |
+| [`dados/soundasync/`](dados/soundasync/resultados.md) | [`tests/perf/soundasync`](../../tests/perf/soundasync/README.md) |
+
+## Old names
+
+Links written before the names became lowercase point here:
+
+| Old name | Now |
+|---|---|
+| `AVALIACAO-PONTE-E-CRASH.md` | [avaliacao-ponte-e-crash.md](avaliacao-ponte-e-crash.md) |
+| `DECISAO-ARQUITETURA.md` | [decisao-arquitetura.md](decisao-arquitetura.md) |
+| `DESEMPENHO-LOADER.md` | [desempenho-loader.md](desempenho-loader.md) |
+| `FPS-45-TELA-90HZ.md` | [fps-45-tela-90hz.md](fps-45-tela-90hz.md) |
+| `FUNDO-SUMINDO-NUVEM-DE-MOD.md` | [fundo-sumindo-nuvem-de-mod.md](fundo-sumindo-nuvem-de-mod.md) |
+| `PONTE-OTIMIZACAO.md` | [ponte-otimizacao.md](ponte-otimizacao.md) |
+| `TRAVAMENTO-SAVE-DO-MAPA.md` | [travamento-save-do-mapa.md](travamento-save-do-mapa.md) |
+| `UNITY-HOSTING.md` | [unity-hosting.md](unity-hosting.md) |
+| `dados/2026-09-23/` | [`dados/avaliacao-ponte-e-crash/`](dados/avaliacao-ponte-e-crash/) |
+| `dados/2026-09-30/` | [`dados/fundo-sumindo-nuvem-de-mod/`](dados/fundo-sumindo-nuvem-de-mod/) |
+| `dados/otimizacao/` | [`dados/ponte-otimizacao/`](dados/ponte-otimizacao/) |
+| `dados/soundasync-resultados.md` | [`dados/soundasync/resultados.md`](dados/soundasync/resultados.md) |

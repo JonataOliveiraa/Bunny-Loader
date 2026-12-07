@@ -1,6 +1,6 @@
 # ModItem combat
 
-This is the first step of the [expansion plan](../../../tools/tests/moditemhooks/PLANO.md). Bunny Loader's API receives `item` explicitly as the first argument. The mutable references are `Ref` objects, changed through `.value`.
+This is the first step of the [expansion plan](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/moditemhooks/PLANO.md). Bunny Loader's API receives `item` explicitly as the first argument. The mutable references are `Ref` objects, changed through `.value`.
 
 | Method | Contract | Native point |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ This is the first step of the [expansion plan](../../../tools/tests/moditemhooks
 
 `ModifyHitNPC` receives `damage`, `knockBack`, `hitDirection`, `crit`, `SourceDamage` and `Knockback`. The last two are `StatModifier`s. It can also call `SetCrit()` and `DisableCrit()`. The loader applies the modifiers and clamps damage and knockback to finite non-negative values. Hits received with `fromNet` do not reapply these modifiers.
 
-`hurtInfo` has `DamageSource`, `Damage`, `HitDirection`, `PvP`, `Quiet`, `Crit`, `CooldownCounter` and `Dodgeable`. `Damage` is the native `Hurt`'s positive return. Dodges and vetoes produce no `OnHitPvp`. `ModifyHitPvp` and `OnHitPvp` run on the victim. The complementary packet keeps the weapon's NetSend/NetReceive, even when the attacker switches items before reception. Without the complement, the source is recovered from the PlayerDeathReason's type and prefix; custom data requires the complement sent by Bunny. The [two-process validation](../../../tools/tests/pendingnetwork/README.md) passed both directions of the attack.
+`hurtInfo` has `DamageSource`, `Damage`, `HitDirection`, `PvP`, `Quiet`, `Crit`, `CooldownCounter` and `Dodgeable`. `Damage` is the native `Hurt`'s positive return. Dodges and vetoes produce no `OnHitPvp`. `ModifyHitPvp` and `OnHitPvp` run on the victim. The complementary packet keeps the weapon's NetSend/NetReceive, even when the attacker switches items before reception. Without the complement, the source is recovered from the PlayerDeathReason's type and prefix; custom data requires the complement sent by Bunny. The [two-process validation](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/pendingnetwork/README.md) passed both directions of the attack.
 
 The modifier objects are Bunny Loader JavaScript contracts. They do not expose every field of tModLoader's `NPC.HitModifiers` or `Player.HurtModifiers`. The current signature is `OnHitNPC(item, player, npc, hit, damageDone)`, with `HitInfo` and the actual damage; `ModifyHitNPC` uses `HitModifiers` and `ModifyHitPvp` uses `HurtModifiers`. See the fields in [Hits](../mods-js/16-golpes.md).
 
@@ -58,4 +58,4 @@ Hooks with an item argument use per-type marks evaluated before entering JavaScr
 
 Inherited overrides and error labels are prepared per class. `Rectangle.Intersects` uses `whileIn` and a flag: it only enters JavaScript when the collision was forced during the attack. The contexts and the temporary scale changes are restored in `finally`.
 
-See the [tests and limits of this step](../../../tools/tests/moditemhooks/README.md). The contracts were checked against [tModLoader's ModItem](https://github.com/tModLoader/tModLoader/blob/stable/patches/tModLoader/Terraria/ModLoader/ModItem.cs), the mobile dump and the disassembly of the methods used.
+See the [tests and limits of this step](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/moditemhooks/README.md). The contracts were checked against [tModLoader's ModItem](https://github.com/tModLoader/tModLoader/blob/stable/patches/tModLoader/Terraria/ModLoader/ModItem.cs), the mobile dump and the disassembly of the methods used.

@@ -128,5 +128,5 @@ confuse SoundPool.play's confirmation with measuring physical output. In the
 profile, `failed` counts the transport's zero returns: in the synchronous
 variant they are play failures; in the asynchronous one they are admission
 refusals. The asynchronous start failure is `queue.failed`. See
-[the results](../../../docs/historico/dados/soundasync-resultados.md)
+[the results](../../../docs/historico/dados/soundasync/resultados.md)
 and measurements.json for the run.

@@ -179,7 +179,7 @@ In `ModifyDrawInfo`, the entry comes before the data produced by the native
 layers and may end up behind the player. In `TransformDrawData`, it goes in
 after that callback's transformations; provide the desired final position.
 `DrawData.Draw(Main.spriteBatch)` draws immediately and does not add an entry
-to the cache. Native test: [player draw cache](../../../tools/tests/playerdrawcache/README.md).
+to the cache. Native test: [player draw cache](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/playerdrawcache/README.md).
 
 ## Fishing, services and inventory
 
@@ -239,13 +239,13 @@ connection has not been observed yet for that index.
 
 ## Validation and performance
 
-The [multiplayer test](../../../tools/tests/mpmodplayer/RESULTADOS.md) uses a
+The [multiplayer test](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/mpmodplayer/RESULTADOS.md) uses a
 real host and client and records 102 checks with no failures, including
 disconnecting and reconnecting. The callbacks observed do not represent full
 coverage of every method. A dedicated server and other specific flows remain
-outside that run; see the [script](../../../tools/tests/mpmodplayer/README.md).
+outside that run; see the [script](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/mpmodplayer/README.md).
 
-The [performance review](../../../tools/tests/modplayerperf/RESULTADOS.md)
+The [performance review](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/modplayerperf/RESULTADOS.md)
 measures frequent hooks with eight ModPlayers and preserves the number of
 callbacks. Hooks are installed per group on demand. Instances, override plans
 and lists of interested classes are reused; drawing and jumps use context

@@ -263,7 +263,7 @@ SetStaticDefaults() {
 ```
 
 The hiding rule also considers `player.faceHead >= 0` with
-`player.head !== 0`. The [hair and hat tests](../../../tools/tests/hairsettings/check.mjs)
+`player.head !== 0`. The [hair and hat tests](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/hairsettings/check.mjs)
 check how the flags combine.
 
 ---
@@ -396,7 +396,7 @@ sentry base damage) comes from the item that created the projectile
 impact. It still dies when it expires or runs out of penetration on an NPC,
 going through `PreKill` and `OnKill`. A veto in `PreKill` removes the
 projectile and ends the flow before `OnKill`. See the
-[death cycle regression](../../../tools/tests/projectilekill/check.mjs).
+[death cycle regression](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/projectilekill/check.mjs).
 
 `SendExtraAI(writer)` and `ReceiveExtraAI(reader)` go along with the
 projectile's sync. Use the loader's readers and writers described in
@@ -509,7 +509,7 @@ Hits on an NPC receive a `HitModifiers` and those on the player a
 
 The methods without a complete contract reachable on mobile were dropped; the
 reasons and the tests are in
-[ModNPC: contracts and validation](../../../tools/tests/modnpchooks/README.md).
+[ModNPC: contracts and validation](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/modnpchooks/README.md).
 
 In the happiness callback, the primary biome follows ExMod's IDs: 0 forest,
 1 underground, 2 snow, 3 desert, 4 jungle, 5 ocean, 6 hallow, 7 mushroom,
@@ -606,7 +606,7 @@ created the first time someone asks for it. The methods receive the player
 Update hooks can run every tick per player; the combat, item and drawing ones
 follow their respective events. Callback lists are cached and the frequent
 dispatches avoid temporary arrays. The cost depends on the active callbacks
-and on what each mod runs. See the [review and the measurements](../../../tools/tests/modplayerperf/RESULTADOS.md).
+and on what each mod runs. See the [review and the measurements](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/modplayerperf/RESULTADOS.md).
 
 ### Finding the instance
 
@@ -626,8 +626,8 @@ descriptors, and the adaptations to native Terraria.
 
 The test with a real host and client had 102 checks with no failures,
 including disconnecting and reconnecting. That run does not cover every hook
-nor a dedicated server. See the [multiplayer results](../../../tools/tests/mpmodplayer/RESULTADOS.md)
-and the [script with the coverage limits](../../../tools/tests/mpmodplayer/README.md).
+nor a dedicated server. See the [multiplayer results](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/mpmodplayer/RESULTADOS.md)
+and the [script with the coverage limits](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/mpmodplayer/README.md).
 
 ---
 
@@ -1185,11 +1185,11 @@ export class MoreEnemiesInTheBiome extends GlobalNPC {
 
 The [catalog](metodos.md#globalprojectile) includes the full signatures and the
 methods inherited from `GlobalType`. The
-[GlobalProjectile validation](../../../tools/tests/globalprojectilehooks/RESULTADOS.md)
+[GlobalProjectile validation](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/globalprojectilehooks/RESULTADOS.md)
 records 59 JavaScript checks and 38 in-game single player checks, with no
 failures. The optional returns, the order with `ModProjectile` and
 `TileCollideStyle`'s four parameters are detailed in the
-[test contract](../../../tools/tests/globalprojectilehooks/README.md).
+[test contract](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/globalprojectilehooks/README.md).
 
 ### Not yet
 

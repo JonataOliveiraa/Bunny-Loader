@@ -3,22 +3,22 @@
 Assessment of 2026-10-01: how much the mod loader (the `ModProjectile`,
 `ModNPC`, `ModItem`... classes and the hooks behind them) costs per frame, and
 the three optimizations chosen from the measurement. It continues
-[`PONTE-OTIMIZACAO.md`](PONTE-OTIMIZACAO.md), which covered the JS → IL2CPP
+[`ponte-otimizacao.md`](ponte-otimizacao.md), which covered the JS → IL2CPP
 bridge operation by operation; here the subject is what the loader does with
 it in a real world.
 
 ## Method
 
-- [`tools/tests/perfloader`](../../tools/tests/perfloader): during loading,
+- [`tools/tests/perfloader`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/perfloader): during loading,
   the patterns the loaders repeat on each call, in pure JS; in the world, with
   the Example Mod, 300 idle frames and 300 frames with **60 animated
   projectiles** (`ExampleAdvancedAnimatedProjectile`: AI, PreDraw, GetAlpha)
   and **15 live mod slimes**. `bl.hookStats` gives, per hook, the calls and the
   JS time (without `original()`'s); `DoUpdate` and `DoDraw`, the frame's CPU
   time.
-- [`tools/tests/hookcost`](../../tools/tests/hookcost): the cost of a hook
+- [`tools/tests/hookcost`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/hookcost): the cost of a hook
   that only forwards to `original()`, measured in C++ and from inside JS.
-- MuMu (translated ARM; see the caveat in `PONTE-OTIMIZACAO.md`): two rounds of
+- MuMu (translated ARM; see the caveat in `ponte-otimizacao.md`): two rounds of
   each build. Raw data in [`dados/desempenho-loader/`](dados/desempenho-loader/).
 
 ## What the measurement showed
@@ -112,7 +112,7 @@ loader.
 
 Tests: `projectiles`, `npcs`, `moditems`, `exmod1`, `exmod2`, `hooks`,
 `hookchain`, `globals`, `tileframes`, `trailcache`, `oldpos`, `boss`,
-`summons` and the new [`menusky`](../../tools/tests/menusky) green (run alone:
+`summons` and the new [`menusky`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/menusky) green (run alone:
 together, some get in each other's way, as before). `ifbusy` fails in the
 `'original'` case with and without these changes (0 frames in 1.5 s): an
 earlier failure, to be investigated separately.

@@ -105,3 +105,5 @@ checked will not be merged.
   version), and the game version.
 - Keep generated files out unless the change is about them.
 - `python tools/lint/layout.py` passes.
+- The CI checks pass: the C# build, the Kotlin unit tests, the layout check and
+  the `tools/mods` tests (`.github/workflows/ci.yml`).

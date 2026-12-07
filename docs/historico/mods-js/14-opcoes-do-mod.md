@@ -158,7 +158,7 @@ The options show up in the order they were written. A mod can have more than
 one `ModConfig` class: the options of all of them go into the same tab, one
 class after the other.
 
-The Example Mod's [`ExampleConfig`](../../../samples/ExampleMod/content/Common/Configs/ExampleConfig.js)
+The Example Mod's [`ExampleConfig`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/samples/ExampleMod/content/Common/Configs/ExampleConfig.js)
 has an example section for each type ("Toggle Example", "Dropdown Example",
 "Color Example"...).
 

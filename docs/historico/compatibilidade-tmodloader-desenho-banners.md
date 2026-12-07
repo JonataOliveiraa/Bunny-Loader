@@ -131,7 +131,7 @@ reads the serialized size in the packet; `NetPacket.Length` alone does not
 prove the payload, since it initially represents capacity. The two-process
 test confirmed the initial state, the 50th kill, claiming from the client,
 refusal of a duplicate claim and reconnecting with 51 kills and zero pending
-banners. Evidence: [PvP and networked banners](../../tools/tests/pendingnetwork/README.md).
+banners. Evidence: [PvP and networked banners](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/pendingnetwork/README.md).
 
 `ModBannerTile.PreDraw` queues only the top-left cell as a `MultiTileVine` and
 suppresses the normal drawing. Mobile already has `DrawMultiTileVinesInWind`,
@@ -181,7 +181,7 @@ an envelope on the same TCP stream, before message 117, carries the weapon's
 stable identity and NetSend/NetReceive data. The server keeps that envelope
 when relaying. The victim rebuilds the item even if the attacker has already
 switched weapons. Bounded queues and context restored in finally avoid keeping
-the origin of another hit. The [network fixture](../../tools/tests/pendingnetwork/README.md)
+the origin of another hit. The [network fixture](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/pendingnetwork/README.md)
 confirmed the veto, 7 damage and single callbacks in both directions, plus the
 banner scenarios. The old failures remain in the historical reports.
 
@@ -203,7 +203,7 @@ The native fixture is in `tools/tests/apiexpansion/content/main.js`.
 `device.py prepare/run/collect/restore` uses copies of the character and the
 world, disables the other mods during the run and restores settings, mods and
 powers with a byte-by-byte comparison. The consolidated result is in the
-[test report](../../tools/tests/apiexpansion/README.md).
+[test report](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/apiexpansion/README.md).
 
 No comparable FPS measurement was made on the physical device the user
 mentioned. This analysis does not prove that the EternalLaser problem was

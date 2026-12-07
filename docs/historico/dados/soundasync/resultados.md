@@ -1,8 +1,8 @@
 # Áudio customizado: avaliação e correção do despacho
 
 Execução de 07/10/2026, emulador Android arm64 `127.0.0.1:16384`.
-Dados verificáveis em [measurements.json](measurements.json); procedimento,
-alternativas e casos de teste em [README.md](README.md).
+Dados verificáveis em [measurements.json](../../../../tests/perf/soundasync/measurements.json); procedimento,
+alternativas e casos de teste em [README.md](../../../../tests/perf/soundasync/README.md).
 
 ## Análise
 

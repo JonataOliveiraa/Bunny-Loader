@@ -40,7 +40,7 @@ The override plans are cached per class. Per-type marks filter healing and delay
 
 A ModPlayer observer widens the marks once on registration, including items registered later. ModItem and ModPlayer share a single healing application hook and a single delay hook, regardless of registration order.
 
-Running in the APK validated normal healing, `QuickHeal`, `QuickMana`, consumption, refs, counter and buff, life selection and composition with ModPlayer in single player. Validation across two processes is still pending. Evidence: [step 3 results](../../../tools/tests/moditemhooks/RESULTADOS-CURA.md).
+Running in the APK validated normal healing, `QuickHeal`, `QuickMana`, consumption, refs, counter and buff, life selection and composition with ModPlayer in single player. Validation across two processes is still pending. Evidence: [step 3 results](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/tests/moditemhooks/RESULTADOS-CURA.md).
 
 ## Example
 

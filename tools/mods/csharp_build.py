@@ -53,7 +53,7 @@ def tool() -> Path:
         raise BuildError("falta o runtime do C# (app/build/generated/blAssets/dotnet): "
                          "rode o gradle :app:syncDotnetAssets uma vez")
     sources = [p for p in TOOL.rglob("*") if p.suffix in (".cs", ".csproj") and "bin" not in p.parts and "obj" not in p.parts]
-    compiler = ROOT / "app" / "src" / "main" / "csharp" / "BunnyLoader.Compiler"
+    compiler = ROOT / "csharp" / "BunnyLoader.Compiler"
     sources += [p for p in compiler.glob("*") if p.suffix in (".cs", ".csproj")]
     if not TOOL_DLL.is_file() or max(p.stat().st_mtime for p in sources) > TOOL_DLL.stat().st_mtime:
         r = subprocess.run(["dotnet", "build", str(TOOL / "csbuild.csproj"), "-c", "Release", "-nologo", "-v", "q"],

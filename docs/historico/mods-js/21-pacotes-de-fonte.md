@@ -151,8 +151,8 @@ How it behaves:
 
 The Example Mod draws the "CPM" label of its coins panel (`/coins`) with its
 own font, New Rocker:
-[`UIMoneyDisplay.js`](../../../samples/ExampleMod/content/Common/UI/ExampleCoinsUI/UIMoneyDisplay.js)
-and [`Assets/Fonts`](../../../samples/ExampleMod/content/Assets/Fonts).
+[`UIMoneyDisplay.js`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/samples/ExampleMod/content/Common/UI/ExampleCoinsUI/UIMoneyDisplay.js)
+and [`Assets/Fonts`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/samples/ExampleMod/content/Assets/Fonts).
 
 ## Why the letters stay sharp
 

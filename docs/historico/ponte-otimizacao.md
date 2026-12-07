@@ -1,7 +1,7 @@
 # Optimizing the JS → IL2CPP bridge
 
-Continues [`AVALIACAO-PONTE-E-CRASH.md`](AVALIACAO-PONTE-E-CRASH.md). One step
-at a time, each measured with [`tools/bench`](../../tools/bench) and checked
+Continues [`avaliacao-ponte-e-crash.md`](avaliacao-ponte-e-crash.md). One step
+at a time, each measured with [`tools/bench`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/bench) and checked
 with the test mods before the next one. All on MuMu (see the caveat there: the
 absolute numbers are from translated ARM; what counts is the comparison).
 
@@ -18,22 +18,22 @@ absolute numbers are from translated ARM; what counts is the comparison).
 
 Each step has to keep green:
 
-- [`tools/tests/nullable`](../../tools/tests/nullable) (the whole bridge: types,
+- [`tools/tests/nullable`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/nullable) (the whole bridge: types,
   structs, arrays, hooks);
-- [`tools/tests/wrappers`](../../tools/tests/wrappers) (created for this
+- [`tools/tests/wrappers`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/wrappers) (created for this
   round): an object held only by JS survives `GC.Collect()`, identity, a `self`
   kept after the hook stays valid.
 
 ## Method
 
-- [`tools/bench/run.sh`](../../tools/bench/run.sh) installs the mods, opens the
+- [`tools/bench/run.sh`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/bench/run.sh) installs the mods, opens the
   game, enters the test world and saves the log;
-  [`compare.py`](../../tools/bench/compare.py) averages the rounds and computes
+  [`compare.py`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/bench/compare.py) averages the rounds and computes
   the delta against the baseline.
 - The benchmark takes the **best of 7** for each item, and the whole battery
   runs twice per session. With "best of 3" the same code varied up to 70%
   between sessions (875 × 1494 ns on the instance hook); this way, it stays
-  between 5 and 10%. Raw data: [`dados/otimizacao/`](dados/otimizacao/).
+  between 5 and 10%. Raw data: [`dados/ponte-otimizacao/`](dados/ponte-otimizacao/).
 - **Negative control for the wrappers test**: with the anchor sabotaged (the
   slot does not store the pointer), the test flags all 4 cases — the collector
   reclaimed the items and the memory was reused by garbage (damage 5, type 1).
@@ -45,7 +45,7 @@ Average of two rounds; ns above the empty loop.
 
 ### Step 0 → 1: root table
 
-`Roots` ([`script/bridge/Roots.cpp`](../../app/src/main/cpp/script/bridge/Roots.cpp)):
+`Roots` ([`script/bridge/Roots.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/Roots.cpp)):
 blocks of 4096 pointers in `il2cpp_gc_alloc_fixed` (the collector scans them,
 does not reclaim them), a free-slot list, writes through the write barrier.
 This Terraria's collector: **not incremental** (boot log).
@@ -79,7 +79,7 @@ holds the engine lock). It gave 0 of 4, and **I wrongly concluded** that
 crash and 1 round with methods coming back `undefined`: memory corruption).
 
 **The real cause: a dangling reference in the hook's `original()`**
-([`script/bridge/JsHook.cpp`](../../app/src/main/cpp/script/bridge/JsHook.cpp)).
+([`script/bridge/JsHook.cpp`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/JsHook.cpp)).
 `js_original` kept `Frame& f = g_frames.back()` and wrote the result into it
 after calling the game's method. If the method fired another hook on the same
 thread, `push_back` reallocated the `vector`, and the write (~200 bytes) landed
@@ -102,7 +102,7 @@ the original (+27–30% versus +6–8% over the base).
 
 Performance (before the fix, without `JsSuspend`, 4 consistent rounds; the 10
 rounds after the fix stayed in the same range —
-[`frame-fix-*`](dados/otimizacao/)):
+[`frame-fix-*`](dados/ponte-otimizacao/)):
 
 | Item | Base | Step 1 | Step 2 | Total Δ |
 |---|---:|---:|---:|---:|
@@ -145,7 +145,7 @@ of ~100 ns per hook is worth that.
 > call stack size exceeded" with the original running in its place.
 
 Final measurement of step 2 (fix + `JsSuspend`, 5 rounds,
-[`frame-fix-comsuspend-*`](dados/otimizacao/)):
+[`frame-fix-comsuspend-*`](dados/ponte-otimizacao/)):
 
 | Item | Base | Final step 2 | Δ |
 |---|---:|---:|---:|
@@ -158,7 +158,7 @@ Final measurement of step 2 (fix + `JsSuspend`, 5 rounds,
 
 `makeGameMethod` keeps one `GameMethod` per `MethodInfo` (holds the reference
 forever, like the hook callbacks; the JS runtime lives until the process
-dies). 4 rounds, [`passo3-*`](dados/otimizacao/):
+dies). 4 rounds, [`passo3-*`](dados/ponte-otimizacao/):
 
 | Item | Base | Step 2 | Step 3 | Total Δ |
 |---|---:|---:|---:|---:|
@@ -175,7 +175,7 @@ Tests green, 0 segfaults. (A 5th round came out empty: `run.sh` aborted at
 The index is read directly from QuickJS's integer atom (bit 31 + value), with
 the encoding checked once against `JS_NewAtomUInt32`; if it ever changes, it
 falls back to the text path. Element type stored in the array's wrapper. 4
-rounds, [`passo4-*`](dados/otimizacao/):
+rounds, [`passo4-*`](dados/ponte-otimizacao/):
 
 | Item | Base | Step 3 | Step 4 | Total Δ |
 |---|---:|---:|---:|---:|
@@ -205,10 +205,10 @@ went after that, in three parts measured separately:
 | before (step 4) | ~403 | |
 | 5a: no write barrier when the collector is not incremental (this Terraria's) | ~381 | −5% |
 | 5b: `Pinned` reused from a free list, instead of `new`/`delete` | ~301 | −21% |
-| 5c: [`WrapperMap`](../../app/src/main/cpp/script/bridge/WrapperMap.h) — open addressing, no per-entry allocation | **~154** | **−49%** |
+| 5c: [`WrapperMap`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/app/src/main/cpp/script/bridge/WrapperMap.h) — open addressing, no per-entry allocation | **~154** | **−49%** |
 
 `WrapperMap` has its own fuzz test against `std::unordered_map`
-([`tools/tests/wrappermap`](../../tools/tests/wrappermap), 9 million
+([`tools/tests/wrappermap`](https://github.com/JonataOliveiraa/Bunny-Loader/tree/js-final/tools/tests/wrappermap), 9 million
 operations, runs on MuMu as an x86_64 binary), with a negative control:
 inverting the removal condition, it fails at operation 185. The wrappers test
 gained a stress test of the map (8 passes over the 400 items of `Main.item`,

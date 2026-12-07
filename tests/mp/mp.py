@@ -162,7 +162,7 @@ def deploy_pack(dev, pack, extra=None, scratch=None):
     return uid, True
 
 
-LOCAL_DLL = ROOT / "app" / "src" / "main" / "csharp" / "BunnyLoader" / "bin" / "Release" / "net10.0" / "BunnyLoader.dll"
+LOCAL_DLL = ROOT / "csharp" / "BunnyLoader" / "bin" / "Release" / "net10.0" / "BunnyLoader.dll"
 
 
 def push_dll(dev):

@@ -487,7 +487,7 @@ export class ExampleStructureSystem extends ModSystem {
 ```
 
 The Example Mod's castle
-([`Content/Structures/ExampleStructure.js`](../../../samples/ExampleMod/content/Content/Structures/ExampleStructure.js))
+([`Content/Structures/ExampleStructure.js`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/samples/ExampleMod/content/Content/Structures/ExampleStructure.js))
 follows what the big mods do:
 
 - **Draw the structure as text.** One map of blocks and one of walls, of the
@@ -523,7 +523,7 @@ Insert after `Sunflowers` for the surface (the trees and plants come after
 and respect the area). The names are the game's (`Final Cleanup`, `Micro
 Biomes`...); look them up defensively, as another version may not have
 them. In an existing world, the Example Mod's `/castle` command
-([`ExampleStructureCommand.js`](../../../samples/ExampleMod/content/Common/Commands/ExampleStructureCommand.js))
+([`ExampleStructureCommand.js`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/samples/ExampleMod/content/Common/Commands/ExampleStructureCommand.js))
 builds the castle under the player: in multiplayer the server builds it and
 sends the area with `NetMessage.SendTileSquare`.
 

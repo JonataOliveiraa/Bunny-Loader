@@ -15,7 +15,7 @@ three with several test mods together (`tilename`, `modfurniture`, `prefix`,
   the mod cells finishes, and nothing else. The game thread, on frame 1 or 2.
 - A new log in the JS engine (`JsSuspend`'s wait over 5 s says who holds the
   engine) did not fire: it was not the engine.
-- [`tools/bench/repeat.sh`](../../tools/bench/repeat.sh) repeats the round
+- [`tools/bench/repeat.sh`](https://github.com/JonataOliveiraa/Bunny-Loader/blob/js-final/tools/bench/repeat.sh) repeats the round
   until it freezes and keeps the logcat.
 
 ## The cause
