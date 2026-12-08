@@ -1,0 +1,17 @@
+{
+  "uid": "72bb00e5-52cc-43c8-badf-cd78e5370768",
+  "id": "CsTownPortrait",
+  "name": "Test: town NPC portrait and housing text",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Checks that a mod town NPC without a portrait shows its head in the chat, and that the house button shows the mod's NoHome and housing texts.",
+  "description": "Compile with tests/build-cs.sh npc/townportrait. Run with DLL=1 SAMPLE=1 tests/run-taps.sh npc/townportrait.",
+  "updated": "2026-12-08",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

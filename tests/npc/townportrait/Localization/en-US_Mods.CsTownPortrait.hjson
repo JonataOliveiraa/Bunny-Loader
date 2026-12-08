@@ -1,0 +1,7 @@
+NPCs: {
+    PortraitPal: {
+        DisplayName: Portrait Pal
+        TownNPCMood.NoHome: Portrait Pal would like a house of its own.
+        HousingText.HousingRequirements: "{NPCName} only needs a test room."
+    }
+}

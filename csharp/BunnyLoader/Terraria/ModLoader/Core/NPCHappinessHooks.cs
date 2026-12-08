@@ -2,6 +2,7 @@ using System;
 using BunnyLoader.Interop;
 using Terraria.GameContent;
 using Terraria.GameContent.Personalities;
+using Terraria.ID;
 using Terraria.Localization;
 
 namespace Terraria.ModLoader.Core;
@@ -11,9 +12,36 @@ internal static class NPCHappinessHooks
     internal static void Want(Type type, Type baseType)
     {
         if (baseType == typeof(ModNPC))
+        {
             ItemHooks.Once("TownNPCMood", () => On_ShopHelper.AddHappinessReportText += AddHappinessReportText);
+            ItemHooks.Once("TownNPCHome", () => On_GUINPCDialogue.HappinessClicked += HappinessClicked);
+        }
         if (ItemHooks.Overrides(type, baseType, nameof(ModNPC.ModifyNPCHappiness)))
             ItemHooks.Once("NPCHappiness", () => On_AllPersonalitiesModifier.ModifyShopPrice += ModifyShopPrice);
+    }
+
+    static void HappinessClicked(On_GUINPCDialogue.orig_HappinessClicked orig, GUINPCDialogue self)
+    {
+        orig(self);
+        HomelessText();
+    }
+
+    internal static void HomelessText()
+    {
+        NPC npc = TownNPCHooks.TalkingTo();
+        if (npc.IsNull || NPCLoader.GetNPC(npc.type) is not ModNPC modNPC || !NPCID.Search.TryGetName(npc.netID, out GameString searchName))
+            return;
+        string prefix = (Language.GetTextValue("TownNPCMood_" + (string?)searchName + ".NoHome") ?? "") + "\n\n";
+        string text = Main.npcChatText ?? "";
+        if (!text.StartsWith(prefix, StringComparison.Ordinal))
+            return;
+        string moodKey = modNPC.GetLocalizationKey("TownNPCMood") + ".NoHome";
+        string housingKey = modNPC.GetLocalizationKey("HousingText") + ".HousingRequirements";
+        bool mood = Language.Exists(moodKey), housing = Language.Exists(housingKey);
+        if (!mood && !housing)
+            return;
+        Main.npcChatText = (mood ? Language.GetTextValue(moodKey) : prefix[..^2]) + "\n\n"
+            + (housing ? (Language.GetTextValue(housingKey) ?? "").Replace("{NPCName}", npc.FullName) : text[prefix.Length..]);
     }
 
     static void AddHappinessReportText(On_ShopHelper.orig_AddHappinessReportText orig, ShopHelper self, string? textKeyInCategory, GameObject substitutes)

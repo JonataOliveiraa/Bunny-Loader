@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BunnyLoader;
+using Terraria.ModLoader.Core;
 
 namespace Terraria.ModLoader;
 
@@ -38,6 +39,7 @@ public static unsafe class NPCHeadLoader
             if (slot <= 0)
                 throw new InvalidOperationException($"{owner}: town NPC head could not be registered");
             Slots[texture] = slot;
+            NPCPortraitHooks.Want();
             return slot;
         }
         finally { Host.FreeUtf8(path); Host.FreeUtf8(asset); }

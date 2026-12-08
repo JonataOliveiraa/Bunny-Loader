@@ -97,6 +97,29 @@ public sealed unsafe class Asset<T> where T : struct, IGameObject
         return new Asset<T>("?", IntPtr.Zero) { directTexture = texture, asset = (IntPtr)1 };
     }
 
+    internal static Asset<T> Holding(Asset<T> template, T value, string name)
+    {
+        IntPtr klass = *(IntPtr*)ToGame(template);
+        IntPtr gameAsset = Host.Native()->NewObject(klass);
+        if (gameAsset == IntPtr.Zero) throw new OutOfMemoryException($"asset {name}: the game could not allocate an asset");
+        *(IntPtr*)(gameAsset + FieldOf(klass, "Value")) = value.Pointer;
+        *(int*)(gameAsset + FieldOf(klass, "<State>k__BackingField")) = (int)AssetState.Loaded;
+        *(IntPtr*)(gameAsset + FieldOf(klass, "<Name>k__BackingField")) = GameString.New(name);
+        Host.Native()->GcHandleNew(gameAsset, 0);
+        return ForGameAsset(gameAsset, name);
+    }
+
+    static int FieldOf(IntPtr klass, string field)
+    {
+        byte* name = Host.Utf8(field);
+        try
+        {
+            int offset = Host.Native()->FieldOffset(klass, name);
+            return offset > 0 ? offset : throw new MissingFieldException($"Asset<{typeof(T).Name}>: the game's asset has no {field} field");
+        }
+        finally { Host.FreeUtf8(name); }
+    }
+
     static string NameOf(IntPtr gameAsset)
     {
         byte* field = Host.Utf8("<Name>k__BackingField");
