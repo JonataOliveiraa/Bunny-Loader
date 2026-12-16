@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,7 +48,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.imageResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -56,7 +60,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.bunnyloader.game.Eligibility
-import dev.bunnyloader.ui.AppSplash
+import dev.bunnyloader.ui.PauseListAnimations
 import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.InicioTab
@@ -93,10 +97,8 @@ class LauncherActivity : ComponentActivity() {
         })[LauncherState::class.java]
         window.setBackgroundDrawableResource(R.color.splash_background)
         setContent {
-            var splash by rememberSaveable { mutableStateOf(true) }
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                LauncherScreen(model.shell, showDialogs = !splash)
-                if (splash) AppSplash({ !model.shell.refreshingPackages }) { splash = false }
+                LauncherScreen(model.shell, showDialogs = !model.shell.refreshingPackages)
             }
         }
     }
@@ -139,13 +141,22 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     var askLanguage by remember { mutableStateOf(!prefs.launchedBefore) }
     var openMod by rememberSaveable { mutableStateOf<String?>(null) }
     val tabState = rememberSaveableStateHolder()
+    val visited = remember { mutableStateListOf(tab) }
+    val focus = LocalFocusManager.current
+
+    LaunchedEffect(tab) {
+        if (tab == Tab.INICIO || tab == Tab.EXPLORAR) shell.refreshRemote()
+    }
 
     BackHandler(enabled = openMod != null) { openMod = null }
 
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
+        var paused = false
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) paused = true
+            if (paused && event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                paused = false
                 shell.rescan()
                 shell.refreshRemote()
             }
@@ -160,45 +171,65 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
         LocalRemoteFiles provides requestFiles,
         LocalRemoteMedia provides mediaEntry,
     ) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bl.BackdropTop, Bl.BackdropBottom)))) {
-        openMod?.let { shell.entry(it) }?.let { entry ->
-            androidx.compose.runtime.key(entry.uid) { ModBackdrop(entry, shell.catalog, Modifier.fillMaxSize()) }
-        }
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
-                    val detail = openMod?.let { shell.entry(it) }
-                    if (detail != null) {
-                        ModDetail(detail, shell) { openMod = null }
-                    } else {
-                        tabState.SaveableStateProvider(tab.name) {
-                            when (tab) {
-                                Tab.INICIO -> InicioTab(shell) { openMod = it }
-                                Tab.EXPLORAR -> ExplorarTab(shell) { openMod = it }
-                                Tab.PACOTES -> PacotesTab(shell) { openMod = it }
-                                Tab.CONFIG -> ConfigTab(shell)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bl.BackdropTop, Bl.BackdropBottom)))) {
+            val detail = openMod?.let { shell.entry(it) }
+            detail?.let { entry ->
+                androidx.compose.runtime.key(entry.uid) { ModBackdrop(entry, shell.catalog, Modifier.fillMaxSize()) }
+            }
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                        for (page in visited) {
+                            tabState.SaveableStateProvider(page.name) {
+                                CachedTab(page, page == tab && detail == null, shell) { openMod = it }
                             }
                         }
+                        if (detail != null) ModDetail(detail, shell) { openMod = null }
                     }
                 }
+                NavBar(
+                    current = tab,
+                    onSelect = {
+                        focus.clearFocus()
+                        if (it !in visited) visited.add(it)
+                        tab = it
+                        openMod = null
+                    },
+                    onStart = {
+                        val status = Eligibility.check(ctx)
+                        if (status == Eligibility.Status.OK) ctx.startActivity(dev.bunnyloader.compile.CompileActivity.gameIntent(ctx))
+                        else blocked = status
+                    },
+                )
             }
-            NavBar(
-                current = tab,
-                onSelect = { tab = it; openMod = null },
-                onStart = {
-                    val status = Eligibility.check(ctx)
-                    if (status == Eligibility.Status.OK) ctx.startActivity(dev.bunnyloader.compile.CompileActivity.gameIntent(ctx))
-                    else blocked = status
-                },
-            )
-        }
-        if (showDialogs) ModUpdatesDialog(shell)
-        blocked?.let { GameBlockedDialog(it) { blocked = null } }
-        if (showDialogs && askLanguage) LanguageConfirmDialog {
-            prefs.launchedBefore = true
-            askLanguage = false
+            if (showDialogs) ModUpdatesDialog(shell)
+            blocked?.let { GameBlockedDialog(it) { blocked = null } }
+            if (showDialogs && askLanguage) LanguageConfirmDialog {
+                prefs.launchedBefore = true
+                askLanguage = false
+            }
         }
     }
+}
+
+@Composable
+private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String) -> Unit) {
+    Box(Modifier.layout { child, constraints ->
+        if (visible) {
+            val page = child.measure(constraints)
+            layout(page.width, page.height) { page.placeRelative(0, 0) }
+        } else {
+            layout(0, 0) {}
+        }
+    }) {
+        PauseListAnimations({ !visible }) {
+            when (tab) {
+                Tab.INICIO -> InicioTab(shell, onOpen)
+                Tab.EXPLORAR -> ExplorarTab(shell, onOpen)
+                Tab.PACOTES -> PacotesTab(shell, onOpen)
+                Tab.CONFIG -> ConfigTab(shell)
+            }
+        }
     }
 }
 
