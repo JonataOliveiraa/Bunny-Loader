@@ -74,8 +74,8 @@ internal object ServerModSync {
     fun sessionSpecs(
         required: List<ServerSync.HostMod>, installed: List<ModManifest>, textures: List<String>, fonts: List<String> = emptyList(),
         sounds: List<String> = emptyList(),
-        entryOf: (ModManifest) -> String? = { it.entryNames.first() },
         resourceEntryOf: (ModManifest) -> String? = { null },
+        entryOf: (ModManifest) -> String? = { it.entryNames.first() },
     ): List<String> {
         val byUid = installed.associateBy { it.uid }
         return required.map { mod ->

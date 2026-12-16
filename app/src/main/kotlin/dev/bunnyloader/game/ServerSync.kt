@@ -169,8 +169,7 @@ object ServerSync {
     private fun writeSession(context: Context, repo: ModRepository, offer: Offer) {
         val installed = repo.list()
         val fonts = installed.filter { it.packType == PackType.FONT && !it.isOutdated && repo.isEnabled(it.uid) }.map { it.uid }
-        // Som é local (não muda o mundo): os packs ligados do jogador entram
-        // na sessão igual fonte, sem o servidor precisar conhecer.
+        // Sound is local-only, so enabled packs join the session like fonts.
         val sounds = installed.filter {
             !it.isOutdated && repo.isEnabled(it.uid) &&
                 (it.packType == PackType.SOUND || repo.nativeEntry(it)?.contains("sound") == true)
