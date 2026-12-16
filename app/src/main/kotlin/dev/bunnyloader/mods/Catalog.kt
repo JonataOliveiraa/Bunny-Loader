@@ -333,6 +333,7 @@ class Catalog(private val context: Context) {
 }
 
 fun formatSize(bytes: Long): String = when {
+    bytes < 0 -> "…"
     bytes >= 1024 * 1024 -> String.format("%.1f MB", bytes / 1024.0 / 1024.0)
     bytes >= 1024 -> "${bytes / 1024} KB"
     else -> "$bytes B"

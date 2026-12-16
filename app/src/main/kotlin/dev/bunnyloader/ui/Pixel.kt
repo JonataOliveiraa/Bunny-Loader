@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,8 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -58,8 +55,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
@@ -69,9 +66,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
 private val resourceImages = HashMap<Int, ImageBitmap>()
 
@@ -123,22 +121,18 @@ fun PixelText(
     align: TextAlign? = null,
     minLines: Int = 1,
 ) {
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Text(
-        text, color = color,
-        modifier = modifier.drawBehind {
-            val measured = layout ?: return@drawBehind
-            for ((dx, dy) in OUTLINE_OFFSETS) {
-                drawText(measured, color = outline, topLeft = Offset(dx.dp.toPx(), dy.dp.toPx()))
-            }
-        },
-        fontFamily = PixelFont, fontSize = size.sp,
-        maxLines = maxLines, minLines = minLines, overflow = overflow, textAlign = align,
-        onTextLayout = { layout = it },
+    val edge = with(LocalDensity.current) { 1.dp.toPx() }
+    val style = LocalTextStyle.current
+    BasicText(
+        text, modifier = modifier,
+        style = style.copy(
+            color = color, fontFamily = PixelFont, fontSize = size.sp,
+            textAlign = align ?: style.textAlign,
+            shadow = Shadow(outline, Offset(edge, edge), 0f),
+        ),
+        maxLines = maxLines, minLines = minLines, overflow = overflow,
     )
 }
-
-private val OUTLINE_OFFSETS = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
 
 enum class PixelCorner(internal vararg val steps: Int) {
     NONE(), SMALL(2, 1), LARGE(4, 2, 1, 1);
@@ -372,6 +366,7 @@ fun PixelTag(text: String, fill: Color = Bl.TitleFill, modifier: Modifier = Modi
 @Composable
 fun PixelScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
     Scrollbar(
+        scrolling = state.isScrollInProgress,
         value = { state.value },
         max = { state.maxValue },
         viewport = { state.viewportSize },
@@ -382,6 +377,7 @@ fun PixelScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
 @Composable
 fun PixelScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
     Scrollbar(
+        scrolling = state.isScrollInProgress,
         value = {
             val info = state.layoutInfo
             val visible = info.visibleItemsInfo
@@ -401,6 +397,7 @@ fun PixelScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Scrollbar(
+    scrolling: Boolean,
     value: () -> Int,
     max: () -> Int,
     viewport: () -> Int,
@@ -409,16 +406,13 @@ private fun Scrollbar(
     var show by remember { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (show) 1f else 0f, label = "scrollbar")
 
-    val position by rememberUpdatedState(value)
-    LaunchedEffect(Unit) {
-        snapshotFlow { position() }.collectLatest {
-            show = true
-            delay(900)
-            show = false
-        }
+    LaunchedEffect(scrolling) {
+        if (!scrolling) delay(900)
+        show = scrolling
     }
 
     Canvas(modifier.fillMaxHeight().wrapContentWidth(Alignment.End).width(4.dp)) {
+        if (alpha == 0f) return@Canvas
         val v = value()
         val m = max().coerceAtLeast(1)
         val port = viewport().coerceAtLeast(1)
