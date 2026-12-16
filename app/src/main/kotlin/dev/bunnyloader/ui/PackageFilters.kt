@@ -16,7 +16,6 @@ internal enum class PackageSort(private val sourceLabel: String) {
     val label: String get() = tr(sourceLabel)
 }
 
-/** A ordem do Explorar. Mais baixados primeiro: é o que se espera de uma loja. */
 internal enum class ExploreSort(private val sourceLabel: String) {
     POPULAR("SortMostDownloaded"), NAME("SortAZ"), LIGHTEST("SortSmallest"), HEAVIEST("SortLargest");
     val label: String get() = tr(sourceLabel)
@@ -50,7 +49,7 @@ internal fun searchPackages(
         ?: PackageSearchIndex(packages, language))
     val wantedCategory = category?.let(::searchText)
     return packages.filter {
-        (type == null || it.manifest.packType == type) &&
+        (type == null || type in it.manifest.packTypes) &&
             (wantedCategory == null || searchText(it.manifest.category) == wantedCategory) &&
             (search == null || search.matches(it.uid, terms))
     }
@@ -81,10 +80,6 @@ internal fun filterPackages(
     return sorted.sortedBy { it.uid !in enabled }
 }
 
-/**
- * Ordena o resultado da busca do Explorar. Empate (ou mod sem contagem, como
- * os embutidos) cai na ordem alfabética, para a lista não pular entre aberturas.
- */
 internal fun sortExplore(
     packages: List<Catalog.Entry>, sort: ExploreSort, downloads: Map<String, Long>,
     language: String = "pt-BR",

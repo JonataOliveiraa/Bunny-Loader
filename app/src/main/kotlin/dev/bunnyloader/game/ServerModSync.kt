@@ -5,7 +5,6 @@ import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.mods.RemoteMod
 
-/** Exact host versions, shared by planning, package admission and session validation. */
 internal object ServerModSync {
     data class Plan(
         val download: List<Pair<ServerSync.HostMod, RemoteMod>>,
@@ -72,16 +71,27 @@ internal object ServerModSync {
         return Plan(download, enable, disable, missing)
     }
 
-    /** Re-read versions after downloads: the repository may have changed since planning. */
     fun sessionSpecs(
         required: List<ServerSync.HostMod>, installed: List<ModManifest>, textures: List<String>, fonts: List<String> = emptyList(),
+        sounds: List<String> = emptyList(),
+        entryOf: (ModManifest) -> String? = { it.entryNames.first() },
+        resourceEntryOf: (ModManifest) -> String? = { null },
     ): List<String> {
         val byUid = installed.associateBy { it.uid }
         return required.map { mod ->
             val manifest = byUid[mod.uid] ?: error("${label(mod)} não ficou instalado")
             requireMatch(mod, manifest)
-            "${mod.uid}=${manifest.entry}"
-        } + textures.filter { byUid[it]?.packType == PackType.TEXTURE }.map { "$it=@texture" } +
-            fonts.filter { byUid[it]?.packType == PackType.FONT }.map { "$it=@font" }
+            "${mod.uid}=${entryOf(manifest) ?: error("${label(mod)} ficou sem o arquivo de entrada")}"
+        } + (textures + fonts + sounds).distinct()
+            .mapNotNull { uid ->
+                val manifest = byUid[uid]?.takeIf { it.packType != PackType.MOD } ?: return@mapNotNull null
+                val entry = resourceEntryOf(manifest) ?: when (manifest.packType) {
+                    PackType.TEXTURE -> "@texture"
+                    PackType.FONT -> "@font"
+                    PackType.SOUND -> "@sound"
+                    PackType.MOD -> return@mapNotNull null
+                }
+                "$uid=$entry"
+            }
     }
 }
