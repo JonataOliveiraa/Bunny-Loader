@@ -52,6 +52,9 @@ private const val HEAD_KEY = "list-head"
 
 private val LazyListItemInfo.uidIndex get() = index - LIST_HEAD
 
+internal fun LazyListState.anchoredAt(uid: String): Boolean =
+    layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }?.key == uid
+
 @Suppress("DEPRECATION")
 private fun vibrateDragStart(vibrator: Vibrator?) {
     if (vibrator?.hasVibrator() != true) return
