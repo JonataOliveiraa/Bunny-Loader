@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.IconAnimation
 import dev.bunnyloader.mods.formatCount
 import dev.bunnyloader.mods.formatSize
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 fun categoryColor(category: String): Color = when (category) {
@@ -63,22 +65,35 @@ val LocalRemoteMedia = androidx.compose.runtime.staticCompositionLocalOf<(Catalo
     { it }
 }
 
+private suspend fun awaitListIdle(paused: () -> Boolean) {
+    if (paused()) snapshotFlow { paused() }.first { !it }
+}
+
+@Composable
+private fun RequestMedia(uid: String, version: String, file: String) {
+    val request = LocalRemoteFiles.current
+    val paused = LocalAnimationsPaused.current
+    LaunchedEffect(uid, version, file) {
+        awaitListIdle(paused)
+        request(uid, listOf(file))
+    }
+}
+
 @Composable
 fun ModIcon(entry: Catalog.Entry, catalog: Catalog, size: androidx.compose.ui.unit.Dp) {
     val media = LocalRemoteMedia.current(entry)
     val remote = media.remote
     if (remote != null && media.iconAsset == null) {
-        val request = LocalRemoteFiles.current
-        LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(remote.iconFile)) }
+        RequestMedia(entry.uid, remote.download.sha256, remote.iconFile)
     }
     val path = media.iconAsset
     val animated = path != null && path.endsWith(".gif", ignoreCase = true)
     val revision = "${remote?.download?.sha256 ?: entry.manifest.version}:${media.mediaRevision}"
     val gif = if (animated) rememberIconAnimation(catalog, path!!, revision) else null
     if (animated && gif?.done == true && gif.animation == null && remote != null && Catalog.ICON in remote.files) {
-        val request = LocalRemoteFiles.current
-        LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(Catalog.ICON)) }
+        RequestMedia(entry.uid, remote.download.sha256, Catalog.ICON)
     }
+    val paused = LocalAnimationsPaused.current
     val still = produceState(
         path?.takeIf { !animated }?.let(catalog::cachedIconBitmap),
         path, gif?.done, revision,
@@ -86,9 +101,12 @@ fun ModIcon(entry: Catalog.Entry, catalog: Catalog, size: androidx.compose.ui.un
         value = when {
             path == null || (animated && gif?.done != true) || gif?.animation != null -> null
             !animated && catalog.cachedIconBitmap(path) != null -> catalog.cachedIconBitmap(path)
-            else -> withContext(MediaDispatcher) {
-                if (animated) catalog.loadIconBitmap(path.dropLast(4) + ".png") ?: catalog.loadIconBitmap(path)
-                else catalog.loadIconBitmap(path)
+            else -> {
+                awaitListIdle(paused)
+                withContext(MediaDispatcher) {
+                    if (animated) catalog.loadIconBitmap(path.dropLast(4) + ".png") ?: catalog.loadIconBitmap(path)
+                    else catalog.loadIconBitmap(path)
+                }
             }
         }
     }.value
@@ -107,8 +125,10 @@ private class IconLoad(val animation: IconAnimation?, val done: Boolean)
 
 @Composable
 private fun rememberIconAnimation(catalog: Catalog, path: String, version: String): IconLoad {
+    val paused = LocalAnimationsPaused.current
     val load by produceState(IconLoad(null, false), path, version) {
         value = IconLoad(null, false)
+        awaitListIdle(paused)
         value = IconLoad(withContext(MediaDispatcher) { catalog.loadAnimation(path) }, true)
     }
     return load
@@ -120,18 +140,18 @@ fun ModBanner(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Modif
     val remote = media.remote
     val hasBanner = media.bannerAsset != null || (remote != null && Catalog.BANNERS.any { it in remote.files })
     if (remote != null && media.bannerAsset == null && hasBanner) {
-        val request = LocalRemoteFiles.current
-        LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(remote.bannerFile)) }
+        RequestMedia(entry.uid, remote.download.sha256, remote.bannerFile)
     }
     if (remote != null && !hasBanner && media.iconAsset == null) {
-        val request = LocalRemoteFiles.current
-        LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(remote.iconFile)) }
+        RequestMedia(entry.uid, remote.download.sha256, remote.iconFile)
     }
     val revision = "${remote?.download?.sha256 ?: media.manifest.version}:${media.mediaRevision}"
     val own = rememberPackagePicture(catalog, media.bannerAsset, revision)
     val iconPath = media.iconAsset.takeIf { !hasBanner }
+    val paused = LocalAnimationsPaused.current
     val blurred by produceState<IconAnimation?>(null, iconPath, revision) {
         value = iconPath?.let { path ->
+            awaitListIdle(paused)
             withContext(MediaDispatcher) {
                 val icon = if (path.endsWith(".gif", ignoreCase = true)) catalog.loadAnimation(path)?.frames?.firstOrNull()
                 else catalog.loadIconBitmap(path)

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,8 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,69 +78,86 @@ internal val EdgePad = 14.dp
 
 @Composable
 fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(Unit) { shell.refreshRemote() }
-    StorePullToRefresh(shell, Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            Image(
-                bitmap = pixelImage(R.drawable.img_title),
-                contentDescription = "Bunny Loader",
-                filterQuality = FilterQuality.None,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().aspectRatio(403f / 121f)
-                    .padding(top = 10.dp, bottom = 6.dp),
-            )
-            Column(Modifier.padding(horizontal = EdgePad)) {
-            RemoteStatusLine(shell, Modifier.padding(top = 6.dp))
-            DiscordCard(Modifier.padding(top = 8.dp))
-            CatalogNumbers(shell, Modifier.padding(top = 12.dp))
-
-            val catalogEntries = shell.catalogEntries
-            val featured = remember(shell.featuredUids, catalogEntries, shell.entries) {
-                shell.featuredUids.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
-                    .ifEmpty {
-                        listOfNotNull(shell.entries.firstOrNull { it.manifest.featured } ?: shell.entries.firstOrNull())
-                    }
+    val scroll = rememberLazyListState()
+    val catalogEntries = shell.catalogEntries
+    val featured = remember(shell.featuredUids, catalogEntries, shell.entries) {
+        shell.featuredUids.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
+            .ifEmpty {
+                listOfNotNull(shell.entries.firstOrNull { it.manifest.featured } ?: shell.entries.firstOrNull())
             }
-            if (featured.isNotEmpty()) {
-                SectionTitle(tr("Featured"), icon = R.drawable.ic_fav_on)
-                FeaturedCarousel(featured, shell, onOpen)
-            }
-
-            val counts = shell.downloadCounts
-            val curated = remember(shell.popularUids, catalogEntries) {
-                shell.popularUids.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
-            }
-            val ranked = curated.isNotEmpty() || counts.isNotEmpty()
-            val popular = remember(catalogEntries, counts, featured, curated) {
-                when {
-                    curated.isNotEmpty() -> curated.take(POPULAR_COUNT)
-                    !ranked -> catalogEntries.filter { e -> featured.none { it.uid == e.uid } }.take(3)
-                    else -> catalogEntries.filter { (counts[it.uid] ?: 0L) > 0L }
-                        .sortedByDescending { counts[it.uid] }.take(POPULAR_COUNT)
-                }
-            }
-            if (popular.isNotEmpty()) {
-                SectionTitle(tr("Popular"), icon = R.drawable.ic_download)
-                if (ranked) {
-                    PixelText(tr("MostDownloadedDescription"), size = Ts.Small, color = Bl.TextDim,
-                        modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
-                }
-                for (e in popular) {
-                    ModRow(e, shell.catalog, { onOpen(e.uid) }, Modifier.padding(bottom = 8.dp),
-                        downloads = counts[e.uid]) {
-                        StoreStatusTag(e, shell)
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            }
+    }
+    val counts = shell.downloadCounts
+    val curated = remember(shell.popularUids, catalogEntries) {
+        shell.popularUids.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
+    }
+    val ranked = curated.isNotEmpty() || counts.isNotEmpty()
+    val popular = remember(catalogEntries, counts, featured, curated) {
+        when {
+            curated.isNotEmpty() -> curated.take(POPULAR_COUNT)
+            !ranked -> catalogEntries.filter { e -> featured.none { it.uid == e.uid } }.take(3)
+            else -> catalogEntries.filter { (counts[it.uid] ?: 0L) > 0L }
+                .sortedByDescending { counts[it.uid] }.take(POPULAR_COUNT)
         }
-        PixelScrollbar(scroll, Modifier.fillMaxSize())
+    }
+
+    PauseListAnimations({ scroll.isScrollInProgress }) {
+        StorePullToRefresh(shell, Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = scroll,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                item(key = "header") { HomeHeader(shell) }
+                if (featured.isNotEmpty()) {
+                    item(key = "featured") {
+                        Column(Modifier.padding(horizontal = EdgePad)) {
+                            SectionTitle(tr("Featured"), icon = R.drawable.ic_fav_on)
+                            FeaturedCarousel(featured, shell, onOpen)
+                        }
+                    }
+                }
+                if (popular.isNotEmpty()) {
+                    item(key = "popular-title") {
+                        Column(Modifier.padding(horizontal = EdgePad)) {
+                            SectionTitle(tr("Popular"), icon = R.drawable.ic_download)
+                            if (ranked) {
+                                PixelText(tr("MostDownloadedDescription"), size = Ts.Small, color = Bl.TextDim,
+                                    modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
+                            }
+                        }
+                    }
+                    items(popular, key = { "popular:" + it.uid }, contentType = { "package" }) { e ->
+                        ModRow(e, shell.catalog, { onOpen(e.uid) },
+                            Modifier.padding(horizontal = EdgePad).padding(bottom = 8.dp),
+                            downloads = counts[e.uid]) {
+                            StoreStatusTag(e, shell)
+                        }
+                    }
+                }
+            }
+            PixelScrollbar(scroll, Modifier.fillMaxSize())
+        }
     }
 }
 
 private const val POPULAR_COUNT = dev.bunnyloader.mods.RemoteCatalog.POPULAR_LIMIT
+
+@Composable
+private fun HomeHeader(shell: Shell) {
+    Image(
+        bitmap = pixelImage(R.drawable.img_title),
+        contentDescription = "Bunny Loader",
+        filterQuality = FilterQuality.None,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxWidth().aspectRatio(403f / 121f)
+            .padding(top = 10.dp, bottom = 6.dp),
+    )
+    Column(Modifier.padding(horizontal = EdgePad)) {
+        RemoteStatusLine(shell, Modifier.padding(top = 6.dp))
+        DiscordCard(Modifier.padding(top = 8.dp))
+        CatalogNumbers(shell, Modifier.padding(top = 12.dp))
+    }
+}
 
 @Composable
 private fun CatalogNumbers(shell: Shell, modifier: Modifier = Modifier) {
@@ -170,10 +186,11 @@ private fun FeaturedCarousel(entries: List<Catalog.Entry>, shell: Shell, onOpen:
         return
     }
     val pager = rememberPagerState { entries.size }
-    LaunchedEffect(pager, entries.size) {
+    val paused = LocalAnimationsPaused.current
+    LaunchedEffect(pager, entries.size, paused) {
         while (true) {
             delay(FEATURED_TURN_MS)
-            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % entries.size)
+            if (!paused() && !pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % entries.size)
         }
     }
     HorizontalPager(pager, pageSpacing = 8.dp, verticalAlignment = Alignment.Top,
@@ -251,19 +268,17 @@ private fun FeaturedCard(
     }
 }
 
-private const val EXPLORE_PAGE = 10
-
 private const val NEW_SPOTLIGHT = 3
 
 @Composable
 fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(PackType.MOD) }
-    val prefs = Prefs(LocalContext.current)
+    val ctx = LocalContext.current
+    val prefs = remember(ctx) { Prefs(ctx) }
     var sort by rememberSaveable {
         mutableStateOf(ExploreSort.entries.firstOrNull { it.name == prefs.exploreSort } ?: ExploreSort.POPULAR)
     }
-    LaunchedEffect(Unit) { shell.refreshRemote() }
     val all = shell.catalogEntries
     val search = rememberPackageSearchIndex(all)
     val counts = remember(all) { all.groupingBy { it.manifest.packType }.eachCount() }
@@ -282,14 +297,6 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     }
     val state = rememberLazyListState()
     LaunchedEffect(type, query, sort) { state.scrollToItem(0) }
-    var shown by rememberSaveable(type, query, sort) { mutableIntStateOf(EXPLORE_PAGE) }
-    val page = remember(list, shown) { list.take(shown) }
-    LaunchedEffect(state, list.size, type, query, sort) {
-        snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-            .collect { last ->
-                if (last >= shown - 3 && shown < list.size) shown = (shown + EXPLORE_PAGE).coerceAtMost(list.size)
-            }
-    }
 
     Column(Modifier.fillMaxSize()) {
         SearchField(query, { query = it }, Modifier.padding(horizontal = EdgePad, vertical = 10.dp))
@@ -305,7 +312,7 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                 LazyColumn(
                     state = state,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    contentPadding = PaddingValues(
                         start = EdgePad, end = EdgePad, bottom = 16.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -320,15 +327,8 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                         }
                         item(key = "all-title", contentType = "title") { SectionTitle(tr("FilterAll")) }
                     }
-                    items(page, key = { it.uid }, contentType = { "package" }) { e ->
+                    items(list, key = { it.uid }, contentType = { "package" }) { e ->
                         ExploreRow(e, shell, onOpen, isNew = e.uid in newIds)
-                    }
-                    if (page.size < list.size) {
-                        item(key = "more", contentType = "more") {
-                            PixelText(tr("LoadingMore", page.size, list.size), size = Ts.Small,
-                                color = Bl.TextFaint, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                align = TextAlign.Center)
-                        }
                     }
                     if (list.isEmpty() && shell.remoteStatus != RemoteStatus.Loading) {
                         item { Empty(tr("NoPackagesMatchFilters")) }
@@ -336,7 +336,7 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                 }
                 PixelScrollbar(state, Modifier.fillMaxSize())
             }
-            }
+        }
     }
 }
 

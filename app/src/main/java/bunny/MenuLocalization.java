@@ -16,28 +16,34 @@ public final class MenuLocalization {
     private static volatile TranslationCatalog catalog = new TranslationCatalog(new HashMap<String, Map<String, String>>());
     private static volatile String language = TranslationCatalog.FALLBACK;
     private static String choice = "";
-    private static boolean loaded;
+    private static final Map<String, Map<String, String>> tables = new HashMap<>();
 
     private MenuLocalization() { }
 
     public static synchronized void initialize(Context context) {
-        if (!loaded) {
-            Map<String, Map<String, String>> tables = new HashMap<>();
-            for (String supported : TranslationCatalog.LANGUAGES) {
-                String path = "localization/" + TranslationCatalog.culture(supported) + ".json";
-                try {
-                    tables.put(supported, readTable(context, path));
-                } catch (Exception error) {
-                    Log.e("BunnyLoader", "Could not read " + path, error);
-                }
-            }
-            catalog = new TranslationCatalog(tables);
-            loaded = true;
-        }
         SharedPreferences prefs = context.getSharedPreferences("bunny_localization", Context.MODE_PRIVATE);
         try { choice = prefs.getString("language", ""); }
         catch (ClassCastException invalidPreference) { choice = ""; }
-        language = TranslationCatalog.resolveLanguage(choice, Locale.getDefault());
+        loadLanguage(context);
+    }
+
+    private static void loadLanguage(Context context) {
+        String selected = TranslationCatalog.resolveLanguage(choice, Locale.getDefault());
+        int previous = tables.size();
+        loadTable(context, TranslationCatalog.FALLBACK);
+        loadTable(context, selected);
+        if (tables.size() != previous) catalog = new TranslationCatalog(tables);
+        language = selected;
+    }
+
+    private static void loadTable(Context context, String code) {
+        if (tables.containsKey(code)) return;
+        String path = "localization/" + TranslationCatalog.culture(code) + ".json";
+        try {
+            tables.put(code, readTable(context, path));
+        } catch (Exception error) {
+            Log.e("BunnyLoader", "Could not read " + path, error);
+        }
     }
 
     private static Map<String, String> readTable(Context context, String path) throws Exception {
@@ -66,7 +72,7 @@ public final class MenuLocalization {
         if (!context.getSharedPreferences("bunny_localization", Context.MODE_PRIVATE)
                 .edit().putString("language", selected).commit()) return false;
         choice = selected;
-        language = TranslationCatalog.resolveLanguage(selected, Locale.getDefault());
+        loadLanguage(context);
         return true;
     }
 
