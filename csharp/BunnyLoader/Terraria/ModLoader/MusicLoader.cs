@@ -50,6 +50,12 @@ public static unsafe class MusicLoader
             Log.Warn($"MusicLoader: '{musicPath}' not found in {mod.Name} ({string.Join(", ", Extensions)})");
             return 0;
         }
+        return RegisterFile(file);
+    }
+
+    /// <summary>Registra um arquivo de música solto (resource pack).</summary>
+    internal static int RegisterFile(string file)
+    {
         lock (Slots)
         {
             if (Slots.TryGetValue(file, out int known)) return known;

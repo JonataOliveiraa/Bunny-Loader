@@ -62,6 +62,8 @@ internal static unsafe class Host
         Api = api;
         api->OnContentReady(&ModContent.ContentReady);
         ModNet.Install();
+        try { Terraria.ModLoader.Core.ResourceSoundPacks.Install(); }
+        catch (Exception e) { Log.Error($"resource sound packs: {e}"); }
         try
         {
             List<string> bad = Layouts.Verify();

@@ -151,6 +151,14 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+### unzstd and XZ for Java
+
+The pure-Java zstd decoder vendored under `app/src/main/java/com/qyntrax/unzstd`
+is unzstd (https://github.com/qyntrax/unzstd), licensed under the Apache
+License 2.0; its files keep their license headers. LZMA decompression uses
+XZ for Java (`org.tukaani:xz`, https://tukaani.org/xz/java.html), which is
+in the public domain.
+
 ### Android Jetpack, Kotlin and kotlinx
 
 AndroidX and Jetpack Compose (The Android Open Source Project), the Kotlin standard library, kotlinx.serialization and kotlinx.coroutines (JetBrains s.r.o. and Kotlin Programming Language contributors), and, in the publisher app in `catalog/` only, AndroidX WebKit, AndroidX Biometric and OkHttp (Square, Inc.). All under the Apache License 2.0:

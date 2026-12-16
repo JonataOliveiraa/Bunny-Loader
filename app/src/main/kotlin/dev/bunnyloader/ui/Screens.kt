@@ -68,6 +68,7 @@ import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.SaveFiles
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.formatCount
@@ -258,6 +259,7 @@ private const val NEW_SPOTLIGHT = 3
 @Composable
 fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    var steamSource by rememberSaveable { mutableStateOf(false) }
     var type by rememberSaveable { mutableStateOf(PackType.MOD) }
     val prefs = Prefs(LocalContext.current)
     var sort by rememberSaveable {
@@ -266,7 +268,7 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     LaunchedEffect(Unit) { shell.refreshRemote() }
     val all = shell.catalogEntries
     val search = rememberPackageSearchIndex(all)
-    val counts = remember(all) { all.groupingBy { it.manifest.packType }.eachCount() }
+    val counts = remember(all) { all.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
     val downloads = shell.downloadCounts
     val language = UiLocalization.language
     val list = remember(all, type, query, search, sort, downloads, language) {
@@ -278,7 +280,7 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     }
     val newIds = remember(newest) { newest.map { it.uid }.toSet() }
     val spotlight = remember(newest, type, query) {
-        if (query.isNotBlank()) emptyList() else newest.filter { it.manifest.packType == type }.take(NEW_SPOTLIGHT)
+        if (query.isNotBlank()) emptyList() else newest.filter { type in it.manifest.packTypes }.take(NEW_SPOTLIGHT)
     }
     val state = rememberLazyListState()
     LaunchedEffect(type, query, sort) { state.scrollToItem(0) }
@@ -293,6 +295,17 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         SearchField(query, { query = it }, Modifier.padding(horizontal = EdgePad, vertical = 10.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SourceTab(tr("Explore"), !steamSource, Modifier.weight(1f)) { steamSource = false }
+            SourceTab(tr("SteamWorkshop"), steamSource, Modifier.weight(1f)) { steamSource = true }
+        }
+        if (steamSource) {
+            SteamExplore(shell, query, Modifier.weight(1f))
+            return@Column
+        }
         PackTypeTabs(type, counts, { type = it }, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
         FilterResultLine(list.size, query.isNotBlank(),
             { query = "" }, Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
@@ -337,6 +350,143 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                 PixelScrollbar(state, Modifier.fillMaxSize())
             }
             }
+    }
+}
+
+@Composable
+private fun SourceTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.pixelPanel(fill = if (selected) Bl.TitleFill else Bl.Select, raised = selected)
+            .pixelClickable { onClick() }
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        PixelText(text, size = Ts.Small, color = if (selected) Bl.PressedText else Bl.TextDim, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SteamExplore(shell: Shell, query: String, modifier: Modifier = Modifier) {
+    val state = shell.steamListState
+    shell.importProgress?.let { ImportProgressDialog(it) }
+    shell.pendingUpdate?.let { pkg ->
+        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
+    }
+    shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell::answerSubpacks) }
+
+    LaunchedEffect(query) {
+        delay(450)
+        shell.loadSteam(query, reset = true)
+        state.scrollToItem(0)
+    }
+    LaunchedEffect(state, shell.steamItems.size, shell.steamLoading, shell.steamEnd) {
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (last >= shell.steamItems.size - 10 && shell.steamItems.isNotEmpty()) {
+                    shell.loadSteam(query)
+                }
+            }
+    }
+    Column(modifier.fillMaxWidth()) {
+        PixelText(
+            tr("SteamWorkshopHint"), size = Ts.Small, color = Bl.TextDim,
+            modifier = Modifier.padding(horizontal = EdgePad, vertical = 4.dp),
+        )
+        shell.steamMessage?.let {
+            PixelText(it, size = Ts.Small, color = Bl.PressedText,
+                modifier = Modifier.padding(horizontal = EdgePad, vertical = 4.dp))
+        }
+        shell.steamError?.let { message ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PixelText(tr("Failed", message), size = Ts.Small, color = Bl.Bad,
+                    modifier = Modifier.weight(1f))
+                PixelButton(tr("TryAgain"), { shell.loadSteam(query, reset = true) }, fontSize = Ts.Small)
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            PauseListAnimations({ state.isScrollInProgress }) {
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = EdgePad, end = EdgePad, bottom = 16.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(shell.steamItems, key = { "steam:" + it.id }, contentType = { "steam" }) { item ->
+                        SteamRow(item, shell)
+                    }
+                    if (shell.steamLoading) {
+                        item(key = "steam-loading", contentType = "loading") {
+                            PixelText(tr("SteamLoading"), size = Ts.Small, color = Bl.TextFaint,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                align = TextAlign.Center)
+                        }
+                    } else if (shell.steamItems.isEmpty() && shell.steamError == null) {
+                        item(key = "steam-empty", contentType = "empty") {
+                            Empty(tr("SteamNoResults"))
+                        }
+                    }
+                }
+            }
+            PixelScrollbar(state, Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun SteamRow(item: dev.bunnyloader.mods.SteamWorkshop.Listing, shell: Shell) {
+    val preview by produceState(shell.steamPreview(item), item.id) {
+        if (value == null) value = shell.loadSteamPreview(item)
+    }
+    val importing = shell.importProgress != null || shell.pendingUpdate != null ||
+        shell.pendingSubpacks != null
+    PixelCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp).fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(64.dp).pixelPanel(fill = Bl.Select, raised = false),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (preview != null) {
+                        Image(
+                            bitmap = preview!!, contentDescription = item.title,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        PixelText("Steam", size = Ts.Small, color = Bl.TextFaint)
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    PixelText(item.title, size = Ts.Item, color = Bl.Text,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (item.tags.isNotEmpty()) {
+                        PixelText(item.tags.take(3).joinToString(" · "), size = Ts.Small,
+                            color = Bl.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PixelTag(tr("TexturesFonts"))
+                PixelText(formatSize(item.fileSize), size = Ts.Small, color = Bl.TextFaint,
+                    maxLines = 1)
+                if (item.subscriptions > 0) DownloadCount(item.subscriptions)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                PixelButton(
+                    if (importing) tr("Importing") else tr("SteamDownload"),
+                    { if (!importing) shell.importSteamListing(item) },
+                    fontSize = Ts.Small,
+                )
+            }
+        }
     }
 }
 
@@ -468,10 +618,16 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     val packages = remember(shell.packages, shell.enabled, type, query, search) {
         filterPackages(shell.packages, shell.enabled, PackageStatus.ALL, PackageSort.LOAD, type, query, index = search)
     }
-    val counts = remember(shell.packages) { shell.packages.groupingBy { it.manifest.packType }.eachCount() }
+    val counts = remember(shell.packages) { shell.packages.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
     val manualOrder = query.isBlank()
-    val state = rememberLazyListState()
-    LaunchedEffect(type, query) { state.scrollToItem(0) }
+    // A posição vive no Shell: voltar do detalhe não reseta a lista.
+    val state = shell.packagesListState
+    var lastFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(type, query) {
+        val key = "$type|$query"
+        if (lastFilter != null && lastFilter != key) state.scrollToItem(0)
+        lastFilter = key
+    }
     var moves by remember { mutableIntStateOf(0) }
     var animateMoves by remember { mutableStateOf(false) }
     var movedUid by remember { mutableStateOf<String?>(null) }
@@ -483,26 +639,36 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     }
     var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var asking by remember { mutableStateOf(false) }
-    val importing = shell.importProgress != null || shell.pendingUpdate != null
+    var steamInput by rememberSaveable { mutableStateOf("") }
+    val importing = shell.importProgress != null || shell.pendingUpdate != null ||
+        shell.pendingSubpacks != null
+    val reportImport: (Result<List<ModManifest>>) -> Unit = { result ->
+        aviso = result.fold(
+            onSuccess = { installed ->
+                if (installed.size == 1) {
+                    tr("InstalledCount", installed[0].nameFor(UiLocalization.language)) to true
+                } else {
+                    tr("InstalledMany", installed.size) to true
+                }
+            },
+            onFailure = {
+                if (it is ImportCancelled) tr("ImportCancelled") to true
+                else tr("Failed", it.message) to false
+            },
+        )
+    }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            shell.importPackage(uri) { result ->
-                aviso = result.fold(
-                    onSuccess = { tr("InstalledCount", it.nameFor(UiLocalization.language)) to true },
-                    onFailure = {
-                        if (it is ImportCancelled) tr("ImportCancelled") to true
-                        else tr("Failed", it.message) to false
-                    },
-                )
-            }
-        }
+        if (uri != null) shell.importPackage(uri, reportImport)
     }
     shell.importProgress?.let { ImportProgressDialog(it) }
     shell.pendingUpdate?.let { pkg ->
         UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
+    }
+    shell.pendingSubpacks?.let { pkg ->
+        SubpackDialog(pkg, shell::answerSubpacks)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -540,6 +706,34 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                     PixelButton(tr("ChooseFile"), { asking = false; picker.launch(arrayOf("*/*")) },
                         Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
                 }
+                PixelText(tr("SteamImport"), size = Ts.Body, color = Bl.PressedText)
+                PixelText(tr("SteamImportHint"), size = Ts.Small, color = Bl.TextDim)
+                Box(Modifier.fillMaxWidth().pixelPanel(fill = Bl.Select, raised = false)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    if (steamInput.isEmpty()) {
+                        PixelText(tr("SteamIdPlaceholder"), size = Ts.Body, color = Bl.TextMuted)
+                    }
+                    BasicTextField(
+                        value = steamInput,
+                        onValueChange = { steamInput = it },
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontFamily = PixelFont, fontSize = Ts.Body.sp, color = Bl.Text,
+                        ),
+                        cursorBrush = SolidColor(Bl.PressedText),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                PixelButton(
+                    tr("SteamDownload"),
+                    {
+                        asking = false
+                        shell.importSteam(steamInput, reportImport)
+                    },
+                    Modifier.fillMaxWidth(),
+                    fill = Bl.TitleFill,
+                    fontSize = Ts.Body,
+                )
             }
         }
         aviso?.let { (texto, ok) ->
@@ -1025,6 +1219,93 @@ private fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnsw
             PixelButton(tr("Cancel"), { onAnswer(false) }, Modifier.weight(1f), fontSize = Ts.Body)
             PixelButton(tr("Update"), { onAnswer(true) }, Modifier.weight(1f), fill = Bl.TitleFill,
                 fontSize = Ts.Body)
+        }
+    }
+}
+
+@Composable
+private fun SubpackDialog(
+    staged: ModRepository.StagedPackage,
+    onAnswer: (Set<String>?) -> Unit,
+) {
+    // Reimportar o mesmo pacote mantém a escolha anterior: quem já está
+    // instalado vem marcado; na primeira vez, todos os válidos vêm marcados.
+    var selected by remember(staged) {
+        mutableStateOf(
+            staged.choices.filter { it.error == null && it.installed }
+                .map { it.relPath }.toSet()
+                .ifEmpty {
+                    staged.choices.filter { it.error == null }.map { it.relPath }.toSet()
+                },
+        )
+    }
+    PixelDialog(tr("SubpacksTitle"), onDismiss = { onAnswer(null) }) {
+        PixelText(tr("SubpacksHint"), size = Ts.Small, color = Bl.TextDim)
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (choice in staged.choices) {
+                val valid = choice.error == null
+                val checked = choice.relPath in selected
+                Row(
+                    Modifier.fillMaxWidth()
+                        .pixelPanel(
+                            fill = if (checked) Bl.EnabledPanel else Bl.DisabledPanel,
+                            raised = false,
+                        )
+                        .then(
+                            if (valid) {
+                                Modifier.pixelClickable {
+                                    selected = if (checked) {
+                                        selected - choice.relPath
+                                    } else {
+                                        selected + choice.relPath
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PixelText(
+                        if (checked) "[x]" else "[ ]",
+                        size = Ts.Body,
+                        color = if (valid) Bl.PressedText else Bl.TextFaint,
+                        modifier = Modifier.padding(end = 10.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        PixelText(
+                            choice.name,
+                            size = Ts.Body,
+                            color = if (valid) Bl.Text else Bl.TextFaint,
+                        )
+                        PixelText(
+                            listOf(choice.author, choice.version)
+                                .filter { it.isNotBlank() }.joinToString(" · ") +
+                                if (choice.installed) " · " + tr("SubpackInstalled") else "",
+                            size = Ts.Small,
+                            color = Bl.TextFaint,
+                        )
+                        choice.error?.let {
+                            PixelText(it, size = Ts.Small, color = Bl.Bad)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(tr("Cancel"), { onAnswer(null) }, Modifier.weight(1f), fontSize = Ts.Body)
+            PixelButton(
+                tr("InstallSelected"),
+                { if (selected.isNotEmpty()) onAnswer(selected) },
+                Modifier.weight(1f),
+                fill = Bl.TitleFill,
+                fontSize = Ts.Body,
+            )
         }
     }
 }

@@ -66,7 +66,7 @@ void loadAll(const std::string& modsDir, const std::vector<ModSpec>& enabled) {
 
     std::vector<LoadedMod> listed;
     for (const auto& spec : enabled) {
-        if (spec.entry == "@texture" || spec.entry == "@font") continue;
+        if (isResourcePackEntry(spec.entry)) continue;
         const std::string& id = spec.id;
         LoadedMod mod;
         mod.id = id;

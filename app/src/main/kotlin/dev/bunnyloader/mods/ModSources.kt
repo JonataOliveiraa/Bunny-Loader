@@ -230,8 +230,12 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         when (manifest.packType) {
             PackType.TEXTURE -> check(TexturePackFiles.hasImages(directory), "O pacote de textura não tem PNGs em Images/")
             PackType.FONT -> check(TexturePackFiles.hasFonts(directory), "O pacote de fonte não tem .json em Fonts/")
+            PackType.SOUND -> check(
+                TexturePackFiles.hasSounds(directory),
+                "O pacote de som não tem .wav/.ogg/.mp3 em Sounds/ ou Music/",
+            )
             PackType.MOD -> {
-                check(manifest.type == "mod", "O tipo do manifesto deve ser mod, texture ou font")
+                check(manifest.type == "mod", "O tipo do manifesto deve ser mod, texture, font ou sound")
                 check(manifest.entryNames.any { safePath(directory, it).isFile }, "O projeto não tem ${manifest.id}.cs na raiz")
             }
         }
