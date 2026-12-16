@@ -1,0 +1,1340 @@
+MessageInfo: {
+	UnstablePylonIsOff: O pilar instável está desligado.
+	NearbyUnstablePylonIsOff: O pilar instável por perto está desligado.
+}
+
+Invasions: {
+	PaladinCrusade: {
+		DisplayName: Cruzada dos Paladinos
+		Start: A cruzada dos Paladinos começou!
+		Fail: Os Paladinos recuam ao amanhecer.
+		Complete: A cruzada dos Paladinos foi repelida!
+	}
+
+	GraveLegion: {
+		DisplayName: Legião da Cova
+	}
+}
+
+Subworlds: {
+	ExampleSubworld: {
+		DisplayName: Planícies de Exemplo
+	}
+
+	ExampleWorldFileSubworld: {
+		DisplayName: Arena de Exemplo
+	}
+
+	ExampleAdvancedSubworld: {
+		DisplayName: Colinas Noturnas de Exemplo
+		Welcome: Aqui a noite nunca acaba.
+	}
+}
+
+Items: {
+	ExampleSandBlock: {
+		DisplayName: Bloco de Areia de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleSandRod: {
+		DisplayName: Vara de Areia de Exemplo
+		Tooltip: Permite mover a areia de exemplo
+	}
+
+	ExampleSolution: {
+		DisplayName: Solução de Exemplo
+		Tooltip:
+			'''
+			Usada pelo Clentaminador
+			Espalha o Exemplo
+			'''
+	}
+
+	ExampleHellSolution: {
+		DisplayName: Solução Infernal de Exemplo
+		Tooltip:
+			'''
+			Usada pelo Clentaminador
+			Espalha o Inferno
+			'''
+	}
+
+	ExampleDye: {
+		DisplayName: Tintura de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleHairDye: {
+		DisplayName: Tintura de Cabelo de Exemplo
+		Tooltip: "Deixa o cabelo com as cores do arco-íris"
+	}
+
+	ExamplePressurePlate: {
+		DisplayName: Placa de Pressão de Exemplo
+		Tooltip: ""
+	}
+
+	ExamplePylonItemAdvanced: {
+		DisplayName: Pilar Avançado de Exemplo
+		Tooltip: Pilar instável: precisa de um clique para ligar
+	}
+
+	HallowedFossilTileItem: {
+		DisplayName: Fóssil Consagrado
+		Tooltip: ""
+	}
+
+	CorruptFossilTileItem: {
+		DisplayName: Fóssil Corrompido
+		Tooltip: ""
+	}
+
+	CrimsonFossilTileItem: {
+		DisplayName: Fóssil Carmim
+		Tooltip: ""
+	}
+
+	HallowedFossilWallItem: {
+		DisplayName: Parede de Fóssil Consagrado
+		Tooltip: ""
+	}
+
+	CorruptFossilWallItem: {
+		DisplayName: Parede de Fóssil Corrompido
+		Tooltip: ""
+	}
+
+	CrimsonFossilWallItem: {
+		DisplayName: Parede de Fóssil Carmim
+		Tooltip: ""
+	}
+
+	ConsecratedAxe: {
+		DisplayName: Machado Consagrado
+		Tooltip:
+			'''
+			Invoca a Cruzada dos Paladinos
+			Só pode ser usado à noite
+			'''
+	}
+
+	GraveBell: {
+		DisplayName: Sino da Cova
+		Tooltip:
+			'''
+			Invoca a Legião da Cova
+			Três ondas de mortos-vivos
+			'''
+	}
+
+	ActiveSoundShowcase: {
+		DisplayName: Demonstração de Som Ativo
+		Tooltip: ""
+	}
+
+	ExampleMultiUseItem: {
+		DisplayName: Item de Múltiplos Usos de Exemplo
+		Tooltip: Pode ser usado {0} vezes
+	}
+
+	PlanteraItem: {
+		DisplayName: Plantera
+		Tooltip: A ira da selva
+	}
+
+	ExampleBasicFish: {
+		DisplayName: Peixe Básico de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleDataItem: {
+		DisplayName: Batata Quente
+		Tooltip: Algo mágico acontece quando o tempo acaba...
+		Countdown: Faltam {0} segundos!
+	}
+
+	ExamplePaperAirplane: {
+		DisplayName: Avião de Papel de Exemplo
+		Tooltip: Este é um avião de papel de mod.
+	}
+
+	ExampleCanStackItem: {
+		DisplayName: Item CanStack de Exemplo: Saco de Presente
+		Tooltip: "{$CommonItemTooltip.RightClickToOpen}"
+		CraftedPlayerNameCannotOpen: Você fabricou este saco e não pode abri-lo!
+		CraftedPlayerNameOther: Este é um saco de {0}, abra para ganhar um presente!
+		CraftedPlayerNameEmpty: Este saco não foi fabricado e não fará nada
+	}
+
+	ExampleStackableDurabilityItem: {
+		DisplayName: Item Empilhável com Durabilidade de Exemplo
+		Tooltip: ""
+		Durability: Durabilidade: {0}%
+	}
+
+	ExampleFlask: {
+		DisplayName: Frasco de Exemplo
+		Tooltip: Ataques corpo a corpo e de chicote reduzem a defesa dos inimigos
+	}
+
+	CustomItemDrawingShowcase: {
+		DisplayName: Demonstração de Desenho de Item
+		Tooltip: Toque em Abrir no inventário para alternar os modos de desenho
+		RightClick: Mudando para o drawMode #{0}: {1}
+		DrawMode_0: Desenha uma sobreposição (glowmask)
+		DrawMode_1: Muda a escala para pulsar como os itens de alma
+		DrawMode_2: Desenha uma textura atrás do item
+		DrawMode_3: Desenha um contorno como o da bolsa de chefe
+		DrawMode_4: Desenha o item balançando para os lados
+	}
+
+	HoldStyleShowcase: {
+		DisplayName: Demonstração de Estilo de Empunhar
+		Tooltip:
+			'''
+			Este item mostra cada HoldStyle.
+			{InputTrigger_InteractWithTile} para alternar os HoldStyles.
+			'''
+		Switching: Mudando para ItemHoldStyleID #{0}
+		ThisIs: Este é o ItemHoldStyleID #{0}
+	}
+
+	UseStyleShowcase: {
+		DisplayName: Demonstração de Estilo de Uso
+		Tooltip:
+			'''
+			Este item mostra cada UseStyle.
+			{InputTrigger_InteractWithTile} para alternar os UseStyles.
+			'''
+		Switching: Mudando para ItemUseStyleID #{0}
+		ThisIs: Este é o ItemUseStyleID #{0}
+	}
+
+	ShimmerShowcaseConditions: {
+		DisplayName: Demonstração de Condições do Fulgor
+		Tooltip: ""
+	}
+
+	ShimmerShowcaseCustomShimmerResult: {
+		DisplayName: Demonstração de Resultado Personalizado do Fulgor
+		Tooltip: ""
+	}
+
+	ExampleCustomAISlimeNPCBanner: {
+		DisplayName: "Bandeira de {$Mods.ExampleMod.NPCs.ExampleCustomAISlimeNPC.DisplayName}"
+		Tooltip: "{$CommonItemTooltip.BannerBonus}{$Mods.ExampleMod.NPCs.ExampleCustomAISlimeNPC.DisplayName}"
+	}
+
+	ExampleBullet: {
+		DisplayName: Bala de Exemplo
+		Tooltip: Uma munição de bala de mod.
+	}
+
+	ExampleFishingRod: {
+		DisplayName: Vara de Pesca de Exemplo
+		Tooltip:
+			'''
+			Lança várias linhas de uma vez. Pesca na lava.
+			A linha nunca arrebenta.
+			'''
+	}
+
+	ExampleHookItem: {
+		DisplayName: Gancho de Exemplo
+		Tooltip: Prende em árvores
+	}
+
+	ExampleQuestFish: {
+		DisplayName: Peixe de Ponta-Cabeça
+		Tooltip: Pescado em qualquer lugar, de ponta-cabeça
+		Description: Ouvi histórias de um peixe que nada de ponta-cabeça. Dizem que você mesmo precisa estar de ponta-cabeça para achar um. Um desses ficaria ótimo no meu teto. Vai buscar!
+		CatchLocation: Pescado em qualquer lugar, de ponta-cabeça.
+	}
+
+	ExampleItem: {
+		DisplayName: Exemplo de Item
+		Tooltip: Descrição do item
+	}
+
+	ExampleMeleeWeapon: {
+		DisplayName: Espada
+		Tooltip: ""
+	}
+
+	ExampleHelmet: {
+		DisplayName: Elmo de Exemplo
+		Tooltip: Este é um elmo de mod.
+		SetBonus: Aumenta o dano causado em {0}%
+	}
+
+	ExampleBreastplate: {
+		DisplayName: Peitoral de Exemplo
+		Tooltip:
+			'''
+			Esta é uma armadura de corpo de mod.
+			Imunidade a 'Em chamas!'
+			Aumenta a mana máxima em 20
+			Aumenta o número máximo de lacaios em 1
+			'''
+	}
+
+	ExampleLeggings: {
+		DisplayName: Perneiras de Exemplo
+		Tooltip:
+			'''
+			Esta é uma armadura de pernas de mod.
+			Aumenta a velocidade de movimento em 5%
+			'''
+	}
+
+	ExampleRobe: {
+		DisplayName: Manto de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleLifeFruit: {
+		DisplayName: Fruta da Vida de Exemplo
+		Tooltip:
+			'''
+			Aumenta a vida máxima permanentemente em {0}
+			Pode ser usada até {1} vezes
+			'''
+	}
+
+	ExampleManaCrystal: {
+		DisplayName: Cristal de Mana de Exemplo
+		Tooltip:
+			'''
+			Aumenta a mana máxima permanentemente em {0}
+			Pode ser usado até {1} vezes
+			'''
+	}
+
+	ExampleImmunityAccessory: {
+		DisplayName: Acessório de Imunidade de Exemplo
+		Tooltip: Um colar de cruz de mod que aumenta o tempo de imunidade em 1 segundo.
+	}
+
+	ExampleCratePotion: {
+		DisplayName: Poção de Caixote de Exemplo
+		Tooltip:
+			'''
+			Aumenta a chance de pescar um caixote
+			Acumula com a Poção de Caixote
+			'''
+	}
+
+	ExampleBuffPotion: {
+		DisplayName: Poção de Buff de Exemplo
+		Tooltip: Dá um leve buff de defesa.
+	}
+
+	ExampleExtraJumpAccessory: {
+		DisplayName: Acessório de Pulo Extra de Exemplo
+		Tooltip: Permite dar um pulo extra de exemplo no ar
+	}
+
+	ExampleWings: {
+		DisplayName: Asas de Exemplo
+		Tooltip: Estas são asas de mod.
+	}
+
+	ExampleShield: {
+		DisplayName: Escudo de Exemplo
+		Tooltip: Este é um escudo de mod.
+	}
+
+	ExampleCustomDamageWeapon: {
+		DisplayName: Arma de Dano Personalizado de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleModifiedProjectilesItem: {
+		DisplayName: Item de Projéteis Modificados de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleWall: {
+		DisplayName: Parede de Exemplo
+		Tooltip: Esta é uma parede de mod.
+	}
+
+	ExampleWallAdvanced: {
+		DisplayName: Parede de Exemplo Avançada
+		Tooltip: Esta é uma parede de mod avançada.
+	}
+
+	ExamplePylonItem: {
+		DisplayName: Pilar de Exemplo
+		Tooltip:
+			'''
+			Precisa estar no bioma de Exemplo (superfície ou subterrâneo) para funcionar.
+			Não precisa de NPCs!
+			'''
+	}
+
+	ExampleBed: {
+		DisplayName: Cama de Exemplo
+		Tooltip: Esta é uma cama de mod.
+	}
+
+	ExampleChair: {
+		DisplayName: Cadeira de Exemplo
+		Tooltip: Esta é uma cadeira de mod.
+	}
+
+	ExampleSignItem: {
+		DisplayName: Placa de Exemplo
+		Tooltip: ""
+	}
+
+	BasicTileEntityItem: {
+		DisplayName: Item de Tile Entity Básica
+		Tooltip: Junta água da chuva. Toque nele quando estiver cheio para pegar um balde de água.
+	}
+
+	ExampleChest: {
+		DisplayName: Baú de Exemplo
+		Tooltip: Este é um baú de mod.
+	}
+
+	ExampleChestKey: {
+		DisplayName: Chave do Baú de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleDresser: {
+		DisplayName: Cômoda de Exemplo
+		Tooltip: Esta é uma cômoda de mod.
+	}
+
+	ExampleGun: {
+		DisplayName: Arma de Exemplo
+		Tooltip: Esta é uma arma de mod.
+	}
+
+	ExampleShotgun: {
+		DisplayName: Escopeta de Exemplo
+		Tooltip: Esta é uma escopeta de mod.
+	}
+
+	ExampleMinigun: {
+		DisplayName: Metralhadora de Exemplo
+		Tooltip: Esta é uma metralhadora de mod.
+	}
+
+	ExampleSword: {
+		DisplayName: Espada de Exemplo
+		Tooltip: Esta é uma espada de mod.
+	}
+
+	ExampleDualUseWeapon: {
+		DisplayName: Arma de Uso Duplo de Exemplo
+		Tooltip: Esta arma faz algo especial com {InputTrigger_InteractWithTile}.
+	}
+
+	ExampleMagicWeapon: {
+		DisplayName: Arma Mágica de Exemplo
+		Tooltip: Esta é uma arma mágica de exemplo
+	}
+
+	ExampleRiftStaff: {
+		DisplayName: Cajado da Fenda de Exemplo
+		Tooltip:
+			'''
+			Abre uma fenda que torce o mundo em volta
+			Exemplo de efeito de tela com shader .frag próprio
+			'''
+	}
+
+	ExampleLastPrism: {
+		DisplayName: Último Prisma de Exemplo
+		Tooltip:
+			'''
+			Dez feixes que se juntam em um
+			Onde batem, a tela ondula
+			'''
+	}
+
+	ExampleStatBonusAccessory: {
+		DisplayName: Acessório de Bônus de Exemplo
+		Tooltip:
+			'''
+			25% de dano aumentado, somado aos outros bônus de dano
+			12% de multiplicador de dano, multiplicado pelos outros bônus
+			Aumenta o dano base de todas as armas em 4
+			Aumenta o dano total de todas as armas em 5
+			10% de chance de acerto crítico corpo a corpo aumentada
+			Aumenta a velocidade de disparo à distância em 15%
+			5 de penetração de armadura mágica
+			100% de repulsão de exemplo aumentada
+			'''
+	}
+
+	ExampleShortsword: {
+		DisplayName: Espada Curta de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleSpear: {
+		DisplayName: Lança de Exemplo
+		Tooltip: Uma lança de mod
+	}
+
+	ExampleFlail: {
+		DisplayName: Mangual de Exemplo
+		Tooltip: Um mangual de mod com o comportamento normal.
+	}
+
+	ExampleYoyo: {
+		DisplayName: Ioiô de Exemplo
+		Tooltip: Um ioiô de mod com o comportamento normal. Não recebe prefixos ruins.
+	}
+
+	ExampleWhip: {
+		DisplayName: Chicote de Exemplo
+		Tooltip:
+			'''
+			{$CommonItemTooltip.SummonTagDamage}
+			{$CommonItemTooltip.Whips}
+			'''
+	}
+
+	ExampleSwingingEnergySword: {
+		DisplayName: Espada de Energia de Exemplo
+		Tooltip: ""
+	}
+
+	ExamplePickaxe: {
+		DisplayName: Picareta de Exemplo
+		Tooltip: Uma picareta de mod.
+	}
+
+	ExampleHamaxe: {
+		DisplayName: Martelo-Machado de Exemplo
+		Tooltip: Um martelo-machado de mod.
+	}
+
+	ExampleDrill: {
+		DisplayName: Broca de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleRocketLauncher: {
+		DisplayName: Lança-Foguetes de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleMultiplePrefixCategoryWeapon: {
+		DisplayName: Arma de Exemplo de Várias Categorias
+		Tooltip: Pode receber e manter prefixos de corpo a corpo e de magia
+	}
+
+	ExampleGolfBall: {
+		DisplayName: Bola de Golfe de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleAdvancedAnimatedProjectileItem: {
+		DisplayName: Item do Projétil Animado Avançado de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleSimpleMinionItem: {
+		DisplayName: Cajado do Lacaio de Exemplo
+		Tooltip: Invoca um lacaio de exemplo que luta por você
+	}
+
+	ExampleSentryItem: {
+		DisplayName: Cajado da Sentinela de Exemplo
+		Tooltip: Invoca uma sentinela de exemplo que luta por você
+	}
+
+	ExamplePetItem: {
+		DisplayName: "{$Common.PaperAirplane}"
+		Tooltip:
+			'''
+			Invoca um {$Mods.ExampleMod.Common.PaperAirplane} que te segue sem rumo
+			Segunda linha!
+			'''
+	}
+
+	ExampleLightPetItem: {
+		DisplayName: Luz Irritante
+		Tooltip: Invoca uma luz irritante
+	}
+
+	ExampleMinecart: {
+		DisplayName: Carrinho de Mina de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleBoots: {
+		DisplayName: Botas de Exemplo
+		Tooltip:
+			'''
+			Permite voar, correr super rápido, correr ainda mais rápido na areia e ter mobilidade extra no gelo
+			{0}% de velocidade de movimento
+			Proporciona a habilidade de andar sobre água, mel, lava e brilho
+			Concede imunidade a blocos de fogo e {1} segundos de imunidade à lava
+			Reduz o dano causado pelo contato com lava
+			Previne dano por queda
+			Deixa um rastro de chamas por onde você passar
+			'''
+	}
+
+	ExampleResourceAccessory: {
+		DisplayName: Acessório de Recurso de Exemplo
+		Tooltip:
+			'''
+			Aumenta muito a regeneração do recurso de exemplo
+			Aumenta o recurso de exemplo máximo em {0}
+			Aumenta o alcance de coleta do recurso de exemplo
+			'''
+	}
+
+	ExampleCustomResourceWeapon: {
+		DisplayName: Arma de Recurso de Exemplo
+		Tooltip: ""
+		UsesXExampleResource: Usa {0} de recurso de exemplo
+	}
+
+	ExampleResourcePickup: {
+		DisplayName: Coleta de Recurso de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleCostume: {
+		DisplayName: Amuleto de Exemplo
+		Tooltip:
+			'''
+			Perto de moradores, transforma quem o usa no Quadrado
+			As cores do Quadrado se invertem na água
+			'''
+	}
+
+	ExampleBeard: {
+		DisplayName: Barba de Exemplo
+		Tooltip: Uma barba de mod, da cor do seu cabelo.
+	}
+
+	ExampleCustomDrawWings: {
+		DisplayName: Asas Desenhadas de Exemplo
+		Tooltip: ""
+	}
+
+	WaspNest: {
+		DisplayName: Ninho de Vespas
+		Tooltip:
+			'''
+			{$ItemTooltip.HiveBackpack}
+			Solta abelhas ao levar dano
+			'''
+	}
+
+	ExampleSoul: {
+		DisplayName: Alma de Exemplo
+		Tooltip: "'A essência das criaturas de exemplo'"
+	}
+
+	ExampleBar: {
+		DisplayName: Barra de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleTooltipsItem: {
+		DisplayName: Exemplo de Tooltip
+		Tooltip:
+			'''
+			Como você está hoje?
+			[c/FF0000:Cores ][c/00FF00:são ][c/0000FF:legais ]e os itens também: [i:5236][i:5230][i:1508]
+			'''
+		RemoveMe: Esta linha não aparece no jogo
+		Face: Estou ótimo!
+	}
+
+	ExampleTorch: {
+		DisplayName: Tocha de Exemplo
+		Tooltip: Esta é uma tocha de mod.
+	}
+
+	ExampleWaterTorch: {
+		DisplayName: Tocha de Água de Exemplo
+		Tooltip: "{$ItemTooltip.IchorTorch}"
+	}
+
+	ExampleLamp.DisplayName: Luminária de Exemplo
+
+	ExampleCampfire: {
+		DisplayName: Fogueira de Exemplo
+		Tooltip: "{$ItemTooltip.Campfire}"
+	}
+
+	ExampleChandelier: {
+		DisplayName: Lustre de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleClock: {
+		DisplayName: Relógio de Exemplo
+		Tooltip: Este é um relógio de mod.
+	}
+
+	ExampleDoor: {
+		DisplayName: Porta de Exemplo
+		Tooltip: Esta é uma porta de mod.
+	}
+
+	ExamplePlatform: {
+		DisplayName: Plataforma de Exemplo
+		Tooltip: Esta é uma plataforma de mod.
+	}
+
+	ExampleSink: {
+		DisplayName: Pia de Exemplo
+		Tooltip:
+			'''
+			Conta como fonte de água, lava e mel
+			'Uma pena que ainda não existem líquidos de exemplo'
+			'''
+	}
+
+	ExampleTable: {
+		DisplayName: Mesa de Exemplo
+		Tooltip: Esta é uma mesa de mod.
+	}
+
+	ExampleToilet: {
+		DisplayName: Privada de Exemplo
+		Tooltip: Esta é uma privada de mod.
+	}
+
+	ExampleWideBanner: {
+		DisplayName: Estandarte Largo de Exemplo
+		Tooltip: Este estandarte é mais largo que todos os outros!
+	}
+
+	ExampleCutTile: {
+		DisplayName: Armadilha de Pedra Frágil
+		Tooltip: ""
+	}
+
+	ExampleGem: {
+		DisplayName: Gema de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleGemsparkBlock: {
+		DisplayName: Bloco Faiscante de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleHerbSeeds: {
+		DisplayName: Sementes de Erva de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleLivingFire: {
+		DisplayName: Bloco de Fogo Vivo de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleSlopedTile: {
+		DisplayName: Bloco Inclinado de Exemplo
+		Tooltip: '''
+			Bloco de exemplo que pode ser inclinado, mas não é sólido
+			Ativa quando um jogador passa por ele na direção indicada
+			'''
+	}
+
+	ExampleStatue: {
+		DisplayName: Estátua de Exemplo
+		Tooltip: O poder do exemplium flui neste peixe inanimado
+	}
+
+	ExampleTrap: {
+		DisplayName: Armadilha de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleFishingCrate: {
+		DisplayName: Caixa de Pesca de Exemplo
+		Tooltip: "{$CommonItemTooltip.RightClickToOpen}"
+	}
+
+	ExampleAnimatedTileItem: {
+		DisplayName: Vaga-lume Vermelho na Garrafa
+		Tooltip: ""
+	}
+
+	ExampleAnimatedGlowmaskTileItem: {
+		DisplayName: Bloco Animado Brilhante de Exemplo
+		Tooltip: ""
+	}
+
+	ExampleTransparentShapedTileItem: {
+		DisplayName: Malha Ardente
+		Tooltip: "'Toque nisto para QUEIMAR!!'"
+	}
+
+	TileObjectDataShowcaseStyle0: {
+		DisplayName: Vitrine TileObjectData Estilo 0 - Ouro
+		Tooltip: Coloque entre blocos de minério de ouro
+	}
+
+	TileObjectDataShowcaseStyle1: {
+		DisplayName: Vitrine TileObjectData Estilo 1 - Prata
+		Tooltip: Coloque entre blocos de minério de prata
+	}
+
+	TileObjectDataShowcaseStyle2: {
+		DisplayName: Vitrine TileObjectData Estilo 2 - Cobre
+		Tooltip: Coloque entre blocos de minério de cobre
+	}
+
+	TileObjectDataShowcaseStyle3: {
+		DisplayName: Vitrine TileObjectData Estilo 3 - ExampleBlock
+		Tooltip: Coloque entre blocos ExampleBlock
+	}
+}
+
+Conditions: {
+	LowHealth: Vida baixa
+	InExampleBiome: No bioma de Exemplo
+}
+
+DamageClasses: {
+	ExampleDamageClass: {
+		DisplayName: dano de exemplo
+	}
+}
+
+Buffs: {
+	ExampleDefenseDebuff: {
+		DisplayName: Debuff de Defesa de Exemplo
+		Description: Defesa reduzida em 25%
+	}
+
+	ExampleCrateBuff: {
+		DisplayName: Caixote de Exemplo
+		Description: Mais chance de pescar um caixote
+	}
+
+	ExampleDefenseBuff: {
+		DisplayName: Buff Defensivo
+		Description: Aumenta a defesa em {0}
+	}
+
+	ExampleLifeRegenDebuff: {
+		DisplayName: Debuff de fogo
+		Description: Perdendo vida
+	}
+
+	ExampleSimpleMinionBuff: {
+		DisplayName: Lacaio de Exemplo
+		Description: O lacaio de exemplo vai lutar por você
+	}
+
+	ExamplePetBuff: {
+		DisplayName: "{$Mods.ExampleMod.Common.PaperAirplane}"
+		Description: '''"Que este pet sirva de exemplo para você!"'''
+	}
+
+	ExampleLightPetBuff: {
+		DisplayName: Luz Irritante
+		Description: Argh, muuuito irritante
+	}
+
+	Blocky: {
+		DisplayName: Quadrado
+		Description: Pulo mais alto
+	}
+}
+
+ExampleGlobalBuff: {
+	RemainingTime: "[ExampleGlobalBuff] Tempo restante: {0}"
+	CannotCancel: Não dá para cancelar este buff parado!
+}
+
+GelGlobalItem: {
+	SpecialShiftClick: Shift-clique neste item no inventário para ganhar uma cor e uma raridade aleatórias!
+}
+
+Projectiles: {
+	ExampleBobber.DisplayName: Boia de Exemplo
+	ExampleBullet.DisplayName: Bala de Exemplo
+	ExampleInstancedProjectile.DisplayName: Projétil Instanciado de Exemplo
+	ExampleHookProjectile.DisplayName: Gancho de Exemplo
+	ExampleHookProjectile.DisplayName: Gancho de Exemplo
+	ExampleLastPrismHoldout.DisplayName: Último Prisma de Exemplo
+	ExampleLastPrismBeam.DisplayName: Feixe do Último Prisma de Exemplo
+	ExampleRiftProjectile.DisplayName: Fenda
+	ExampleShortswordProjectile.DisplayName: Espada Curta de Exemplo
+	ExampleSpearProjectile.DisplayName: Lança
+	ExampleFlailProjectile.DisplayName: Mangual de Exemplo
+	ExampleYoyoProjectile.DisplayName: Projétil do Ioiô de Exemplo
+	ExampleWhipProjectile.DisplayName: Projétil do Chicote de Exemplo
+	ExampleSwingingEnergySwordProjectile.DisplayName: Projétil da Espada de Energia de Exemplo
+	ExampleDrillProjectile.DisplayName: Projétil da Broca de Exemplo
+	ExampleGolfBallProjectile.DisplayName: Bola de Golfe de Exemplo
+	ExampleAdvancedAnimatedProjectile.DisplayName: Projétil Animado Avançado de Exemplo
+	ExampleSimpleMinion.DisplayName: Lacaio de Exemplo
+	ExampleSentry.DisplayName: Sentinela de Exemplo
+	ExampleSentryShot.DisplayName: Tiro da Sentinela
+	ExamplePetProjectile.DisplayName: "{$Mods.ExampleMod.Common.PaperAirplane}"
+	ExampleLightPetProjectile.DisplayName: Luz Irritante
+}
+
+NPCs: {
+	ExamplePerson: {
+		DisplayName: Pessoa de Exemplo
+		Interactions.DayOnlyShopButton: Loja Diurna
+	}
+	PartyZombie.DisplayName: Zumbi Festeiro
+	ExampleCustomAISlimeNPC: {
+		DisplayName: Slime Esvoaçante
+		GotStomped: Você foi esmagado
+	}
+}
+
+DropConditions: {
+	Example: Durante o dia
+}
+
+Bestiary: {
+	ExamplePerson_1: Vindo de um misterioso mundo de cubos em tons de cinza, o Example Person está aqui para ajudar você a entender tudo sobre o tModLoader.
+	ExamplePerson_2: Feito de blocos, com braços de aço. Puxa ferro dia e noite.
+	PartyZombie: Por algum motivo, este tipo de zumbi adora espalhar confete por aí. Fora isso, age como um zumbi qualquer.
+}
+
+Dialogue.ExamplePerson: {
+	StandardDialogue1: "Às vezes sinto que sou diferente de todos por aqui."
+	StandardDialogue2: "Qual é sua cor favorita? As minhas são branco e preto."
+	StandardDialogue3: "O quê? Não tenho braços nem pernas? Ah, não seja ridículo!"
+	TalkALot: "Estou cansando de conversar. Tenho que ir."
+}
+
+Biomes: {
+	ExampleSurfaceBiome: {
+		DisplayName: Superfície de Exemplo
+		TownNPCDialogueName: a Superfície de Exemplo
+	}
+
+	ExampleUndergroundBiome: {
+		DisplayName: Subsolo de Exemplo
+		TownNPCDialogueName: o Subsolo de Exemplo
+	}
+}
+
+Tiles: {
+	ExampleAnimatedTile.MapEntry: Vaga-lume Vermelho na Garrafa
+	ExampleFishingCrate.MapEntry: Caixa
+	ExampleHerb.MapEntry: Erva de Exemplo
+	ExampleExposedGem.MapEntry: Gema de Exemplo
+	ExampleSign: {
+		DefaultSignText: Interaja comigo!
+		MapEntry: Placa de Exemplo
+	}
+
+	BasicTileEntityTile: {
+		MapEntry: Tile de Tile Entity Básica
+		StatusText: Cheio: {0}%
+	}
+
+	ExampleChest: {
+		MapEntry0: Baú de Exemplo
+		MapEntry1: Baú de Exemplo Trancado
+		Locked: O baú se recusa a abrir à luz do dia. Tente de novo à noite.
+	}
+
+	ExampleDresser.MapEntry: Cômoda de Exemplo
+	ExampleOre.MapEntry: Minério de Exemplo
+	ExampleWorkbench.MapEntry: Bancada de Trabalho de Exemplo
+	ExamplePylonTile.MapEntry: "{$Mods.ExampleMod.Items.ExamplePylonItem.DisplayName}"
+}
+
+Walls: {
+	ExampleWall.MapEntry: Parede de Exemplo
+	ExampleWallAdvanced.MapEntry: Parede de Exemplo Avançada
+	ExampleWallUnsafe.MapEntry: Parede de Exemplo
+}
+
+Commands: {
+	ExampleCoinsCommand: {
+		Description: Mostra a tela de moedas por minuto
+	}
+
+	ExampleItemCommand: {
+		Usage:
+			'''
+			/item <tipo|nome> [quantidade]
+			tipo — o ItemID do item.
+			nome — o nome do item na língua atual.
+			Troque os espaços do nome por sublinhados.
+			'''
+		Description: Cria um item pelo nome ou pelo tipo
+		Error_0: Era esperado pelo menos um argumento.
+		Error_1: Item desconhecido — use um nome válido ou 0 < tipo < {0}
+		Error_2: A quantidade deve ser um número inteiro, mas veio: {0}
+	}
+
+	ExampleTimeCommand: {
+		Usage:
+			'''
+			/addTime ticks
+			ticks — número positivo ou negativo de ticks (1 segundo = 60 ticks).
+			'''
+		Description: Soma ticks à hora do mundo, para avançar ou voltar
+		Error_0: Era esperado pelo menos um argumento.
+		Error_1: "{0} não é um número inteiro válido."
+	}
+
+	ModifyServerConfigValueCommand: {
+		Usage:
+			'''
+			/setSomeNumber valor
+			valor — um número para ModConfigShowcaseAcceptClientChanges.SomeNumber
+			'''
+		Description: Muda ModConfigShowcaseAcceptClientChanges.SomeNumber. Mostra um comando mudando um valor de ModConfig e salvando a config.
+		Error_0: Era esperado pelo menos um argumento.
+		Error_1: "{0} não é um número inteiro válido."
+	}
+}
+
+Achievements: {
+	PartyZombieKilled: {
+		FriendlyName: Estraga-Festa
+		Description: Derrote um Zumbi Festeiro.
+	}
+
+	ManyGiantWormsKilled: {
+		FriendlyName: Caçador de Vermes
+		Description: Derrote 5 Vermes Gigantes.
+	}
+}
+
+ExampleKeybindPlayer: {
+	RandomBuff: O botão do ExampleMod foi apertado. O jogador ganhou o buff {0}.
+	LearningExampleHeld: LearningExampleKeybind segurado por meio segundo
+	LearningExampleDoubleTap: LearningExampleKeybind tocado duas vezes em um quarto de segundo
+}
+
+ExampleModWingSlot: {
+	Wings: Asas
+	WingsDye: Tintura das asas
+}
+
+Keybinds: {
+	RandomBuff.DisplayName: Buff Aleatório
+	LearningExample.DisplayName: Exemplo de Aprendizado
+}
+
+UI: {
+	ExampleCoinsUIState.Reset: Zerar o contador de moedas por minuto
+	ExampleResource: Recurso de Exemplo: {0} / {1}
+}
+
+Common: {
+	PaperAirplane: Aviãozinho de Papel
+}
+
+Prefixes: {
+	PowerTooltip: "{0:+0;-#} de Poder"
+
+	ExamplePrefix: {
+		DisplayName: Exemplar
+		AdditionalTooltip: Mais Poder
+	}
+
+	ExampleDerivedPrefix: {
+		DisplayName: Exemplar Derivado
+		AdditionalTooltip: Ainda Mais Poder
+	}
+
+	ExampleAccessoryPrefix.DisplayName: Resistente Exemplar
+}
+Achievements.MinionBossKilled.Description: "Derrote o Chefe de Lacaios, um olho enorme protegido por um anel de amigos."
+Achievements.MinionBossKilled.FriendlyName: "Chefe de Lacaios Derrotado"
+Achievements.ManyExampleWormsKilled.Description: "Tá bom... já entendemos, agora pare de assassinar essas pobres minhocas."
+Achievements.ManyExampleWormsKilled.FriendlyName: "Muitas Minhocas de Exemplo Mortas"
+Achievements.AdvancedExampleAchievement.FriendlyName: "Conquista Avançada de Exemplo"
+Achievements.AdvancedExampleAchievement.Description: "Esta conquista tem condições demais, mas é ótima para aprender recursos avançados de ModAchievement. Faça de tudo com o Sapo de Lava."
+Currencies.ExampleCustomCurrency: "itens de exemplo"
+ExampleFishingPlayer.Wrong: "Tem algo errado..."
+InfoDisplays.ExampleInfoDisplay.DisplayName: "Quantidade de lacaios"
+InfoDisplays.ExampleInfoDisplay.CurrentMinions: "{0} lacaios"
+InfoDisplays.ExampleInfoDisplay.NoMinions: "Nenhum lacaio"
+WeaponWithGrowingDamage.Level: "Nível: {0}"
+WeaponWithGrowingDamage.Experience: "Experiência: {0} ({1} para o próximo nível)"
+ExampleProjectileModifications.HitMessage: "Este NPC foi atingido por um projétil modificado {0} vezes."
+NPCs.ExampleBoneMerchant.DisplayName: "Mercador de Ossos de Exemplo"
+NPCs.ExampleDrawBehindNPC.DisplayName: "NPC de Exemplo Desenhado Atrás"
+NPCs.ExamplePerson.TownNPCMood.Content: "Estou me sentindo muito bem agora."
+NPCs.ExamplePerson.TownNPCMood.NoHome: "Eu adoraria ter uma casa, todos esses monstros coloridos me assustam."
+NPCs.ExamplePerson.TownNPCMood.FarFromHome: "Você poderia, por favor, me levar de volta para a minha casa?"
+NPCs.ExamplePerson.TownNPCMood.LoveSpace: "Adoro como tem tanto espaço aqui para programar mods do tModLoader!"
+NPCs.ExamplePerson.TownNPCMood.DislikeCrowded: "Tem gente demais por perto, fica difícil me concentrar em fazer mods."
+NPCs.ExamplePerson.TownNPCMood.HateCrowded: "Não consigo testar meu mod com tanta gente por perto!"
+NPCs.ExamplePerson.TownNPCMood.LoveBiome: "Eu amo {BiomeName}."
+NPCs.ExamplePerson.TownNPCMood.LikeBiome: "{BiomeName} é um ótimo lugar para testar mods."
+NPCs.ExamplePerson.TownNPCMood.DislikeBiome: "Está frio demais em {BiomeName}, estou congelando!"
+NPCs.ExamplePerson.TownNPCMood.HateBiome: "É meio difícil fazer mods sendo atacado por monstros em {BiomeName}."
+NPCs.ExamplePerson.TownNPCMood.LoveNPC: "Você acha que {NPCName} repara em mim?"
+NPCs.ExamplePerson.TownNPCMood.LikeNPC: "Respeito {NPCName} como colega guia e educador!"
+NPCs.ExamplePerson.TownNPCMood.DislikeNPC: "{NPCName} não ajuda muito."
+NPCs.ExamplePerson.TownNPCMood.HateNPC: "Odeio todo o barulho que {NPCName} faz com os explosivos dele! Só quero paz e sossego."
+NPCs.ExamplePerson.TownNPCMood.LikeNPC_Princess: "{NPCName} é uma princesa? Que demais!"
+NPCs.ExamplePerson.TownNPCMood.Princess_LovesNPC: "{NPCName} é tão quadradinho. Adoro isso!"
+NPCs.ExamplePerson.TownNPCMood.LikeNPC_BestiaryGirl: "{NPCName} gosta de pesquisar animais do jeito que eu gosto de pesquisar mods."
+NPCs.ExamplePerson.TownNPCMood.DislikeNPC_Merchant: "{NPCName} não para de falar em \"mods pagos\"... Queria convencê-lo de como essa ideia é terrível."
+NPCs.ExamplePerson.TownNPCMood.DislikeBiome_Desert: "Está quente demais em {BiomeName}, estou queimando!"
+NPCs.ExamplePerson.TownNPCMood.LoveBiome_ExampleMod/ExampleSurfaceBiome: "{BiomeName} me faz sentir em casa!"
+NPCs.ExamplePerson.TownNPCMood.Guide_LovesNPC: "Adoro um colega educador como {NPCName}."
+NPCs.ExamplePerson.TownNPCMood.BestiaryGirl_LikesNPC: "Gosto das pesquisas que {NPCName} faz."
+NPCs.ExamplePerson.TownNPCMood.Transformed.BestiaryGirl_LikesNPC: "{NPCName} pesquisa BOM!"
+NPCs.ExamplePerson.Interactions.AwesomeifyButton: "Incrementar"
+NPCs.ExamplePerson.Interactions.AwesomeifyResponse: "Incrível!"
+NPCs.ExamplePerson.Interactions.UpgradeItemButton: "Melhorar {$ItemName.HiveBackpack}"
+NPCs.ExamplePerson.Interactions.UpgradeItemResponse: "Melhorei seu {$ItemName.HiveBackpack} para {$Mods.ExampleMod.Items.WaspNest.DisplayName}"
+NPCs.ExamplePerson.HousingText.HousingRequirements: "(Para {NPCName} considerar uma casa, ela precisa ter uma Porta de Exemplo, uma Cadeira ou Cama de Exemplo, uma Bancada de Exemplo e uma fonte de luz. Garanta também que a casa tenha paredes feitas de Paredes de Exemplo e Blocos de Exemplo.)"
+NPCs.ExamplePerson.Census.SpawnCondition: "Tenha um {$Items.ExampleItem.DisplayName} [i:ExampleMod/ExampleItem] ou um {$Items.ExampleBlock.DisplayName} [i:ExampleMod/ExampleBlock] no inventário"
+NPCs.ExamplePerson.DeathMessage: "{0} se foi..."
+NPCs.ExamplePerson.DeathMessageAlt: "{0} sumiu da existência..."
+NPCs.ExampleTravelingMerchant.DisplayName: "Mercador Viajante de Exemplo"
+NPCs.ExampleWormBody.DisplayName: "Minhoca de Exemplo"
+NPCs.ExampleWormHead.DisplayName: "Minhoca de Exemplo"
+NPCs.ExampleWormTail.DisplayName: "Minhoca de Exemplo"
+NPCs.ExampleZombieThief.DisplayName: "Zumbi Ladrão de Exemplo"
+NPCs.ExampleDeathAnimation.DisplayName: "Animação de Morte de Exemplo"
+NPCs.MinionBossBody.DisplayName: "Chefe de Lacaios"
+NPCs.MinionBossBody.BossChecklistIntegration.SpawnInfo: "Use um [i:ExampleMod/MinionBossSummonItem]"
+NPCs.MinionBossBody.BossFightName: "O Chefe de Lacaios e seus lacaios"
+NPCs.MinionBossMinion.DisplayName: "Lacaio do Chefe"
+NPCs.ExampleCritterNPC.DisplayName: "Sapo de Lava"
+NPCs.ExampleTownPet.DisplayName: "Mascote de Exemplo"
+NPCs.ExampleTownPet.TownNPCMood.NoHome: "*sons de Mascote de Exemplo*?"
+NPCs.ExampleTownPet.Census.SpawnCondition: "Use uma [i:ExampleMod/ExampleTownPetLicense] Licença de Mascote de Exemplo. Comprada da Zoóloga com 50% do Bestiário completo."
+NPCs.ExampleTownPet.Names.Green.Green: "Verde"
+NPCs.ExampleTownPet.Names.Green.Jade: "Jade"
+NPCs.ExampleTownPet.Names.Green.Lime: "Lima"
+NPCs.ExampleTownPet.Names.Green.Mint: "Menta"
+NPCs.ExampleTownPet.Names.Green.Olive: "Oliva"
+NPCs.ExampleTownPet.Names.Green.Pine: "Pinho"
+Items.ExampleStaff.DisplayName: "Cajado de exemplo"
+Items.ExampleStaff.Tooltip: "Uma arma mágica de cajado modificada"
+Items.ExampleSpecificAmmoGun.DisplayName: "Rifle de exemplo"
+Items.ExampleInfoAccessory.DisplayName: "Acessório de informações de exemplo"
+Items.ExampleInfoAccessory.Tooltip: "Mostra quantos lacaios você invocou"
+Items.ExamplePotionDelayAccessory.DisplayName: "Acessório de recarga de poções de exemplo"
+Items.ExampleCustomAmmo.DisplayName: "Munição personalizada de exemplo"
+Items.ExampleCustomAmmo.Tooltip: "Persegue inimigos através das paredes"
+Items.ExampleHood.DisplayName: "Capuz de exemplo"
+Items.ExampleHood.Tooltip: "Este é um capuz modificado."
+Items.ExampleTallHelmet.DisplayName: "Capacete alto de exemplo"
+Items.ExampleTallHelmet.Tooltip: "Este é um capacete alto modificado."
+Items.MinionBossMask.DisplayName: "Máscara do Chefe de Lacaios"
+Items.ExampleFoodItem.DisplayName: "Torta de Exemplo"
+Items.ExampleHealingPotion.DisplayName: "Poção de Cura de Exemplo"
+Items.ExampleHealingPotion.Tooltip: "Tempo de espera da poção reduzido em {0} segundos"
+Items.ExampleHealingPotion.RestoreLifeText: "{0} ({1} na cura rápida)"
+Items.MinionBossBag.DisplayName: "Bolsa de Tesouro ({$Mods.ExampleMod.NPCs.MinionBossBody.DisplayName})"
+Items.MinionBossBag.Tooltip: "{$CommonItemTooltip.RightClickToOpen}"
+Items.MinionBossSummonItem.DisplayName: "Item de Invocação do Chefe de Lacaios"
+Items.MinionBossSummonItem.Tooltip: "Invoca o Chefe de Lacaios"
+Items.ExampleInstancedItem.DisplayName: "Item Instanciado de Exemplo"
+Items.ExampleInstancedItem.EM: "Exemplo {0}"
+Items.ExampleMountItem.DisplayName: "Chave do Carro do ExampleMount"
+Items.ExampleMountItem.Tooltip: "Invoca uma montaria de mod."
+Items.ExampleOnBuyItem.DisplayName: "Explosivo Instável"
+Items.ExampleOnBuyItem.Tooltip: "Tem 50% de chance de matar o jogador ao ser comprado em uma loja"
+Items.ExampleOnBuyItem.DeathMessage: "{0} tentou lidar com um explosivo muito instável e falhou."
+Items.ExampleBlock.DisplayName: "Bloco de Exemplo"
+Items.ExampleBlock.Tooltip: "Este é um bloco de mod."
+Items.ExampleMusicBox.DisplayName: "Caixa de Música (Galeria de Mármore)"
+Items.ExampleOre.DisplayName: "Minério de Exemplo"
+Items.ExampleWorkbench.DisplayName: "Bancada de Trabalho de Exemplo"
+Items.ExampleWorkbench.Tooltip: "Esta é uma bancada de trabalho de mod."
+Items.MinionBossRelic.DisplayName: "Relíquia do Chefe de Lacaios"
+Items.MinionBossTrophy.DisplayName: "Troféu do Chefe de Lacaios"
+Items.ExampleBugNet.DisplayName: "Rede de insetos de exemplo"
+Items.ExampleMagicMirror.DisplayName: "Espelho mágico de exemplo"
+Items.ExampleAdvancedFlail.DisplayName: "Mangual avançado de exemplo"
+Items.ExampleAdvancedFlail.Tooltip: "Um mangual modificado com comportamento personalizado."
+Items.ExampleCloneWeapon.DisplayName: "Meowmere V2"
+Items.ExampleCloneWeapon.Tooltip: "Semelhante a {$ItemName.Meowmere} [i:Meowmere]"
+Items.ExampleCustomAmmoGun.DisplayName: "Arma de munição personalizada de exemplo"
+Items.ExampleCustomAmmoGun.Tooltip: "Usa ExampleCustomAmmo como munição e dispara projéteis teleguiados"
+Items.ExampleJoustingLance.DisplayName: "Lança de justa de exemplo"
+Items.ExampleShootingSword.DisplayName: "Espada atiradora de exemplo"
+Items.ExampleShootingSword.Tooltip: "Uma espada modificada que dispara projéteis como os da Fúria das estrelas."
+Items.ExampleWhipAdvanced.DisplayName: "Chicote avançado de exemplo"
+Items.MinionBossPetItem.DisplayName: "Mascote do Chefe de Lacaios"
+Items.MinionBossPetItem.Tooltip: "Invoca um Chefe de Lacaios em miniatura para seguir você"
+Items.ExamplePiercingProjectileItem.DisplayName: "Item de projétil perfurante de exemplo"
+Items.ExampleCustomSwingSword.DisplayName: "Espada de golpe personalizado de exemplo"
+Items.HitModifiersShowcase.DisplayName: "Demonstração de modificadores de acerto"
+Items.HitModifiersShowcase.Switching: "Alternando para o modo nº {0}: {1}"
+Items.HitModifiersShowcase.CurrentMode: "Modo nº {0}: {1}"
+Items.HitModifiersShowcase.Mode_0: "Comportamento normal de dano"
+Items.HitModifiersShowcase.Mode_1: "Variação de dano desativada"
+Items.HitModifiersShowcase.Mode_2: "{0}% de repulsão adicional"
+Items.HitModifiersShowcase.Mode_3: "{0}% de dano crítico adicional"
+Items.HitModifiersShowcase.Mode_4: "{0} de penetração de armadura adicional. Teste contra inimigos com defesa alta"
+Items.HitModifiersShowcase.Mode_5: "{0}% de penetração de armadura adicional. Ignora {0}% da defesa do inimigo"
+Items.HitModifiersShowcase.Mode_6: "Aplica ExampleDefenseDebuff, reduzindo a defesa em {0}%"
+Items.HitModifiersShowcase.Mode_7: "Ao acertar, concede ExampleDodgeBuff para esquivar do próximo golpe"
+Items.AbsorbTeamDamageAccessory.DisplayName: "Acessório de absorção de dano da equipe"
+Items.AbsorbTeamDamageAccessory.Tooltip: "Absorve {0}% do dano recebido pelos jogadores da sua equipe enquanto você tiver mais de {1}% de vida"
+Items.ExampleExplosive.DisplayName: "Explosivo de Exemplo"
+Items.ExampleExplosive.Tooltip: "{$ItemTooltip.Dynamite}"
+Items.ExampleJavelin.DisplayName: "Dardo de exemplo"
+Items.ExampleGravityDebuffBullet.DisplayName: "Bala de penalidade de gravidade de exemplo"
+Items.ExampleMultiExtraJumpAccessory.DisplayName: "Acessório de salto extra com múltiplos usos de exemplo"
+Items.ExampleCritterItem.DisplayName: "Sapo de Lava"
+Items.ExampleCritterItem.Tooltip: "Um bichinho apimentado"
+Items.ExampleCritterCageItem.DisplayName: "Gaiola de Sapo de Lava"
+Items.ExampleCritterCageItem.Tooltip: "Um bichinho apimentado triste"
+Items.ExampleRocket.DisplayName: "Foguete de exemplo"
+Items.ExampleRocket.Tooltip: "{$ItemTooltip.RocketI}"
+Items.ExampleArrow.DisplayName: "Flecha de exemplo"
+Items.ExampleTownPetLicense.DisplayName: "Licença de Mascote de Exemplo"
+Items.ExampleTownPetLicense.LicenseExampleTownPetUse: "A licença se teletransporta para o serviço de entrega de Mascote de Exemplo..."
+Items.ExampleWormHeadBanner.DisplayName: "Estandarte de {$NPCs.ExampleWormHead.DisplayName}"
+Items.ExampleWormHeadBanner.Tooltip: "{$CommonItemTooltip.BannerBonus}{$NPCs.ExampleWormHead.DisplayName}"
+Items.CameraModifierShowcase.DisplayName: "Demonstração de modificador de câmera"
+Items.RubyEarrings.DisplayName: "Brincos de rubi"
+Items.SapphireEarrings.DisplayName: "Brincos de safira"
+Items.ExampleInteractableProjectileItem.DisplayName: "Item de projétil interativo de exemplo"
+Items.ExampleCustomUseStyleWeapon.DisplayName: "Arma de estilo de uso personalizado de exemplo"
+Items.ExampleHeldProjectileWeapon.DisplayName: "Arma de projétil empunhado de exemplo"
+Items.SimpleAccessory.DisplayName: "Acessório simples"
+Items.SimpleAccessory.Tooltip: "Ataques de lacaios e sentinelas causam queimadura de gelo"
+Items.ExampleGolfClub.DisplayName: "Taco de golfe de exemplo (driver)"
+Items.ExampleGolfClub.Tooltip: "{$CommonItemTooltip.GolfDriver}"
+Items.ExampleSpecialGlideWings.DisplayName: "Asas de planeio especial de exemplo"
+Projectiles.MinionBossPetProjectile.DisplayName: "Mascote do Chefe de Lacaios"
+Projectiles.ExampleAdvancedFlailProjectile.DisplayName: "Mangual avançado de exemplo"
+Projectiles.ExampleCloneProjectile.DisplayName: "Meowmere V2"
+Projectiles.ExampleHomingProjectile.DisplayName: "Projétil teleguiado de exemplo"
+Projectiles.ExampleJoustingLanceProjectile.DisplayName: "Lança de justa de exemplo"
+Projectiles.ExamplePaperAirplaneProjectile.DisplayName: "Projétil de avião de papel de exemplo"
+Projectiles.ExamplePiercingProjectile.DisplayName: "Projétil perfurante de exemplo"
+Projectiles.ExampleWhipProjectileAdvanced.DisplayName: "Projétil de chicote avançado de exemplo"
+Projectiles.MinionBossEye.DisplayName: "Olho do Chefe de Lacaios"
+Projectiles.SparklingBall.DisplayName: "Bola Cintilante"
+Projectiles.ExampleCustomSwingProjectile.DisplayName: "Projétil de golpe personalizado de exemplo"
+Projectiles.ExampleExplosive.DisplayName: "Explosivo de exemplo"
+Projectiles.ExampleJavelinProjectile.DisplayName: "Projétil de dardo de exemplo"
+Projectiles.ActiveSoundShowcaseProjectile.DisplayName: "Projétil de demonstração de som ativo"
+Projectiles.ExampleGravityDebuffBullet.DisplayName: "Bala de penalidade de gravidade de exemplo"
+Projectiles.ExampleGrenadeProjectile.DisplayName: "Projétil de granada de exemplo"
+Projectiles.ExampleProximityMineProjectile.DisplayName: "Projétil de mina de proximidade de exemplo"
+Projectiles.ExampleRocketProjectile.DisplayName: "Projétil de foguete de exemplo"
+Projectiles.ExampleSnowmanRocketProjectile.DisplayName: "Projétil de foguete de boneco de neve de exemplo"
+Projectiles.ExampleArrowProjectile.DisplayName: "Projétil de flecha de exemplo"
+Projectiles.ExampleInteractableProjectile.DisplayName: "Projétil interativo de exemplo"
+Projectiles.ExampleHeldProjectileWeaponProjectile.DisplayName: "Projétil de arma empunhada de exemplo"
+Buffs.AnimatedBuff.DisplayName: "Efeito animado"
+Buffs.AnimatedBuff.Description: "Anima e aumenta todo o dano em {0}%."
+Buffs.ExampleMountBuff.DisplayName: "ExampleMount"
+Buffs.ExampleMountBuff.Description: "Bancos de couro, 4 porta-copos"
+Buffs.MinionBossPetBuff.DisplayName: "Mascote do Chefe de Lacaios"
+Buffs.MinionBossPetBuff.Description: "Um Chefe de Lacaios em miniatura está seguindo você"
+Buffs.ExampleDodgeBuff.DisplayName: "Esquiva de exemplo"
+Buffs.ExampleDodgeBuff.Description: "Você se esquivará do próximo ataque"
+Buffs.ExampleGravityDebuff.DisplayName: "Penalidade de gravidade de exemplo"
+Buffs.ExampleGravityDebuff.Description: "A gravidade enlouqueceu."
+Buffs.AbsorbTeamDamageBuff.DisplayName: "Absorção de dano da equipe"
+Buffs.AbsorbTeamDamageBuff.Description: "{0}% do dano recebido será redirecionado a outro jogador"
+Buffs.ExampleJavelinDebuff.DisplayName: "Penalidade de dardo de exemplo"
+Buffs.ExampleJavelinDebuff.Description: "Perdendo vida"
+Buffs.ExampleWeaponImbue.DisplayName: "Imbuição de arma de exemplo"
+Buffs.ExampleWeaponImbue.Description: "{$Items.ExampleFlask.Tooltip}"
+Buffs.ExampleWhipAdvancedPlayerBuff.DisplayName: "Chicoteando!"
+Buffs.ExampleWhipAdvancedPlayerBuff.Description: "A velocidade do chicote aumentou"
+Buffs.ExampleCrowdControlledDebuff.DisplayName: "Imobilização de exemplo"
+Buffs.ExampleCrowdControlledDebuff.Description: "Você não consegue mover os braços nem as pernas"
+Bestiary.ImportantFlavorText: "Texto importante!"
+Bestiary.ExampleBoneMerchant_1: "Vindo de um misterioso mundo cúbico em tons de cinza, o Mercador de Ossos de Exemplo mostra como criar um mercador subterrâneo no tModLoader."
+Bestiary.ExampleBoneMerchant_2: "Feito de blocos de osso e braços de aço. Atira ossos dia e noite."
+Bestiary.ExampleTownPet: "Um mascote quadradinho que deixa a cidade mais fofa."
+Bestiary.MinionBossBody: "Chefe de exemplo que gera lacaios ao surgir, invocado com um item. Mostra lacaios de chefe, cuidados de multijogador e barra de chefe própria."
+Bestiary.ExampleCritterNPC: "A criatura apimentada mais adorável que existe. Nem pense em ser mau com ela!"
+Bestiary.ExampleZombieThief: "Este tipo de zumbi adora Itens de Exemplo. Ele rouba assim que encontra algum."
+Bestiary.MinionBossMinion: "Um lacaio que protege o chefe se sacrificando. Se nenhum estiver vivo, o chefe fica exposto a dano."
+Bestiary.ExampleWormHead: "Parece um Escavador que caiu em tinta cor de água. Fazer o quê."
+Dialogue.ExamplePerson.PartyGirlDialogue: "Pode pedir para {PartyGirl} parar de decorar minha casa com cores?"
+Dialogue.ExamplePerson.StandardDialogue4: "Ei, se você achar uma [i:HiveBackpack], posso melhorá-la para você."
+Dialogue.ExamplePerson.ConditionalDialogue1: "{?ExampleMod/DownedMinionBoss}{?GolemDefeated}Uau, você derrotou {$NPCs.MinionBossBody.DisplayName} e {$NPCName.Golem}? Incrível!"
+Dialogue.ExamplePerson.ConditionalDialogue2: "{?!Day}{?!NPCFirstName_ExampleMod/ExampleTownPet}À noite dá medo. Eu me sentiria mais seguro com um mascote por perto."
+Dialogue.ExamplePerson.CommonDialogue: "Esta mensagem tem peso 5, ou seja, aparece 5 vezes mais."
+Dialogue.ExamplePerson.RareDialogue: "Esta mensagem tem peso 0,1, ou seja, é 10 vezes mais rara."
+Dialogue.ExampleBoneMerchant.StandardDialogue1: "É tranquilo aqui embaixo."
+Dialogue.ExampleBoneMerchant.StandardDialogue2: "O que faço aqui embaixo? Não sei, mas me deixe em paz!"
+Dialogue.ExampleBoneMerchant.StandardDialogue3: "Hã? Que mercadorias eu tenho? Não faço ideia! Que tal perguntar?"
+Dialogue.ExampleTravelingMerchant.PartyGirlDialogue: "Pode pedir para {PartyGirl} parar de decorar a casa do meu primo com cores?"
+Dialogue.ExampleTravelingMerchant.StandardDialogue1: "Às vezes meu primo se sente diferente de todo mundo aqui."
+Dialogue.ExampleTravelingMerchant.StandardDialogue2: "Qual é sua cor favorita? As do meu primo são branco e preto."
+Dialogue.ExampleTravelingMerchant.StandardDialogue3: "Sou um mercador viajante e vendo coisas."
+Dialogue.ExampleTravelingMerchant.ConditionalDialogue1: "Aquele ali é meu primo {NPCFirstName_ExampleMod/ExamplePerson}?"
+Dialogue.ExampleTravelingMerchant.HiveBackpackDialogue: "Ei, se você achar uma [i:HiveBackpack], meu primo pode melhorá-la para você."
+Dialogue.ExampleTownPet.StandardDialogue: "*sons de Mascote de Exemplo*"
+GameTips.ExampleTip0: "Uau! Dica de Exemplo!"
+GameTips.ExampleTip1: "Esta dica foi adicionada pelo Example Mod!"
+GameTips.ExampleTip2: "Esta é mais uma dica adicionada pelo Example Mod!"
+GameTips.ExampleTip3: "Você pode apertar {InputTrigger_ExampleMod/RandomBuff} para um bônus aleatório!"
+GameTips.DisabledExampleTip: "Esta dica é adicionada e depois desativada pelo Example Mod."
+Conditions.PlayerHasLifeforceBuff: "Quando o jogador tem o bônus Força Vital"
+Conditions.NotSellingExampleItem: "Quando não está vendendo o Item de Exemplo"
+Conditions.DownedMinionBoss: "Depois de derrotar {$NPCs.MinionBossBody.DisplayName}"
+DropConditions.ExampleSoul: "Cai no bioma subterrâneo de exemplo no modo difícil"
+DropConditions.JourneyMode: "Cai no Modo Jornada"
+WorldGen.ExampleOrePassMessage: "Minérios do Example Mod"
+WorldGen.BlessedWithExampleOreMessage: "Seu mundo foi abençoado com Minério de Exemplo!"
+BuilderToggles.ExampleBuilderToggleDimmedLight.OnText: "Exemplo ativado"
+BuilderToggles.ExampleBuilderToggleDimmedLight.OffText: "Exemplo desativado"
+BuilderToggles.ExampleBuilderToggle.CurrentColor: "Cor: {0}"
+BuilderToggles.ExampleBuilderToggle.Color_0: "Vermelho"
+BuilderToggles.ExampleBuilderToggle.Color_1: "Azul"
+BuilderToggles.ExampleBuilderToggle.Color_2: "Verde"
+BuilderToggles.ExampleBuilderToggle.Color_3: "Amarelo"
+BuilderToggles.FreeBaitBuilderToggle.NameText: "Isca grátis: {0}"
+Emotes.ExampleBiomeEmote.Command: "exbiome"
+Emotes.ExampleBoneMerchantEmote.Command: "exbonemerchant"
+Emotes.ExampleItemEmote.Command: "exitem"
+Emotes.ExamplePersonEmote.Command: "experson"
+Emotes.ExamplePickaxeEmote.Command: "expickaxe"
+Emotes.ExampleTravellingMerchantEmote.Command: "extravelingmerchant"
+Emotes.MinionBossEmote.Command: "exminionboss"
+Commands.Common.NoParameters: "Era esperado pelo menos um argumento."
+Commands.Common.NotInteger: "{0} não é um número inteiro válido."
+Commands.ExampleSummonCommand.Description: "Gera um NPC pelo NPCID"
+Commands.ExampleSummonCommand.Error_0: "{$Mods.ExampleMod.Commands.Common.NoParameters}"
+Commands.ExampleSummonCommand.Error_1: "{$Mods.ExampleMod.Commands.Common.NotInteger}"
+Commands.ExampleSummonCommand.Error_2: "{0} não é uma posição X válida (precisa ser inteiro)."
+Commands.ExampleSummonCommand.Error_3: "{0} não é uma posição Y válida (precisa ser inteiro)."
+Commands.ExampleSummonCommand.Error_4: "{0} não é um número válido (precisa ser inteiro)."
+VariationShowcase.LooksNiceMessage: "Que {0} bonito!"
+VariationShowcase.LooksNiceMessage$Male: "Que {0} elegante!"
+VariationShowcase.LooksNiceMessage$Female: "Que {0} linda!"
+VariationShowcase.CollectiveNounMessage: "Um grupo de {0}."
+VariationShowcase.CollectiveNounMessage$Flock: "Um bando de {0} voando alto."
+VariationShowcase.CollectiveNounMessage$School: "Um cardume de {0} nadando com graça."
+VariationShowcase.CollectiveNounMessage$Herd: "Uma manada de {0} vagando por aí."
+VariationShowcase.NounA: "{^0:lagarto;lagartos}"
+VariationShowcase.NounB: "{^0:gata;gatas}"
+VariationShowcase.NounB$Gender: "Female"
+VariationShowcase.NounB$Collective: "Herd"
+VariationShowcase.NounC: "{^0:cachorro;cachorros}"
+VariationShowcase.NounC$Gender: "Male"
+VariationShowcase.NounD: "{^0:pássaro;pássaros}"
+VariationShowcase.NounD$Collective: "Flock"
+VariationShowcase.NounE: "peixes"
+VariationShowcase.NounE$Collective: "School"
+Keybinds.ExampleTouchButton.DisplayName: "Botão de Toque de Exemplo"
+Keybinds.ExampleHoldButton.DisplayName: "Botão de Segurar de Exemplo"
+Keybinds.ExampleAimJoystick.DisplayName: "Joystick de Mira de Exemplo"
+Keybinds.ExampleAnimatedButton.DisplayName: "Botão Animado de Exemplo"
+ExampleTouchButtonPlayer.Touch: "O Botão de Toque de Exemplo foi tocado."
+ExampleTouchButtonPlayer.Hold: "O Botão de Segurar de Exemplo foi solto com {0}% de carga."

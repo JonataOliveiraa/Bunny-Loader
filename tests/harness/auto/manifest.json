@@ -1,0 +1,17 @@
+{
+  "uid": "c2a7e66c-aa5f-41c4-bbae-984cf5be7b31",
+  "id": "CsAuto",
+  "name": "Test helper: autopilot state log (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Logs the menu and world state for the test scripts.",
+  "description": "Pushed by tests/run-cs.sh and run-mp.sh next to the test pack. Logs 'csauto state ...' on every change.",
+  "updated": "2026-10-30",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

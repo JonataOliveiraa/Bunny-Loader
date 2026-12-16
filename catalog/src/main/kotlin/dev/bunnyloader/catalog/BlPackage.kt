@@ -9,6 +9,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -16,8 +17,7 @@ import java.util.zip.ZipInputStream
 
 class Fail(message: String) : Exception(message)
 
-/** Um .bl aberto e conferido com as regras do publish.py (que são as do import do app). */
-class BlPackage(val file: File) {
+class BlPackage(val file: File) : Closeable {
     val bytes: ByteArray = file.readBytes()
     val sha256: String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
     val size: Int = bytes.size
@@ -50,19 +50,23 @@ class BlPackage(val file: File) {
         version = text("version") ?: ""
         name = text("name") ?: id
         if (!UID.matches(uid)) throw Fail(I18n.tr("$label: uid ausente ou fora do formato UUID minúsculo", "$label: uid missing or not a lowercase UUID"))
-        if (!ID.matches(id)) throw Fail(I18n.tr("$label: id '$id' precisa ser minúsculo, sem espaço", "$label: id '$id' must be lowercase, without spaces"))
+        if (!ID.matches(id)) throw Fail(I18n.tr("$label: id '$id' precisa ser nome de classe C# (letra, depois letras, números ou _)",
+            "$label: id '$id' must be a C# class name (a letter, then letters, digits or _)"))
         if (!VERSION.matches(version)) throw Fail(I18n.tr("$label: versão '$version' não é do tipo 1.2.0", "$label: version '$version' is not in the 1.2.0 form"))
         val declared = manifest["blVersion"]
         val bl = if (declared == null) 1 else (declared as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
         if (bl != BL_VERSION) throw Fail(I18n.tr("$label: blVersion ${declared ?: 1}; o app carrega $BL_VERSION", "$label: blVersion ${declared ?: 1}; the app loads $BL_VERSION"))
         val kind = (text("type") ?: "").trim().lowercase()
         if (kind in TEXTURE_KINDS) {
-            if (names.none { (it.startsWith("content/Images/") || it.startsWith("Content/Images/")) && it.lowercase().endsWith(".png") }) {
-                throw Fail(I18n.tr("$label: pacote de textura sem PNGs em content/Images", "$label: texture pack without PNGs in content/Images"))
+            if (names.none { it.startsWith("Images/") && it.lowercase().endsWith(".png") }) {
+                throw Fail(I18n.tr("$label: pacote de textura sem PNGs em Images/", "$label: texture pack without PNGs in Images/"))
             }
-        } else {
-            val entry = "content/${text("entry") ?: "main.js"}"
-            if (entry !in names) throw Fail(I18n.tr("$label: sem $entry", "$label: missing $entry"))
+        } else if (kind in FONT_KINDS) {
+            if (names.none { it.startsWith("Fonts/") }) {
+                throw Fail(I18n.tr("$label: pacote de fonte sem a pasta Fonts/", "$label: font pack without a Fonts/ folder"))
+            }
+        } else if ("$id.cs" !in names && "$id.dll" !in names) {
+            throw Fail(I18n.tr("$label: sem $id.cs na raiz", "$label: no $id.cs at the root"))
         }
         if ("icon.png" !in names && "icon.gif" !in names) {
             val other = names.firstOrNull { it.lowercase() == "icon.png" || it.lowercase() == "icon.gif" }
@@ -74,7 +78,7 @@ class BlPackage(val file: File) {
     }
 
     val tag get() = "mod-$id-v$version"
-    val asset get() = "$id-$version.bl"
+    val asset get() = "$id.bl"
     val url get() = "${Repo.DOWNLOAD}/$tag/$asset"
 
     fun read(name: String): ByteArray = zip.getInputStream(zip.getEntry(name)).use { input ->
@@ -85,7 +89,8 @@ class BlPackage(val file: File) {
 
     private fun text(key: String): String? = (manifest[key] as? JsonPrimitive)?.contentOrNull
 
-    /** O que a ficha do mod precisa antes de baixar o pacote inteiro. */
+    override fun close() = zip.close()
+
     fun storeFiles(): List<String> {
         val files = STORE_ROOT_FILES.filter { it in names }.toMutableList()
         files += names.filter { LOCALIZED_PAGE.matches(it) }.sorted()
@@ -94,7 +99,6 @@ class BlPackage(val file: File) {
             val f = ((page as? JsonObject)?.get("file") as? JsonPrimitive)?.contentOrNull ?: ""
             if (f in names) files += f
         }
-        // O fundo da ficha (theme.background), quando é imagem e não cor.
         val background = (((manifest["theme"] as? JsonObject)?.get("background")) as? JsonPrimitive)
             ?.contentOrNull?.trim().orEmpty()
         if (background.isNotEmpty() && !HEX_COLOR.matches(background)) {
@@ -119,16 +123,16 @@ class BlPackage(val file: File) {
     }
 
     companion object {
-        const val BL_VERSION = 2
+        const val BL_VERSION = 3
         private const val MAX_STORE_FILE = 4L shl 20
         private val UID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-        private val ID = Regex("^[a-z0-9][a-z0-9._-]*$")
+        private val ID = Regex("^[A-Za-z][A-Za-z0-9_]{0,63}$")
         private val SAFE_PATH = Regex("^[A-Za-z0-9._ -]+(/[A-Za-z0-9._ -]+)*$")
         private val PACKAGE_PATH = Regex("^[A-Za-z0-9._ ()-]+(/[A-Za-z0-9._ ()-]+)*$")
         private val VERSION = Regex("^\\d+(\\.\\d+)*([-+][0-9A-Za-z.]+)?$")
         private val MD_IMAGE = Regex("!\\[[^\\]]*\\]\\(([^)\\s]+)")
         private val TEXTURE_KINDS = setOf("texture", "textures", "textura", "texturas", "resourcepack", "resource-pack")
-        // As capas na ordem do Catalog.BANNERS do app: ele usa a primeira que existir.
+        private val FONT_KINDS = setOf("font", "fonts", "fonte", "fontes")
         private val STORE_ROOT_FILES = listOf("manifest.json", "icon.png", "icon.gif",
             "banner.gif", "banner.png", "banner.webp", "banner.jpg", "banner.jpeg",
             "description.md", "changelog.md", "license.md")
@@ -138,8 +142,6 @@ class BlPackage(val file: File) {
 
         fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
-        // Abrir não basta: estragado no caminho, o zip às vezes abre e só falha
-        // ao ler uma entrada, e o pacote quebrado iria para a Release.
         private fun open(file: File, bytes: ByteArray): ZipFile {
             val zip = try {
                 ZipFile(file)
@@ -153,7 +155,6 @@ class BlPackage(val file: File) {
             return zip
         }
 
-        /** Todas as entradas lidas até o fim, com o CRC conferido (o ZipInputStream confere). */
         fun intact(bytes: ByteArray): Boolean = try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 var entries = 0
@@ -167,12 +168,6 @@ class BlPackage(val file: File) {
             false
         }
 
-        /**
-         * Por que estes bytes não abrem como zip, do jeito que quem publica
-         * entende (o mesmo texto do publish.py). O .bl costuma chegar estragado
-         * no caminho: mandado por app de mensagem, copiado como texto, baixado
-         * pela página e não pelo arquivo.
-         */
         fun notZipReason(data: ByteArray): String {
             if (data.isEmpty()) return I18n.tr("o arquivo está vazio (0 bytes); exporte de novo", "the file is empty (0 bytes); export it again")
             val head = String(data, 0, minOf(512, data.size), Charsets.ISO_8859_1).trimStart().lowercase()
@@ -208,7 +203,6 @@ class BlPackage(val file: File) {
             return out.toByteArray()
         }
 
-        // A assinatura do fim do diretório (PK 05 06) fica nos últimos 64 KB + 22 bytes.
         private fun hasEndRecord(data: ByteArray): Boolean {
             val from = maxOf(0, data.size - 65_557)
             return (from until data.size - 3).any {

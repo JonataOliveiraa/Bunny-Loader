@@ -1,0 +1,17 @@
+{
+  "uid": "048e2105-7f6a-46d9-b455-2447552d8b08",
+  "id": "CsNpcSpawn",
+  "name": "Test: NPC spawning (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Native NPC.Spawner, spawn weights, context, rate and range callbacks.",
+  "description": "Use NOENV=1 DEVICE=127.0.0.1:16416 bash tests/run-cs.sh npc/spawn. Logs csnpcspawn END pass=N fail=M.",
+  "updated": "2026-10-31",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

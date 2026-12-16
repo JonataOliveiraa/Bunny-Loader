@@ -58,7 +58,7 @@ class LocalizationTest {
 
     @Test fun everyKeyUsedInCodeExists() {
         val call = Regex("""\btr\(\s*"([^"]*)"""")
-        val sources = listOf(File("src/main/kotlin"), File("src/main/java"), File("../tools/cheatbridge"))
+        val sources = listOf(File("src/main/kotlin"), File("src/main/java"), File("src/cheatbridge/java"))
             .flatMap { root -> root.walk().filter { it.extension == "kt" || it.extension == "java" }.toList() }
         val used = sources.flatMap { file -> call.findAll(file.readText()).map { file.name to it.groupValues[1] } }
         assertTrue(used.size > 100)

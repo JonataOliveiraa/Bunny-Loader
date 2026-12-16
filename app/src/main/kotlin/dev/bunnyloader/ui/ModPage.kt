@@ -2,8 +2,14 @@ package dev.bunnyloader.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateValue
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -55,6 +61,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.mods.Author
@@ -63,18 +71,9 @@ import dev.bunnyloader.mods.PackTheme
 import dev.bunnyloader.mods.formatDate
 import dev.bunnyloader.mods.formatSize
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/**
- * A ficha de um mod: capa, cabeçalho com as ações, e as abas que o PACOTE
- * escreve — `description.md`, `description_<culture>.md`, `changelog.md`,
- * `changelog_<culture>.md`, `license.md`, os autores e páginas extras. O launcher
- * só desenha; o texto, as fotos e as
- * cores são do mod (docs/mods/13-pagina-do-pacote.md).
- *
- * As ações ficam em cima, antes das abas: com uma descrição longa, o botão de
- * instalar no pé da página ficava a vários dedos de rolagem.
- */
 @Composable
 fun ModDetail(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
     key(entry.uid) { ModDetailContent(entry, shell, onBack) }
@@ -83,8 +82,7 @@ fun ModDetail(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
 @Composable
 private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
     val catalog = shell.catalog
-    // Mod online: a ficha (descrição, autores, imagens) só desce agora.
-    entry.remote?.let { mod -> LaunchedEffect(entry.uid) { shell.requestRemoteFiles(entry.uid, mod.files) } }
+    entry.remote?.let { LaunchedEffect(entry.uid) { shell.requestStorePage(entry.uid) } }
     val m = entry.manifest
     val uriHandler = LocalUriHandler.current
     val style = remember(m.theme) {
@@ -103,13 +101,12 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
             sprite = { kind, id ->
                 catalog.loadBitmap("sprites/${if (kind == 'b') "buff" else "item"}/$id.png")
             },
-            // Sem navegador instalado o openUri lança; o toque só não faz nada.
             openUrl = { url -> runCatching { uriHandler.openUri(url) } },
         )
     }
-    val pages = rememberPages(entry, catalog)
-    // Ícone, capa e a vitrine, nessa ordem: o visualizador abre em qualquer um
-    // e desliza pelos outros.
+    val pageSet = rememberPages(entry, catalog)
+    val pages = pageSet?.pages ?: listOf(Page.Description(emptyList()))
+    val loading = pageSet == null || (pageSet.texts.waiting && entry.uid !in shell.storeFailures)
     val media = LocalRemoteMedia.current(entry)
     val mediaVersion = "${media.remote?.download?.sha256 ?: media.manifest.version}:${media.mediaRevision}"
     val gallery = remember(media, UiLocalization.language) {
@@ -138,7 +135,8 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Header(entry, shell, ctx, buttons, onBack, onOpenPicture = ::open)
 
-            if (pages.size > 1) {
+            val tabs = !loading && pages.size > 1
+            if (tabs) {
                 TabStrip(pages.map { it.title }, selected, style,
                     Modifier.onGloballyPositioned { tabsTop = it.positionInParent().y.roundToInt() },
                 ) { tab = it }
@@ -146,25 +144,25 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
             val page = pages[selected]
             Column(
                 Modifier.padding(horizontal = EdgePad)
-                    .padding(top = if (pages.size > 1) 0.dp else 10.dp)
+                    .padding(top = if (tabs) 0.dp else 10.dp)
                     .pixelPanel(fill = style.panel, corner = PixelCorner.LARGE).padding(12.dp)
                     .fillMaxWidth(),
             ) {
-                key(selected) {
+                if (loading) {
+                    PageLoading()
+                } else key(selected) {
                     when (page) {
                         is Page.Description -> {
-                            MarkdownView(page.blocks, ctx)
+                            MarkdownView(page.blocks, ctx, progressive = true)
                             Previews(media.previews, catalog, mediaVersion, onOpen = ::open)
                         }
                         is Page.Changelog -> ChangelogView(page.blocks, m.version, ctx)
                         is Page.License -> LicenseView(m.license, page.blocks, ctx)
                         is Page.Credits -> CreditsView(entry, catalog, ctx)
-                        is Page.Custom -> MarkdownView(page.blocks, ctx)
+                        is Page.Custom -> MarkdownView(page.blocks, ctx, progressive = true)
                     }
                 }
             }
-            // O uid é a identidade real do pacote; aparece pequeno porque quem
-            // precisa dele está depurando ou empacotando.
             PixelText(entry.uid, size = Ts.Tiny, color = Bl.TextMuted,
                 modifier = Modifier.padding(horizontal = EdgePad + 4.dp, vertical = 10.dp))
             Spacer(Modifier.height(10.dp))
@@ -176,11 +174,6 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
     }
 }
 
-/**
- * As cores dos botões da ficha, do `theme` do pacote. Sem `button`, os botões
- * ficam os do launcher e os links no azul de seleção; com ele, tudo pega a
- * cor do mod, e o apertado é a mesma cor mais escura.
- */
 private class PageButtons(
     val fill: Color,
     val text: Color,
@@ -205,11 +198,6 @@ private class PageButtons(
     }
 }
 
-/**
- * O fundo da tela com a ficha aberta, no lugar do cenário do launcher: a cor
- * ou a imagem do `theme.background`. Entra por cima do cenário com um
- * esmaecer curto, para a troca não piscar; sem `background`, não desenha nada.
- */
 @Composable
 fun ModBackdrop(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Modifier) {
     val theme = entry.manifest.theme
@@ -240,8 +228,6 @@ fun ModBackdrop(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Mod
     }
 }
 
-// ------------------------------- páginas -------------------------------
-
 private sealed class Page(private val sourceTitle: String) {
     val title: String get() = if (this is Custom) sourceTitle else tr(sourceTitle)
     class Description(val blocks: List<MdBlock>) : Page("Description")
@@ -251,56 +237,102 @@ private sealed class Page(private val sourceTitle: String) {
     class Custom(title: String, val blocks: List<MdBlock>) : Page(title)
 }
 
-/**
- * As abas que este pacote tem. A Descrição existe sempre (sem
- * `description.md`, sai do `description` do manifesto, e sem ele do
- * `summary` da língua ativa); as outras só aparecem se o arquivo existir.
- */
+private class PageSet(val texts: PageTexts, val pages: List<Page>)
+
+private data class PageTexts(
+    val description: String,
+    val changelog: String?,
+    val license: String?,
+    val custom: List<Pair<String, String>>,
+    val waiting: Boolean,
+)
+
 @Composable
-private fun rememberPages(entry: Catalog.Entry, catalog: Catalog): List<Page> {
+private fun rememberPages(entry: Catalog.Entry, catalog: Catalog): PageSet? {
     val language = UiLocalization.language
     val media = LocalRemoteMedia.current(entry)
-    // A chegada do Markdown remoto e a troca de idioma invalidam a mesma leitura.
-    return key(media, catalog, language) {
-        val pages by produceState<List<Page>>(listOf(Page.Description(emptyList())), media, catalog, language) {
-            value = withContext(MediaDispatcher) { readPages(media, catalog, language) }
+    var set by remember { mutableStateOf<PageSet?>(null) }
+    LaunchedEffect(media, catalog, language) {
+        val previous = set?.texts
+        val next = withContext(MediaDispatcher) {
+            val texts = readPageTexts(media, catalog, language)
+            if (texts == previous) null else PageSet(texts, parsePages(texts, media.manifest))
         }
-        pages
+        if (next != null) set = next
     }
+    return set
 }
 
-private fun readPages(entry: Catalog.Entry, catalog: Catalog, language: String): List<Page> {
+private fun readPageTexts(entry: Catalog.Entry, catalog: Catalog, language: String): PageTexts {
     val m = entry.manifest
-    return buildList {
-        val description = dev.bunnyloader.mods.readModDescription(m, language) { catalog.readText(entry, it) }
-        add(Page.Description(Markdown.parse(description)))
-        dev.bunnyloader.mods.readModChangelog(language) { catalog.readText(entry, it) }
-            ?.let { add(Page.Changelog(Markdown.parse(it))) }
-        val license = catalog.readText(entry, Catalog.LICENSE)
-        if (license != null || m.license.isNotBlank()) {
-            add(Page.License(license?.let(Markdown::parse).orEmpty()))
-        }
-        if (m.credits.isNotEmpty()) add(Page.Credits())
-        for (p in m.pages) {
-            if (p.title.isBlank()) continue
-            catalog.readText(entry, p.file)?.let { add(Page.Custom(p.title, Markdown.parse(it))) }
+    val read = { rel: String -> catalog.readText(entry, rel) }
+    return PageTexts(
+        description = dev.bunnyloader.mods.readModDescription(m, language, read),
+        changelog = dev.bunnyloader.mods.readModChangelog(language, read),
+        license = read(Catalog.LICENSE),
+        custom = m.pages.filter { it.title.isNotBlank() }.mapNotNull { p -> read(p.file)?.let { p.title to it } },
+        waiting = entry.remote?.files.orEmpty().any { it.endsWith(".md", ignoreCase = true) && !catalog.exists(entry, it) },
+    )
+}
+
+private fun parsePages(texts: PageTexts, m: dev.bunnyloader.mods.ModManifest): List<Page> = buildList {
+    add(Page.Description(Markdown.parse(texts.description)))
+    texts.changelog?.let { add(Page.Changelog(Markdown.parse(it))) }
+    if (texts.license != null || m.license.isNotBlank()) {
+        add(Page.License(texts.license?.let(Markdown::parse).orEmpty()))
+    }
+    if (m.credits.isNotEmpty()) add(Page.Credits())
+    for ((title, text) in texts.custom) add(Page.Custom(title, Markdown.parse(text)))
+}
+
+@Composable
+private fun PageLoading() {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_DELAY_MS)
+        visible = true
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (visible) {
+            LoadingSprite(32.dp)
+            PixelText(tr("LoadingModPage"), size = Ts.Small, color = Bl.TextDim,
+                modifier = Modifier.padding(start = 10.dp))
         }
     }
 }
 
-// -------------------------------- topo --------------------------------
+@Composable
+private fun LoadingSprite(size: Dp) {
+    val strip = pixelImage(R.drawable.spr_loading)
+    val frames = (strip.height / strip.width).coerceAtLeast(1)
+    val frame by rememberInfiniteTransition(label = "loading").animateValue(
+        0, frames, Int.VectorConverter,
+        infiniteRepeatable(tween(frames * LOADING_FRAME_MS, easing = LinearEasing)), label = "frame",
+    )
+    Canvas(Modifier.size(size)) {
+        val side = strip.width
+        drawImage(
+            strip,
+            srcOffset = IntOffset(0, frame.coerceIn(0, frames - 1) * side),
+            srcSize = IntSize(side, side),
+            dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+            filterQuality = FilterQuality.None,
+        )
+    }
+}
 
-/**
- * A capa, dentro do painel do cabeçalho, com voltar e favoritar flutuando
- * sobre ela e o ícone pendurado na borda de baixo: o mesmo desenho do cartão
- * "Em destaque" do Início. Solta acima do painel, a capa parecia outra coisa.
- */
+private const val LOADING_DELAY_MS = 250L
+private const val LOADING_FRAME_MS = 125
+
 @Composable
 private fun Cover(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit, onOpenPicture: (String?) -> Unit) {
     var favorite by remember { mutableStateOf(false) }
     val media = LocalRemoteMedia.current(entry)
     Box(Modifier.fillMaxWidth()) {
-        // Sem capa própria (o trecho do cenário), o toque não abre nada.
         ModBanner(entry, shell.catalog, Modifier.fillMaxWidth().height(170.dp)
             .then(if (media.bannerAsset != null) Modifier.pixelClickable { onOpenPicture(media.bannerAsset) }
             else Modifier))
@@ -308,7 +340,6 @@ private fun Cover(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit, onOpen
             Modifier.fillMaxWidth().padding(8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // A seta de voltar do menu de ferramentas do jogo.
             RoundIcon(R.drawable.ic_seta_esq, onBack)
             RoundIcon(
                 if (favorite) R.drawable.ic_fav_on else R.drawable.ic_fav_off,
@@ -325,10 +356,6 @@ private fun Cover(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit, onOpen
     }
 }
 
-/**
- * Nome, autores, categoria, a ficha técnica e as ações. Um painel só: solto
- * sobre o cenário, o texto se perdia no fundo claro (neve, céu de dia).
- */
 @Composable
 private fun Header(
     entry: Catalog.Entry, shell: Shell, ctx: MdContext, buttons: PageButtons, onBack: () -> Unit,
@@ -354,7 +381,6 @@ private fun Header(
             .pixelPanel(fill = ctx.style.panel, corner = PixelCorner.LARGE).padding(6.dp),
     ) {
         Cover(entry, shell, onBack, onOpenPicture)
-        // O texto começa depois do ícone, que pende da capa para dentro do painel.
         Column(Modifier.fillMaxWidth().padding(start = 86.dp, top = 6.dp, end = 4.dp).heightIn(min = 26.dp)) {
             PixelText(m.nameFor(UiLocalization.language), size = Ts.Big, color = ctx.style.heading)
             AuthorStrip(entry, shell.catalog, Modifier.padding(top = 4.dp))
@@ -365,8 +391,6 @@ private fun Header(
             if (m.isOutdated) PixelTag(tr("LegacyFormat"), Bl.Bad, Modifier.padding(start = 8.dp))
         }
 
-        // Ficha técnica. Os downloads vêm do stats.json (contagem das Releases
-        // no GitHub); sem ele, a célula não aparece. Nota/estrela não há.
         Row(
             Modifier.fillMaxWidth().padding(top = 12.dp)
                 .pixelPanel(fill = ctx.style.panel.mix(Bl.Night, 0.35f), raised = false)
@@ -382,8 +406,6 @@ private fun Header(
         }
 
         Spacer(Modifier.height(12.dp))
-        // Mod do catálogo online: o botão vira o progresso enquanto baixa, e o
-        // erro fica logo abaixo dele (sem Toast).
         val online = shell.remote.firstOrNull { it.uid == entry.uid }
         val progress = shell.downloads[entry.uid]
         val update = shell.updateFor(entry.uid)
@@ -437,7 +459,6 @@ private fun Header(
                 modifier = Modifier.padding(top = 6.dp))
         }
 
-        // Links do pacote: só web, como os do Markdown.
         val links = m.links.filter { it.title.isNotBlank() && isWebUrl(it.url) }
         if (links.isNotEmpty()) {
             Row(
@@ -463,11 +484,6 @@ private fun InfoCell(label: String, value: String, modifier: Modifier = Modifier
     }
 }
 
-/**
- * As abas, encostadas no painel de baixo como aba de pasta: a escolhida tem a
- * cor do painel e um fio de destaque em cima; as outras ficam no escuro.
- * Rolam de lado quando o pacote pede muitas.
- */
 @Composable
 private fun TabStrip(
     titles: List<String>, selected: Int, style: MdStyle,
@@ -484,8 +500,6 @@ private fun TabStrip(
             Box(
                 Modifier.then(if (on) Modifier else Modifier.padding(top = 4.dp))
                     .pixelPanel(fill = if (on) style.panel else style.panel.mix(Bl.Night, 0.45f))
-                    // O fio de destaque, desenhado e não medido: dentro da
-                    // rolagem lateral um fillMaxWidth não tem largura para encher.
                     .drawBehind {
                         if (on) {
                             val b = 2.dp.toPx()
@@ -506,7 +520,6 @@ private fun TabStrip(
     }
 }
 
-/** A vitrine (`thumbnails/`): o toque abre a imagem no visualizador. */
 @Composable
 private fun Previews(previews: List<String>, catalog: Catalog, version: String, onOpen: (String) -> Unit) {
     if (previews.isEmpty()) return
@@ -529,19 +542,11 @@ private fun Previews(previews: List<String>, catalog: Catalog, version: String, 
     }
 }
 
-// ------------------------------ Novidades ------------------------------
-
 private val VERSION_HEAD = Regex(
     "^\\[?v?(\\d+(?:\\.\\d+)+[\\w.+-]*)]?(?:\\s*[-–—(]?\\s*\\(?(\\d{4}-\\d{2}-\\d{2})\\)?)?\\s*[-–—:]?\\s*(.*)$",
     RegexOption.IGNORE_CASE,
 )
 
-/**
- * O changelog vira uma pilha de versões, cada uma fechável: o título `##` que
- * começa com um número de versão (`## 1.8.0 - 2026-09-27`, `## [1.8.0]`,
- * `## v1.8.0`) abre uma. A primeira vem aberta e a instalada ganha a etiqueta
- * "Atual". Um changelog sem títulos de versão sai como Markdown comum.
- */
 @Composable
 private fun ChangelogView(blocks: List<MdBlock>, current: String, ctx: MdContext) {
     val intro = mutableListOf<MdBlock>()
@@ -555,7 +560,6 @@ private fun ChangelogView(blocks: List<MdBlock>, current: String, ctx: MdContext
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // O "# Changelog" do topo repete o nome da aba.
         val shownIntro = intro.filterNot { it is MdBlock.Heading && it.level == 1 && versions.isNotEmpty() }
         if (shownIntro.isNotEmpty()) MarkdownView(shownIntro, ctx)
         for ((head, body, index) in versions) {
@@ -600,8 +604,6 @@ private fun VersionCard(
     }
 }
 
-// ------------------------------- Licença -------------------------------
-
 @Composable
 private fun LicenseView(name: String, blocks: List<MdBlock>, ctx: MdContext) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -616,12 +618,10 @@ private fun LicenseView(name: String, blocks: List<MdBlock>, ctx: MdContext) {
             PixelText(tr("PackageMissingLicense"),
                 size = Ts.Small, color = Bl.TextMuted)
         } else {
-            MarkdownView(blocks, ctx)
+            MarkdownView(blocks, ctx, progressive = true)
         }
     }
 }
-
-// ------------------------------- Créditos -------------------------------
 
 @Composable
 private fun CreditsView(entry: Catalog.Entry, catalog: Catalog, ctx: MdContext) {
@@ -653,9 +653,13 @@ private fun CreditsView(entry: Catalog.Entry, catalog: Catalog, ctx: MdContext) 
     }
 }
 
-/** "por A e B" com as fotos uma por cima da outra, como numa loja de app. */
 @Composable
-internal fun AuthorStrip(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Modifier) {
+internal fun AuthorStrip(
+    entry: Catalog.Entry,
+    catalog: Catalog,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 2,
+) {
     val credits = entry.manifest.credits
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val shown = credits.take(4)
@@ -667,16 +671,11 @@ internal fun AuthorStrip(entry: Catalog.Entry, catalog: Catalog, modifier: Modif
             }
         }
         PixelText(tr("ByAuthor", entry.manifest.authorLine), size = Ts.Small, color = Bl.TextFaint,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = if (shown.isEmpty()) 0.dp else 6.dp))
     }
 }
 
-/**
- * A foto do autor, de `authors/` no pacote. Sem `avatar` no manifesto, vale o
- * arquivo com o nome dele (como está, ou em minúsculas com hífen). Sem foto,
- * a inicial na cor do autor.
- */
 @Composable
 fun AuthorAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog, size: Dp) {
     val media = LocalRemoteMedia.current(entry)
@@ -690,8 +689,6 @@ fun AuthorAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog, size: D
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {
-            // Arte menor que o quadro amplia sem filtro (pixel quadrado); foto
-            // maior encolhe com filtro, senão vira serrilhado.
             Image(bmp, author.name, contentScale = ContentScale.Crop,
                 filterQuality = if (bmp.width < sizePx) FilterQuality.None else FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize().padding(2.dp))

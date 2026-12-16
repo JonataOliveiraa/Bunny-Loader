@@ -1,0 +1,2 @@
+m1-sync-accept join hostonly=extra clientdisabled=extra select=^m1/(names|mod-list)$ expectclient=accepts.the.mod.sync wait=420
+m1-sync-download join hostonly=hellomod select=^m1/(names|mod-list)$ expectclient=accepts.the.mod.sync wait=600

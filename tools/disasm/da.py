@@ -4,7 +4,7 @@ uso: python dis.py "Terraria.Main$$StartRain" [max_instr]
 """
 import json, re, subprocess, sys, bisect, pickle, os
 
-REFS = r"C:\Scripts\Bunny Loader\refs"
+REFS = r"C:\Scripts\Bunny Loader\local\refs"
 OBJ = r"C:\Users\nadek\AppData\Local\Android\Sdk\ndk\30.0.16248370\toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-objdump.exe"
 CACHE = os.path.join(os.path.dirname(__file__), "script.pkl")
 

@@ -10,7 +10,6 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Projetos locais: edita fontes e empacota um .bl, sem compilar JavaScript. */
 class ModSources(val root: File, private val basicSwordImage: (() -> InputStream)? = null) {
     data class Project(
         val key: String,
@@ -18,6 +17,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         val manifest: ModManifest?,
         val error: String? = null,
         val sourceRoot: String = "",
+        val folder: String = "",
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -31,10 +31,10 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
                 val project = projectDirectory(directory.name)
                 manifest = loadManifest(project)
                 validate(project, manifest)
-                Project(directory.name, manifest.name, manifest)
+                Project(directory.name, manifest.name, manifest, folder = directory.name)
             } catch (e: Exception) {
                 Project(directory.name, manifest?.name?.takeIf { it.isNotBlank() } ?: directory.name,
-                    manifest, (e as? SourceException)?.message ?: "Não foi possível ler o projeto")
+                    manifest, (e as? SourceException)?.message ?: "Não foi possível ler o projeto", folder = directory.name)
             }
         }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
     }
@@ -52,8 +52,8 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         val sword = basicSword.trim()
         check(sword.isEmpty() || ID.matches(sword),
             "Nome da espada inválido: use uma letra seguida de até 63 letras, números ou sublinhados")
-        check(sword.isEmpty() || sword !in JS_RESERVED_WORDS,
-            "Nome da espada inválido: escolha um nome que não seja palavra reservada do JavaScript")
+        check(sword.isEmpty() || sword !in CSHARP_KEYWORDS,
+            "Nome da espada inválido: escolha um nome que não seja palavra reservada do C#")
         check(sword.isEmpty() || basicSwordImage != null, "A imagem da espada não está disponível")
         check(!root.exists() || root.isDirectory, "A raiz dos projetos não é uma pasta")
         if (!root.exists()) check(root.mkdirs(), "Não foi possível criar a pasta dos projetos")
@@ -63,50 +63,82 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         check(directory.mkdir(), "Não foi possível criar a pasta do projeto")
         val manifest = ModManifest(
             uid = UUID.randomUUID().toString(), id = id, name = name.trim(), version = "1.0.0",
-            author = author.trim(), type = "mod", blVersion = 2,
+            author = author.trim(), type = "mod", blVersion = ModRepository.BL_VERSION,
             localizedNames = mapOf(modCulture(language) to name.trim()),
         )
         File(directory, "manifest.json").writeText(json.encodeToString(manifest), Charsets.UTF_8)
         listOf("Assets", "Common", "Content", "Localization").forEach {
-            check(File(directory, "content/$it").mkdirs(), "Não foi possível criar as pastas do projeto")
+            check(File(directory, it).mkdirs(), "Não foi possível criar as pastas do projeto")
         }
-        val className = if (id in JS_RESERVED_WORDS) "${id}Mod" else id
-        File(directory, "content/main.js").writeText(
-            "export default class $className extends Mod {\n    Load() {}\n}\n", Charsets.UTF_8)
+        val keyword = id in CSHARP_KEYWORDS
+        val namespace = if (keyword) "@$id" else id
+        val className = if (keyword) "${id}Mod" else id
+        File(directory, "$id.cs").writeText(
+            """
+            |using Terraria.ModLoader;
+            |
+            |namespace $namespace;
+            |
+            |public class $className : Mod
+            |{
+            |}
+            |""".trimMargin(), Charsets.UTF_8)
         if (sword.isNotEmpty()) {
-            val swordDir = File(directory, "content/Content/Items")
+            val swordDir = File(directory, "Content/Items")
             check(swordDir.isDirectory || swordDir.mkdirs(), "Não foi possível criar a pasta da espada")
-            File(swordDir, "$sword.js").writeText(
-                "// Arma inicial criada pelo assistente de novo Mod.\n" +
-                    "// A textura fica ao lado deste arquivo, como no tModLoader.\n" +
-                    "export class $sword extends ModItem {\n" +
-                    "    SetDefaults() {\n" +
-                    "        this.Item.melee = true;\n" +
-                    "        this.Item.width = 40;\n" +
-                    "        this.Item.height = 40;\n" +
-                    "        this.SetWeaponValues(50, 6, 0);\n" +
-                    "        this.SetDefaultWeaponStyle(20, true);\n" +
-                    "        this.Item.value = Terraria.Item.buyPrice(0, 0, 1, 0);\n" +
-                    "        this.Item.rare = ItemRarityID.Blue;\n" +
-                    "        this.Item.UseSound = Terraria.ID.SoundID.Item1;\n" +
-                    "    }\n\n" +
-                    "    // 10 blocos de terra numa bancada.\n" +
-                    "    AddRecipes() {\n" +
-                    "        this.CreateRecipe()\n" +
-                    "            .AddIngredient(Terraria.ID.ItemID.DirtBlock, 10)\n" +
-                    "            .AddTile(Terraria.ID.TileID.WorkBenches)\n" +
-                    "            .Register();\n" +
-                    "    }\n" +
-                    "}\n", Charsets.UTF_8)
+            File(swordDir, "$sword.cs").writeText(
+                """
+                |using Terraria;
+                |using Terraria.ID;
+                |using Terraria.ModLoader;
+                |
+                |namespace $namespace.Content.Items;
+                |
+                |public class $sword : ModItem
+                |{
+                |    public override void SetDefaults()
+                |    {
+                |        Item.width = 40;
+                |        Item.height = 40;
+                |
+                |        Item.useStyle = ItemUseStyleID.Swing;
+                |        Item.useTime = 20;
+                |        Item.useAnimation = 20;
+                |        Item.autoReuse = true;
+                |
+                |        Item.DamageType = DamageClass.Melee;
+                |        Item.damage = 50;
+                |        Item.knockBack = 6;
+                |
+                |        Item.value = Item.buyPrice(silver: 1);
+                |        Item.rare = ItemRarityID.Blue;
+                |        Item.UseSound = SoundID.Item1;
+                |    }
+                |
+                |    public override void AddRecipes()
+                |    {
+                |        CreateRecipe()
+                |            .AddIngredient(ItemID.DirtBlock, 10)
+                |            .AddTile(TileID.WorkBenches)
+                |            .Register();
+                |    }
+                |}
+                |""".trimMargin(), Charsets.UTF_8)
             basicSwordImage!!.invoke().use { input ->
                 File(swordDir, "$sword.png").outputStream().use { output -> input.copyTo(output) }
             }
             val culture = templateCulture(language)
-            val names = mapOf("ItemName" to mapOf(sword to displaySwordName(sword)))
-            val content = json.encodeToString(names)
-            File(directory, "content/Localization/en-US.json").writeText(content, Charsets.UTF_8)
+            val content = """
+                |Items: {
+                |	$sword: {
+                |		DisplayName: ${displaySwordName(sword)}
+                |		Tooltip: ""
+                |	}
+                |}
+                |""".trimMargin()
+            File(directory, "Localization/en-US_Mods.$id.hjson").writeText(content, Charsets.UTF_8)
             if (culture != "en-US") {
-                File(directory, "content/Localization/$culture.json").writeText(content, Charsets.UTF_8)
+                File(directory, "Localization/${culture}_Mods.$id.hjson").writeText(content, Charsets.UTF_8)
             }
         }
         val culture = templateCulture(language)
@@ -116,10 +148,9 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
             val localizedDescription = "# ${manifest.name}\n\n${descriptionPrompt(culture, manifest.name)}\n"
             File(directory, "description_$culture.md").writeText(localizedDescription, Charsets.UTF_8)
         }
-        Project(id, manifest.name, manifest)
+        Project(id, manifest.name, manifest, folder = id)
     }
 
-    /** Somente arquivos que o editor pode abrir; recursos binários ainda entram no pacote. */
     fun files(key: String): List<String> = operation("Não foi possível listar os arquivos") {
         val directory = projectDirectory(key)
         sourceFiles(directory).filter { editable(it.first) && it.second.length() <= MAX_TEXT_BYTES }
@@ -142,7 +173,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         file.writeBytes(bytes)
     }
 
-    /** Exporta um ZIP padrão; a identidade do manifesto nunca é regenerada. */
     fun build(key: String, output: File): ModManifest = operation("Não foi possível empacotar o mod") {
         val directory = projectDirectory(key)
         val manifest = loadManifest(directory)
@@ -165,8 +195,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
                     zip.closeEntry()
                 }
             }
-            // Android/Linux substitui diretamente. Windows exige liberar o destino antes;
-            // nesse caso, mantém o pacote antigo como backup até concluir a troca.
             if (!temporary.renameTo(destination)) {
                 check(destination.isFile, "Não foi possível substituir o pacote de saída")
                 val backup = File.createTempFile(".bunny-backup-", ".bl", parent)
@@ -198,13 +226,15 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         check(ID.matches(manifest.id), "O ID do manifesto é inválido")
         check(manifest.name.isNotBlank(), "O nome do mod não pode ficar vazio")
         check(manifest.version.isNotBlank() && manifest.version.none { it.isISOControl() }, "A versão do mod é inválida")
-        check(manifest.blVersion == 2, "O manifesto deve usar blVersion 2")
-        check(manifest.type == "mod", "O tipo do manifesto deve ser mod")
-        val content = safePath(directory, "content")
-        check(content.isDirectory, "O projeto não tem a pasta content")
-        val entry = safePath(content, manifest.entry)
-        check(!excluded(manifest.entry.replace('\\', '/').split('/')), "O arquivo de entrada está em uma pasta excluída")
-        check(entry.isFile, "O arquivo de entrada não existe em content")
+        check(manifest.blVersion == ModRepository.BL_VERSION, "O manifesto deve usar blVersion ${ModRepository.BL_VERSION}")
+        when (manifest.packType) {
+            PackType.TEXTURE -> check(TexturePackFiles.hasImages(directory), "O pacote de textura não tem PNGs em Images/")
+            PackType.FONT -> check(TexturePackFiles.hasFonts(directory), "O pacote de fonte não tem .json em Fonts/")
+            PackType.MOD -> {
+                check(manifest.type == "mod", "O tipo do manifesto deve ser mod, texture ou font")
+                check(manifest.entryNames.any { safePath(directory, it).isFile }, "O projeto não tem ${manifest.id}.cs na raiz")
+            }
+        }
     }
 
     fun projectDirectoryPath(key: String): File {
@@ -232,7 +262,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
 
     private fun textFile(directory: File, path: String): File {
         val file = safePath(directory, path)
-        check(editable(path), "Extensão não permitida: use js, json, md, txt ou hjson")
+        check(editable(path), "Extensão não permitida: use cs, json, md, txt ou hjson")
         return file
     }
 
@@ -253,7 +283,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         val result = mutableListOf<Pair<String, File>>()
         fun visit(folder: File, prefix: String) {
             for (child in children(folder)) {
-                if (hidden(child) || child.name.equals("build", ignoreCase = true)) continue
+                if (hidden(child) || excluded(listOf(child.name))) continue
                 val relative = prefix + child.name
                 val safe = safePath(directory, relative)
                 if (safe.isDirectory) visit(safe, "$relative/")
@@ -300,8 +330,6 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
     }
 
     private fun editable(path: String) = path.substringAfterLast('.', "").lowercase(Locale.ROOT) in TEXT_EXTENSIONS
-    // Resolve somente o pai: diferenças no último componente denunciam links,
-    // inclusive links que apontam para outra pasta dentro do próprio projeto.
     private fun symbolicLink(file: File): Boolean {
         val absolute = file.absoluteFile
         val parent = absolute.parentFile ?: return false
@@ -310,23 +338,29 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
     }
 
     private fun hidden(file: File) = file.name.startsWith('.') || file.isHidden
-    private fun excluded(parts: List<String>) = parts.any { it.startsWith('.') || it.equals("build", ignoreCase = true) }
+    private fun excluded(parts: List<String>) = parts.any { part ->
+        part.startsWith('.') || EXCLUDED_FOLDERS.any { it.equals(part, ignoreCase = true) }
+    } || parts.lastOrNull()?.endsWith(".csproj", ignoreCase = true) == true
     private fun check(condition: Boolean, message: String) { if (!condition) throw SourceException(message) }
     private class SourceException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
     private inline fun <T> operation(message: String, block: () -> T): T = try { block() }
         catch (e: SourceException) { throw e }
         catch (e: Exception) { throw SourceException(message, e) }
 
-    private companion object {
+    internal companion object {
         const val MAX_TEXT_BYTES = 1024 * 1024
         val ID = Regex("^[A-Za-z][A-Za-z0-9_]{0,63}$")
-        val TEXT_EXTENSIONS = setOf("js", "json", "md", "txt", "hjson")
-        val JS_RESERVED_WORDS = setOf(
-            "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",
-            "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for", "function",
-            "if", "implements", "import", "in", "instanceof", "interface", "let", "new", "null",
-            "package", "private", "protected", "public", "return", "static", "super", "switch",
-            "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield",
+        private val EXCLUDED_FOLDERS = listOf("build", "bin", "obj")
+        val TEXT_EXTENSIONS = setOf("cs", "json", "md", "txt", "hjson")
+        val CSHARP_KEYWORDS = setOf(
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class",
+            "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event",
+            "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto", "if",
+            "implicit", "in", "int", "interface", "internal", "is", "lock", "long", "namespace", "new", "null",
+            "object", "operator", "out", "override", "params", "private", "protected", "public", "readonly",
+            "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string", "struct",
+            "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+            "using", "virtual", "void", "volatile", "while",
         )
     }
 }

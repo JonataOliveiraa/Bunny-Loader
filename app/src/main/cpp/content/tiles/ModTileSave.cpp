@@ -36,28 +36,25 @@ constexpr const char* kWallHeaderV1 = "bunny-walls 1";
 struct SavedWall {
     int x = 0, y = 0;
     int color = 0;
-    int flags = 0;   // 1 = invisivel, 2 = fullbright
+    int flags = 0;
     std::string key;
 };
 
-/** Um tile de mod: onde, de qual mod, e o que o jogo guarda dele. */
 struct SavedTile {
     int x = 0, y = 0;
-    std::string key;   // "<uid>/<nome>"
+    std::string key;
     int frameX = 0, frameY = 0, sHeader = 0, bHeader = 0, bHeader2 = 0, bHeader3 = 0;
 };
 
 std::mutex g_mx;
-// Por mundo: os tiles de mod que nao estao carregados (voltam ao arquivo).
 std::map<std::string, std::vector<SavedTile>> g_kept;
 std::map<std::string, std::vector<SavedWall>> g_keptWalls;
 
 struct Refs {
     bool ok = false;
-    FieldInfo* activeWorld = nullptr;   // Main.ActiveWorldFileData
-    FieldInfo* tileCut = nullptr;       // Main.tileCut: planta e mato, que o objeto de mod tira do lugar
-    int32_t path = -1, cloud = -1;      // FileData._path / _isCloudSave
-    // Os setters do struct Tile: `this` e o endereco do int _tileOffset.
+    FieldInfo* activeWorld = nullptr;
+    FieldInfo* tileCut = nullptr;
+    int32_t path = -1, cloud = -1;
     void (*setType)(int32_t*, uint16_t, const MethodInfo*) = nullptr;
     void (*setSHeader)(int32_t*, int16_t, const MethodInfo*) = nullptr;
     void (*setFrameX)(int32_t*, int16_t, const MethodInfo*) = nullptr;
@@ -84,7 +81,7 @@ template <typename Fn>
 bool setter(Il2CppClass* tile, const char* name, const MethodInfo** m, Fn* fn) {
     *m = il2cpp::api().class_get_method_from_name(tile, name, 1);
     if (!*m) return false;
-    *fn = *reinterpret_cast<Fn const*>(*m);   // methodPointer: o primeiro campo do MethodInfo
+    *fn = *reinterpret_cast<Fn const*>(*m);
     return *fn != nullptr;
 }
 
@@ -108,7 +105,7 @@ bool resolve() {
            setter(tile, "set_bTileHeader2", &r.mB2, &r.setB2) &&
            setter(tile, "set_bTileHeader3", &r.mB3, &r.setB3);
     if (!setter(tile, "set_wall", &r.mWall, &r.setWall)) {
-        BL_ERROR("paredes de mod: Tile.set_wall nao achado; paredes de mod nao voltam do arquivo");
+        BL_ERROR("mod walls: Tile.set_wall not found; mod walls do not come back from the file");
     }
     const auto method = [&](const char* name, int args, const MethodInfo** m, auto** fn) {
         *m = il2cpp::api().class_get_method_from_name(tile, name, args);
@@ -120,7 +117,7 @@ bool resolve() {
     method("wallColor", 1, &r.mSetWallColor, &r.setWallColor);
     method("invisibleWall", 1, &r.mSetInvisible, &r.setInvisible);
     method("fullbrightWall", 1, &r.mSetFullbright, &r.setFullbright);
-    if (!r.getWallColor || !r.setWallColor) BL_WARN("paredes de mod: Tile.wallColor nao achado; a tinta de parede de mod nao volta");
+    if (!r.getWallColor || !r.setWallColor) BL_WARN("mod walls: Tile.wallColor not found; mod wall paint does not come back");
     Il2CppClass* framing = findClass({"Terraria", "Framing", {}});
     r.mWallFrame = framing ? il2cpp::api().class_get_method_from_name(framing, "WallFrame", 3) : nullptr;
     if (r.mWallFrame) r.wallFrame = *reinterpret_cast<decltype(r.wallFrame) const*>(r.mWallFrame);
@@ -143,7 +140,6 @@ std::string toUtf8(Il2CppString* s) {
     return out;
 }
 
-/** O .wld do mundo aberto; "" para mundo na nuvem. */
 std::string activeWorldPath() {
     Il2CppObject* data = nullptr;
     il2cpp::api().field_static_get_value(g_refs.activeWorld, &data);
@@ -163,12 +159,11 @@ std::vector<SavedTile> readFile(const std::string& path) {
         if (!header) {
             header = true;
             if (s != kHeader) {
-                BL_ERROR("tiles de mod: %s com cabecalho desconhecido; ignorado", path.c_str());
+                BL_ERROR("mod tiles: %s has an unknown header; ignored", path.c_str());
                 break;
             }
             continue;
         }
-        // x \t y \t frameX \t frameY \t sHeader \t b1 \t b2 \t b3 \t chave
         std::vector<std::string> cols;
         size_t start = 0;
         for (size_t tab; (tab = s.find('\t', start)) != std::string::npos; start = tab + 1) {
@@ -192,7 +187,6 @@ std::vector<SavedTile> readFile(const std::string& path) {
     return out;
 }
 
-/** Temporario + rename: queda no meio nao deixa arquivo pela metade. */
 void writeFile(const std::string& path, const std::vector<SavedTile>& tiles) {
     if (tiles.empty()) {
         std::remove(path.c_str());
@@ -201,7 +195,7 @@ void writeFile(const std::string& path, const std::vector<SavedTile>& tiles) {
     const std::string tmp = path + ".tmp";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) {
-        BL_ERROR("tiles de mod: nao consegui escrever %s", tmp.c_str());
+        BL_ERROR("mod tiles: could not write %s", tmp.c_str());
         return;
     }
     std::fprintf(f, "%s\n", kHeader);
@@ -212,7 +206,7 @@ void writeFile(const std::string& path, const std::vector<SavedTile>& tiles) {
     const bool ok = std::fflush(f) == 0;
     std::fclose(f);
     if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
-        BL_ERROR("tiles de mod: falha ao gravar %s", path.c_str());
+        BL_ERROR("mod tiles: failed to save %s", path.c_str());
         std::remove(tmp.c_str());
     }
 }
@@ -231,7 +225,7 @@ std::vector<SavedWall> readWallFile(const std::string& path) {
             if (s == kWallHeaderV1) {
                 v1 = true;
             } else if (s != kWallHeader) {
-                BL_ERROR("paredes de mod: %s com cabecalho desconhecido; ignorado", path.c_str());
+                BL_ERROR("mod walls: %s has an unknown header; ignored", path.c_str());
                 break;
             }
             continue;
@@ -266,7 +260,7 @@ void writeWallFile(const std::string& path, const std::vector<SavedWall>& walls)
     const std::string tmp = path + ".tmp";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) {
-        BL_ERROR("paredes de mod: nao consegui escrever %s", tmp.c_str());
+        BL_ERROR("mod walls: could not write %s", tmp.c_str());
         return;
     }
     std::fprintf(f, "%s\n", kWallHeader);
@@ -274,41 +268,25 @@ void writeWallFile(const std::string& path, const std::vector<SavedWall>& walls)
     const bool ok = std::fflush(f) == 0;
     std::fclose(f);
     if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
-        BL_ERROR("paredes de mod: falha ao gravar %s", path.c_str());
+        BL_ERROR("mod walls: failed to save %s", path.c_str());
         std::remove(tmp.c_str());
     }
 }
 
-// ------------------------------ salvar ------------------------------
-//
-// A gravacao le uma copia. O SaveWorldTilesFast pega o bloco de estaticos do
-// TileData UMA vez, logo no comeco (`ldr x8, [x8, #0xb8]`, o static_fields
-// da classe), e dali em diante usa os ponteiros dele — TileLookup, TileType,
-// TileSHeader... — ja em registradores. Essa instrucao vira `mov x8, x27`, e
-// quem chama pos em x27 um bloco FALSO: copia do verdadeiro, com TileType e
-// TileSHeader apontando para copias em que o tipo de mod e ar. O jogo segue
-// com o bloco verdadeiro; so a gravacao ve a copia.
-//
-// O x27 ainda e o de quem chamou naquele ponto: a funcao so o escreve
-// depois (`mov w27, wzr` no laco). A troca e permanente, entao TODA chamada
-// passa por bl_call_with_x27 — sem tile de mod, com o bloco verdadeiro.
-// Instrucao diferente da esperada (outra versao do jogo): nada e trocado, e
-// a gravacao faz o de antes (tira os tiles de mod do mundo e os devolve).
-
 using SaveTilesFn = int32_t (*)(Il2CppObject*, const MethodInfo*);
 SaveTilesFn g_origSave = nullptr;
 
-constexpr size_t kLoadStaticsAt = 0x104;         // SaveWorldTilesFast + 0x104
-constexpr uint32_t kLoadStatics = 0xF9405D08;    // ldr x8, [x8, #0xb8]
-constexpr uint32_t kMovFromX27 = 0xAA1B03E8;     // mov x8, x27
-constexpr size_t kClassStaticFields = 0xB8;      // Il2CppClass::static_fields (o #0xb8 acima)
-constexpr size_t kStaticsSize = 0xF0;            // ate o TileBHeader3 (0xE8) + 8
-constexpr size_t kDefaultDefinitions = 200000;   // TileData.TileBufferSize
+constexpr size_t kLoadStaticsAt = 0x104;
+constexpr uint32_t kLoadStatics = 0xF9405D08;
+constexpr uint32_t kMovFromX27 = 0xAA1B03E8;
+constexpr size_t kClassStaticFields = 0xB8;
+constexpr size_t kStaticsSize = 0xF0;
+constexpr size_t kDefaultDefinitions = 200000;
 
 struct SaveView {
     bool ok = false;
     Il2CppClass* tileData = nullptr;
-    size_t typeAt = 0, sHeaderAt = 0;   // os campos no bloco de estaticos
+    size_t typeAt = 0, sHeaderAt = 0;
     size_t wallAt = 0;
     alignas(16) uint8_t statics[kStaticsSize];
     std::vector<uint16_t> type;
@@ -316,13 +294,10 @@ struct SaveView {
     std::vector<uint16_t> wall;
 };
 SaveView g_view;
-std::mutex g_viewMx;   // uma gravacao por vez usa o bloco falso
+std::mutex g_viewMx;
+}
+}
 
-} // namespace
-} // namespace bl::runtime
-
-// x0 = writer, x1 = MethodInfo, x2 = a funcao, x3 = o bloco de estaticos (vai
-// em x27). Com CFI: excecao do jogo atravessa este quadro ate quem pega.
 asm(R"(
     .text
     .p2align 2
@@ -360,10 +335,6 @@ uint8_t* realStatics() {
     return *reinterpret_cast<uint8_t**>(reinterpret_cast<char*>(g_view.tileData) + kClassStaticFields);
 }
 
-/**
- * O bloco que a gravacao le: com tile de mod, a copia com eles como ar; sem,
- * o verdadeiro. Sob g_viewMx.
- */
 void* statsForSave(bool withModTiles, bool withModWalls, size_t cells) {
     uint8_t* real = realStatics();
     if ((!withModTiles && !withModWalls) || !real) return real;
@@ -371,8 +342,6 @@ void* statsForSave(bool withModTiles, bool withModWalls, size_t cells) {
     auto* sHeader = *reinterpret_cast<int16_t**>(real + g_view.sHeaderAt);
     auto* wall = g_view.wallAt ? *reinterpret_cast<uint16_t**>(real + g_view.wallAt) : nullptr;
     if (!type || !sHeader || (withModWalls && !wall)) return real;
-    // As tabelas por definicao ficam em sequencia no buffer do mundo
-    // (TileData.Allocate): TileType e logo seguida da TileSHeader.
     size_t count = sHeader > reinterpret_cast<int16_t*>(type)
         ? static_cast<size_t>(reinterpret_cast<char*>(sHeader) - reinterpret_cast<char*>(type)) / sizeof(uint16_t)
         : 0;
@@ -402,13 +371,12 @@ void* statsForSave(bool withModTiles, bool withModWalls, size_t cells) {
     return g_view.statics;
 }
 
-/** Troca a instrucao e confere os campos. Uma vez, depois do hook. */
 void prepareSaveView(const MethodInfo* save) {
     Il2CppClass* data = il2cpp::findClass({"Terraria", "TileData", {}});
     FieldInfo* type = data ? il2cpp::findField(data, "TileType") : nullptr;
     FieldInfo* sHeader = data ? il2cpp::findField(data, "TileSHeader") : nullptr;
     if (!type || !sHeader) {
-        BL_WARN("tiles de mod: TileData sem TileType/TileSHeader; o save tira os tiles de mod do mundo por um instante");
+        BL_WARN("mod tiles: TileData has no TileType/TileSHeader; saving removes the mod tiles from the world for a moment");
         return;
     }
     auto& a = il2cpp::api();
@@ -418,23 +386,22 @@ void prepareSaveView(const MethodInfo* save) {
     FieldInfo* wall = il2cpp::findField(data, "TileWall");
     const size_t wallAt = wall ? a.field_get_offset(wall) : 0;
     if (wall && wallAt + 8 <= kStaticsSize) g_view.wallAt = wallAt;
-    else BL_WARN("paredes de mod: TileData.TileWall fora do esperado (%zu); o save tira as paredes de mod do mundo "
-                 "por um instante", wallAt);
+    else BL_WARN("mod walls: TileData.TileWall is not as expected (%zu); saving removes the mod walls from the world "
+                 "for a moment", wallAt);
     if (g_view.typeAt + 8 > kStaticsSize || g_view.sHeaderAt + 8 > kStaticsSize || !realStatics()) {
-        BL_WARN("tiles de mod: estaticos do TileData fora do esperado (TileType %zu, TileSHeader %zu); "
-                "o save tira os tiles de mod do mundo por um instante", g_view.typeAt, g_view.sHeaderAt);
+        BL_WARN("mod tiles: TileData statics are not as expected (TileType %zu, TileSHeader %zu); "
+                "saving removes the mod tiles from the world for a moment", g_view.typeAt, g_view.sHeaderAt);
         return;
     }
     if (!replaceInstruction(il2cpp::methodPointer(save), kLoadStaticsAt, kLoadStatics, kMovFromX27)) {
-        BL_WARN("tiles de mod: SaveWorldTilesFast diferente do esperado; o save tira os tiles de mod do "
-                "mundo por um instante");
+        BL_WARN("mod tiles: SaveWorldTilesFast differs from the expected; saving removes the mod tiles from the "
+                "world for a moment");
         return;
     }
     g_view.ok = true;
-    BL_DEBUG("tiles de mod: o save do mundo le uma copia das definicoes");
+    BL_DEBUG("mod tiles: the world save reads a copy of the definitions");
 }
 
-/** Os tiles de mod do mundo, para o arquivo ao lado. So leitura. */
 std::vector<SavedTile> collectModTiles(const TileArrays& t) {
     std::vector<SavedTile> tiles;
     std::unordered_map<int, std::string> keys;
@@ -461,11 +428,6 @@ std::vector<SavedTile> collectModTiles(const TileArrays& t) {
     return tiles;
 }
 
-/**
- * As paredes de mod do mundo. A parede nao carregada nao entra (no arquivo vai
- * a original, do g_keptWalls), mas conta em `placeholders`: ela tambem sai do
- * .wld, que senao a gravaria com um id que, com o mod de volta, e de outra parede.
- */
 std::vector<SavedWall> collectModWalls(const TileArrays& t, size_t* placeholders) {
     std::vector<SavedWall> walls;
     *placeholders = 0;
@@ -521,8 +483,6 @@ int32_t hkSaveWorldTiles(Il2CppObject* writer, const MethodInfo* m) {
         g_view.wall.clear();
         g_view.wall.shrink_to_fit();
     } else {
-        // O de antes: as definicoes de tipo de mod viram ar no mundo durante a
-        // gravacao (o jogo ve os tiles de mod sumirem por um instante).
         std::unordered_map<uint32_t, std::pair<uint16_t, int16_t>> stripped;
         if (modTiles) {
             const int64_t n = static_cast<int64_t>(t.width) * t.height;
@@ -566,14 +526,11 @@ int32_t hkSaveWorldTiles(Il2CppObject* writer, const MethodInfo* m) {
         }
         writeFile(path + kSuffix, tiles);
         if (!tiles.empty()) {
-            BL_INFO("tiles de mod: mundo salvo sem tile de mod no .wld; %zu tile(s) em %s (%zu de mod "
-                    "nao carregado)", tiles.size(), (path + kSuffix).c_str(), kept);
+            BL_INFO("mod tiles: world saved with no mod tile in the .wld; %zu tile(s) in %s (%zu from a mod "
+                    "that is not loaded)", tiles.size(), (path + kSuffix).c_str(), kept);
         }
         size_t keptWalls = 0;
         {
-            // A original de mod ausente segue no arquivo enquanto a parede nao
-            // carregada estiver no lugar; quebrada ou trocada, ela se perde
-            // (como no tModLoader).
             const int unloaded = unloadedWallType();
             std::lock_guard<std::mutex> l(g_mx);
             auto it = g_keptWalls.find(path);
@@ -591,14 +548,12 @@ int32_t hkSaveWorldTiles(Il2CppObject* writer, const MethodInfo* m) {
         }
         writeWallFile(path + kWallSuffix, walls);
         if (!walls.empty()) {
-            BL_INFO("paredes de mod: mundo salvo sem parede de mod no .wld; %zu parede(s) em %s (%zu de mod "
-                    "nao carregado)", walls.size(), (path + kWallSuffix).c_str(), keptWalls);
+            BL_INFO("mod walls: world saved with no mod wall in the .wld; %zu wall(s) in %s (%zu from a mod "
+                    "that is not loaded)", walls.size(), (path + kWallSuffix).c_str(), keptWalls);
         }
     }
     return r;
 }
-
-// ------------------------------ carregar ------------------------------
 
 void restoreModWalls(const std::string& path, const TileArrays* t) {
     const std::vector<SavedWall> saved = readWallFile(path + kWallSuffix);
@@ -611,7 +566,6 @@ void restoreModWalls(const std::string& path, const TileArrays* t) {
         int type = modWallTypeByKey(s.key);
         if (type < 0 || !t || !t->wall || !r.setWall) {
             kept.push_back(s);
-            // Sem o mod: a parede nao carregada no lugar segura o que esta preso nela.
             if (unloaded < 0 || !t || !t->wall || !r.setWall) continue;
             if (s.x < 0 || s.y < 0 || s.x >= t->width || s.y >= t->height) continue;
             if (t->wall[t->width * s.y + s.x] != 0) continue;
@@ -639,8 +593,8 @@ void restoreModWalls(const std::string& path, const TileArrays* t) {
         else g_keptWalls[path] = kept;
     }
     if (!saved.empty()) {
-        BL_INFO("paredes de mod: %zu parede(s) reposta(s), %zu de mod nao carregado (ficam no arquivo, %d com "
-                "a parede nao carregada no lugar), %d com outra parede no lugar",
+        BL_INFO("mod walls: %zu wall(s) restored, %zu from a mod that is not loaded (kept in the file, %d with "
+                "the unloaded wall in place), %d with another wall in place",
                 placed.size() - static_cast<size_t>(placeholders), kept.size(), placeholders, builtOver);
     }
 }
@@ -648,7 +602,6 @@ void restoreModWalls(const std::string& path, const TileArrays* t) {
 using LoadTilesFn = void (*)(Il2CppObject*, Il2CppArray*, const MethodInfo*);
 LoadTilesFn g_origLoad = nullptr;
 
-// A linha da celula dentro do objeto, pela altura de cada linha na textura.
 int objectRow(const ModObjectShape& o, int frameY) {
     int row = 0;
     for (int rest = frameY % o.fullHeight; row + 1 < o.rows && rest - o.heights[row] - o.padding >= 0; ++row) {
@@ -657,7 +610,6 @@ int objectRow(const ModObjectShape& o, int frameY) {
     return row;
 }
 
-// Onde a linha `row` comeca na textura, a partir do topo do objeto.
 int rowTop(const ModObjectShape& o, int row) {
     int y = 0;
     for (int k = 0; k < row; ++k) y += o.heights[k] + o.padding;
@@ -695,16 +647,11 @@ void hkLoadWorldTiles(Il2CppObject* reader, Il2CppArray* importance, const Metho
         ++restored;
     };
 
-    // Os objetos de mod (mais de uma celula) voltam inteiros ou nao voltam.
-    // Com o mod desligado o lugar deles fica vazio no mundo e o mato cresce
-    // ali; pular so a celula ocupada deixava o movel pela metade. Planta e
-    // mato (Main.tileCut) dao lugar ao objeto; outra coisa construida no lugar
-    // guarda o objeto inteiro no arquivo, para quando o lugar vagar.
     struct Object { int type; ModObjectShape shape; std::vector<SavedTile> cells; };
-    std::map<std::tuple<int, int, int>, Object> objects;   // (tipo, esquerda, topo)
+    std::map<std::tuple<int, int, int>, Object> objects;
     for (const SavedTile& s : saved) {
         const int type = modTileTypeByKey(s.key);
-        if (type < 0 || !world) {   // o mod nao esta: fica para quando voltar
+        if (type < 0 || !world) {
             kept.push_back(s);
             continue;
         }
@@ -719,7 +666,6 @@ void hkLoadWorldTiles(Il2CppObject* reader, Il2CppArray* importance, const Metho
             o.cells.push_back(s);
             continue;
         }
-        // Construiram no lugar sem o mod: vale o que esta la.
         if (t.sHeader[t.lookup[offset]] & kTileActiveBit) {
             ++builtOver;
             continue;
@@ -727,9 +673,6 @@ void hkLoadWorldTiles(Il2CppObject* reader, Il2CppArray* importance, const Metho
         write(s, type, offset);
     }
     for (auto& [where, o] : objects) {
-        // O objeto que ja foi salvo pela metade (o mesmo defeito, antes desta
-        // regra) volta inteiro: a celula que falta sai da forma e do quadro das
-        // irmas, com o resto do cabecalho da primeira.
         const auto [type, left, top] = where;
         const ModObjectShape& sh = o.shape;
         const SavedTile& ref = o.cells.front();
@@ -765,7 +708,6 @@ void hkLoadWorldTiles(Il2CppObject* reader, Il2CppArray* importance, const Metho
             else blocked = true;
         }
         if (blocked) {
-            // As reconstruidas nao vao ao arquivo: so o que foi salvo.
             for (size_t k = 0; k + rebuilt < o.cells.size(); ++k) kept.push_back(o.cells[k]);
             ++objectsKept;
             continue;
@@ -780,15 +722,106 @@ void hkLoadWorldTiles(Il2CppObject* reader, Il2CppArray* importance, const Metho
         else g_kept[path] = kept;
     }
     if (!saved.empty()) {
-        BL_INFO("tiles de mod: %d tile(s) reposto(s), %zu guardado(s) no arquivo (%d objeto(s) com algo construido no lugar; "
-                "o resto, de mod nao carregado), %d planta(s) tirada(s) do lugar de objeto, %d celula(s) de objeto pela metade "
-                "refeita(s), %d tile(s) com algo construido no lugar",
+        BL_INFO("mod tiles: %d tile(s) restored, %zu kept in the file (%d object(s) with something built in place; "
+                "the rest from a mod that is not loaded), %d plant(s) removed from object spots, %d half object cell(s) "
+                "rebuilt, %d tile(s) with something built in place",
                 restored, kept.size(), objectsKept, plantsCleared, cellsRebuilt, builtOver);
     }
     restoreModWalls(path, world ? &t : nullptr);
 }
 
-} // namespace
+constexpr int kChestTile = 21;
+constexpr int kDresserTile = 88;
+constexpr int kChestTile2 = 467;
+
+int32_t* tileReferenceCounts() {
+    static FieldInfo* field = [] {
+        Il2CppClass* data = il2cpp::findClass({"Terraria", "TileData", {}});
+        return data ? il2cpp::findField(data, "TileReferenceCount") : nullptr;
+    }();
+    int32_t* counts = nullptr;
+    if (field) il2cpp::api().field_static_get_value(field, &counts);
+    return counts;
+}
+
+}
+
+int32_t withKeptChestTiles(const std::vector<std::pair<int, int>>& chests, const std::function<int32_t()>& run) {
+    const std::string path = activeWorldPath();
+    TileArrays t;
+    std::vector<std::pair<int64_t, uint32_t>> swapped;
+    int32_t* counts = nullptr;
+    uint32_t chestDef = 0;
+    if (!chests.empty() && !path.empty() && tileArrays(&t) && t.lookup && t.type && t.sHeader) {
+        std::unordered_set<int64_t> kept;
+        {
+            std::lock_guard<std::mutex> l(g_mx);
+            auto it = g_kept.find(path);
+            if (it != g_kept.end()) {
+                for (const SavedTile& s : it->second) kept.insert(static_cast<int64_t>(s.y) * t.width + s.x);
+            }
+        }
+        const auto inside = [&](int x, int y) { return x >= 0 && y >= 0 && x < t.width && y < t.height; };
+        const auto cell = [&](int x, int y) { return static_cast<int64_t>(y) * t.width + x; };
+        const auto active = [&](int64_t pos) { return (t.sHeader[t.lookup[pos]] & kTileActiveBit) != 0; };
+        std::vector<int64_t> cells;
+        std::unordered_set<int64_t> taken;
+        size_t held = 0;
+        if (!kept.empty()) {
+            for (const auto& [x, y] : chests) {
+                bool ok = inside(x, y) && inside(x + 1, y + 1);
+                for (int dx = 0; ok && dx < 2; ++dx) {
+                    for (int dy = 0; ok && dy < 2; ++dy) {
+                        const int64_t pos = cell(x + dx, y + dy);
+                        ok = !active(pos) && kept.count(pos) > 0;
+                    }
+                }
+                if (!ok) continue;
+                ++held;
+                for (int dx = 0; dx < 2; ++dx) {
+                    for (int dy = 0; dy < 2; ++dy) {
+                        if (taken.insert(cell(x + dx, y + dy)).second) cells.push_back(cell(x + dx, y + dy));
+                    }
+                }
+            }
+        }
+        bool found = false;
+        for (const auto& [x, y] : chests) {
+            if (cells.empty()) break;
+            if (!inside(x, y)) continue;
+            const uint32_t def = t.lookup[cell(x, y)];
+            const int type = t.type[def];
+            if ((type == kChestTile || type == kDresserTile || type == kChestTile2) && (t.sHeader[def] & kTileActiveBit)) {
+                chestDef = def;
+                found = true;
+                break;
+            }
+        }
+        counts = cells.empty() ? nullptr : tileReferenceCounts();
+        if (!cells.empty() && (!found || !counts)) {
+            BL_WARN("mod tiles: %zu chest(s) stand on tiles from a mod that is not loaded and %s; the game drops "
+                    "them from this save", held, found ? "the tile reference counts are out of reach"
+                                                       : "the world has no game chest to stand in for them");
+        } else if (!cells.empty()) {
+            for (int64_t pos : cells) {
+                const uint32_t old = t.lookup[pos];
+                swapped.push_back({pos, old});
+                --counts[old];
+                ++counts[chestDef];
+                t.lookup[pos] = chestDef;
+            }
+            BL_INFO("mod tiles: %zu chest(s) on tiles from a mod that is not loaded stay in the save", held);
+        }
+    }
+    const int32_t r = run();
+    for (auto it = swapped.rbegin(); it != swapped.rend(); ++it) {
+        if (t.lookup[it->first] != chestDef) continue;
+        t.lookup[it->first] = it->second;
+        --counts[chestDef];
+        ++counts[it->second];
+    }
+    return r;
+}
 
 void installModTileSave() {
     Il2CppClass* worldFile = il2cpp::findClass({"Terraria.IO", "WorldFile", {}});
@@ -797,11 +830,11 @@ void installModTileSave() {
     const MethodInfo* load = worldFile ? a.class_get_method_from_name(worldFile, "LoadWorldTiles", 2) : nullptr;
     if (!resolve() || !save || !load || !hook::install(save, hkSaveWorldTiles, &g_origSave) ||
         !hook::install(load, hkLoadWorldTiles, &g_origLoad)) {
-        BL_ERROR("tiles de mod: sem o save do mundo; tile de mod iria para o .wld pelo numero");
+        BL_ERROR("mod tiles: no world save hook; a mod tile would go into the .wld by number");
         return;
     }
     prepareSaveView(save);
-    BL_DEBUG("tiles de mod: save do mundo pronto (%s)", kSuffix);
+    BL_DEBUG("mod tiles: world save ready (%s)", kSuffix);
 }
 
-} // namespace bl::runtime
+}

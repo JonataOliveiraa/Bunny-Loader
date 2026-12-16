@@ -1,0 +1,17 @@
+{
+  "uid": "ef70a2d8-80ff-4c0d-bb92-b2574fbd990b",
+  "id": "CsProjExtras",
+  "name": "Test: PreDrawExtras (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "PreDrawExtras and PreDraw splitting the game's projectile draw.",
+  "description": "Build with tests/build-cs.sh projectiles/extras. Logs csprojextras <case>: ok | FAIL and csprojextras END pass=N fail=M.",
+  "updated": "2026-10-30",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

@@ -1,25 +1,27 @@
 #pragma once
 #include "graphics/RenderHook.h"
-#include <string>
+#include <GLES3/gl3.h>
 
 namespace bl::graphics {
 
-/**
- * Hooks na libEGL/libGLESv2, na thread de render da Unity (UnityGfxDeviceW).
- *
- * Esta libunity nao tem mais GL.IssuePluginEvent nem CommandBuffer (o build
- * removeu as icalls que o jogo nao usa), entao o ponto do quadro tem de ser
- * achado nas proprias chamadas GL. Por enquanto: o eglSwapBuffers (fim do
- * quadro, onde a prova de conceito desenha) e um rastro de um quadro inteiro
- * (framebuffers, viewports, clears, desenhos) para achar a fronteira entre a
- * camera do mundo e a da interface.
- */
-void installGlHooks();   // uma vez so; as chamadas seguintes nao fazem nada
+void installGlHooks();
 
-// Grava o proximo quadro inteiro; o resultado sai no log ("rastro GL: ...").
-void requestGlTrace();
-
-// Os contadores do espelho do estado GL (GlShadow.h).
 void fillGlHookStats(RenderStats& stats);
 
-} // namespace bl::graphics
+GLenum shadowActiveTexture();
+
+GLuint shadowTexture2D(GLuint unit);
+
+GLuint shadowSampler(GLuint unit);
+
+void shadowViewport(GLint out[4]);
+
+struct BlendShadow {
+    bool enabled = false;
+    GLint srcRgb = GL_ONE, dstRgb = GL_ZERO, srcAlpha = GL_ONE, dstAlpha = GL_ZERO;
+    GLint equationRgb = GL_FUNC_ADD, equationAlpha = GL_FUNC_ADD;
+};
+
+BlendShadow shadowBlend();
+
+}

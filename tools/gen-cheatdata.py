@@ -1,4 +1,4 @@
-"""Gera tools/cheatbridge/bunny/CheatData.java a partir de refs/dump.cs.
+"""Gera app/src/cheatbridge/java/bunny/CheatData.java a partir de local/refs/dump.cs.
 
 Por que gerar em vez de digitar: o menu antigo tinha "Life Crystal = 12", que
 e Minerio de Ferro. Aqui cada nome e resolvido contra as constantes de NPCID do
@@ -13,8 +13,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DUMP = os.path.join(ROOT, "refs", "dump.cs")
-OUT = os.path.join(ROOT, "tools", "cheatbridge", "bunny", "CheatData.java")
+DUMP = os.path.join(ROOT, "local", "refs", "dump.cs")
+OUT = os.path.join(ROOT, "app", "src", "cheatbridge", "java", "bunny", "CheatData.java")
 
 
 def consts(lines, header):
@@ -31,14 +31,6 @@ def consts(lines, header):
     return out
 
 
-# Itens NAO sao escolhidos aqui: as secoes de item do menu vem do proprio jogo,
-# pelos campos melee/ranged/magic/summon... de cada item (runtime::ItemClass).
-# A lista a mao tinha 15 magias num jogo com centenas.
-#
-# NPC continua a mao porque o jogo nao diz o que da para invocar sozinho: o
-# Devorador de Mundos e cabeca + corpo + cauda, e so a cabeca traz o resto.
-# (rotulo da secao, nome da constante no Java — em ingles, como todo
-# identificador —, NPCs)
 NPCS = [
     ("Chefes", "BOSSES", [
         ("Rei Slime", "KingSlime"),
@@ -135,10 +127,9 @@ def main():
             ids.append(npcs[key])
         v = const_name
         blocks.append(
-            "    // %s\n"
             "    static final String[] %s_N = { %s };\n"
             "    static final int[] %s_I = { %s };"
-            % (title, v, jstr(names), v, jint(ids)))
+            % (v, jstr(names), v, jint(ids)))
         print("  %-18s %d npcs" % (title, len(ids)))
 
     if missing:
@@ -146,11 +137,6 @@ def main():
 
     header = (
         "package bunny;\n\n"
-        "// GERADO por tools/gen-cheatdata.py a partir de refs/dump.cs. Nao editar.\n"
-        "//\n"
-        "// Cada nome foi resolvido contra as constantes de NPCID do jogo. O\n"
-        "// menu antigo trazia \"Life Crystal = 12\", que e Minerio de Ferro: id\n"
-        "// digitado de memoria nao sobrevive, entao aqui nenhum e.\n"
         "final class CheatData {\n")
     io.open(OUT, "w", encoding="utf-8", newline="\n").write(
         header + "\n\n".join(blocks) + "\n}\n")

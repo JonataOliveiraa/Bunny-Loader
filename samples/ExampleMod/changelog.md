@@ -1,86 +1,158 @@
 # Novidades
 
-## Ainda sem versão
+## 0.46.1
 
-- Montaria de mod (`ModMount`) e o carrinho de mina do Exemplo.
-- Menu de título de mod (`ModMenu`), com a música própria (*Mysterious
-  Mystery*); escolha em Configurações > Tema do Menu.
-- Bioma de mod: nome, felicidade dos moradores, Bestiário, fundo do mapa e
-  spawn natural.
-- `ModCommand`, `ModHair`, `ModCloud`, `ModEmoteBubble`, `ModAchievement` e pesca.
-- Pilar de Exemplo (`ModPylon`), vendido pelos moradores no bioma de exemplo.
-- Tile entity (`ModTileEntity`): o barril que junta água da chuva.
-- Árvore de Exemplo (`ModTree`), com muda e folha, no Bloco de Exemplo.
-- Barra de vida própria do Olho de ??? (`ModBossBar`).
-- Item de coleta (`OnPickup`, `GrabRange`), Espada Curta de Exemplo
-  (`ShouldUpdatePosition`), o gancho com `GrappleRange`, `NumGrappleHooks` e as
-  velocidades, e o tempo restante na dica da Defesa (`ModifyBuffText`).
-- Efeitos de tela: o Último Prisma de Exemplo (porte do `ExampleLastPrism`,
-  com a tela ondulando onde os feixes batem), o Cajado da Fenda de Exemplo
-  (efeito com shader `.frag` próprio, distorção e os prontos) e as bordas
-  vermelhas com pouca vida (`ExampleLowLifePlayer`).
-- Globais para todo tile, buff, barra de chefe e receita: o que cai ao sacudir
-  árvores (`ShakeTrees`), o Girassol no Bloco de Exemplo (`SunflowerChanges`),
-  o tempo restante na dica de todo buff e o ícone da Fogueira tremendo
-  (`ExampleGlobalBuff`), a barra do Olho de Cthulhu (`ExampleGlobalBossBar`) e
-  o `ExampleGlobalRecipe`.
-- Receitas com condição (`AddCondition`) e com callbacks de consumo e de
-  criação (a Corrente que não é gasta, os fogos de artifício).
-- A bolsa do Chefe de Exemplo marcada como `PreHardmodeLikeBossBag`: como as
-  bolsas pré-hardmode do jogo, não dá conjunto de desenvolvedor.
-- Quantidade de pesquisa do modo Jornada (`Item.ResearchUnlockCount`): 100 no
-  Exemplo de Item, 3 na bolsa do chefe.
-- Fonte própria do mod (`ModContent.Request('Assets/Fonts/ExampleFont')`): o
-  "CPM" da tela de moedas (`/coins`) é desenhado com a New Rocker.
-- Estrutura de exemplo: um castelinho com móveis do Exemplo e um baú com
-  recheio, gerado com o mundo (`ModifyWorldGenTasks`, depois dos Girassóis) ou
-  pelo comando `/castle` embaixo do jogador.
+- O nome agora é só Example Mod: a versão em JavaScript saiu do Bunny Loader.
 
-## 1.8.0 - 2026-09-27
+## 0.46.0
 
-- Bioma de mod com música, fundos e multijogador.
-- Os três prefixos do Exemplo (`ModPrefix`).
-- Correções: gancho, material, luz, fogo vivo, relógio, bônus de conjunto,
-  acessórios e a curva do chicote.
+- Corante de Exemplo: agora usa o próprio shader, o `ExampleEffect.fx` do
+  tModLoader compilado para `.fxc`, que troca a cor da armadura a cada segundo.
+- Animação de Morte de Exemplo: um NPC que, ao morrer, se desfaz aos poucos
+  com uma borda rosa. É um `MiscShaderData` com textura de ruído, aplicado no
+  `PreDraw` como nos mods do tModLoader.
 
-## 1.7.0 - 2026-09-27
+## 0.45.0
 
-- Armaduras e equipáveis aparecem **vestidos**: capacete, peitoral, calças,
-  asas, barba, fantasia e manto.
+- Aura do Chefe Minion: enquanto o Chefe Minion está vivo, anéis saem dele e o
+  mundo em volta perde a cor, cada vez mais conforme ele perde vida (vermelho no
+  segundo estágio). É um efeito `.fxc` compilado de HLSL, o mesmo tipo de
+  arquivo dos mods do tModLoader, desenhado por um `FxcScreenEffect`.
 
-## 1.6.0 - 2026-09-27
+## 0.44.0
 
-- Móveis com comportamento: cadeira que senta, cama, porta, baú, lustre,
-  fogueira, caixa de música.
+- Botão Animado de Exemplo: um botão de toque com um círculo de carregamento
+  que gira; tocar nele para e volta a girar o círculo.
 
-## 1.5.0 - 2026-09-27
+## 0.43.1
 
-- Pacote no formato do tModLoader: `Assets/`, `Common/`, `Content/` e
-  `Localization/`, com a classe `Mod` no `main.js`.
-- Rede dos mods: `NetSend`/`NetReceive` e `ModPacket`.
-- `GlobalItem`, `GlobalNPC`, `GlobalProjectile` e drops globais.
+- Relógio e placa de exemplo ganham o contorno de destaque com o cursor
+  inteligente, como os do jogo.
 
-## 1.4.0 - 2026-09-26
+## 0.43.0
 
-- Som e música de mod: `SoundStyle`, `SoundEngine` e a música do chefe.
+- Arena de Exemplo: uma dimensão carregada de um arquivo `.wld`, com blocos e
+  paredes de exemplo guardados nos arquivos `.bl` ao lado dele, e a chave que
+  leva até ela.
 
-## 1.3.1 - 2026-09-26
+## 0.42.0
 
-- Drops de item de mod e a linha da vara de pesca.
+- Duas dimensões: as Planícies de Exemplo, com tudo no padrão, e as Colinas
+  Noturnas de Exemplo, com colinas, cavernas, minério, uma noite sem fim e uma
+  transição que escurece a tela em vez da tela de carregamento.
+- Chaves que levam a cada dimensão e trazem de volta.
 
-## 1.3.0 - 2026-09-25
+## 0.41.0
 
-- A Pessoa: moradora com loja, moeda própria, felicidade e retrato.
-- O chefe, Olho de ???, e o item de invocação.
+- Areia de exemplo que cai, com a bola da pistola de areia e a vara que a move.
+- Solução de exemplo e solução infernal para o Clentaminador.
+- Cacto de exemplo, que nasce na areia de exemplo.
+- Tintura e tintura de cabelo.
+- Placa de pressão com peso.
+- Pilar instável, que liga e desliga sozinho.
+- Fósseis e paredes de fóssil que se convertem com as soluções do jogo.
+- Duas invasões: Cruzada dos Paladinos e Legião da Sepultura, de Animatak_.
 
-## 1.2.0 - 2026-09-25
+## 0.40.0
 
-- Pets, pet de luz, lacaio e sentinela.
+- Armas novas: mangual avançado, espada de golpe próprio, arma de projétil
+  segurado, dardo que gruda, lança de justa, chicote avançado, foguetes e bomba
+  com fragmentos.
+- Rede, taco de golfe e espelho mágico de exemplo.
+- Munições e buffs: flecha, bala de gravidade, munição própria, foguete, buff
+  animado e esquiva.
+- Acessórios e armadura: brincos com camada de desenho própria, informação no
+  HUD, botões de construção, pulo múltiplo, asas de planar e elmo alto.
+- Poses de vitória e câmera guiada.
 
-## 1.1.0 - 2026-09-25
+## 0.39.0
 
-- Buffs, `ModPlayer`, blocos 1x1 com save seguro e tooltip colorido.
+- Estátua, armadilha, bloco faiscante, gema, erva com sementes e fogo vivo.
+- Blocos animados, bloco inclinado que ativa fios e a malha ardente.
+- Caixa de pesca, os três entulhos e a vitrine de `TileObjectData`.
+- Árvores sacudidas soltam itens novos e os girassóis crescem no bloco de
+  exemplo.
 
-## 1.0.0 - 2026-09-23
+## 0.38.0
 
-- Primeira versão: a espada e o Exemplo de Item.
+- Os móveis que faltavam: porta, mesa, privada, pia, relógio, plataforma,
+  lustre com seis estilos e estandarte largo.
+- A tocha, a tocha de água, a luminária e a fogueira, com chamas e partículas.
+- Tochas de qualquer tipo no Extrator viram outras tochas.
+
+## 0.37.0
+
+- Os prefixos de exemplo: o Exemplar, o Exemplar Derivado e o Resistente
+  Exemplar, para acessórios.
+- O item de tooltips, com linhas coloridas e ícones de itens.
+- A Alma de Exemplo, que flutua, anima e brilha no chão.
+- A Barra de Exemplo, que se coloca no chão e troca no Extrator de Clorofita.
+  A espada de energia agora pede 12 barras.
+
+## 0.36.0
+
+- As botas de exemplo, com todos os efeitos e o rastro de chamas.
+- O recurso de exemplo: jogador, barra na tela, acessório, arma que gasta e
+  coleta que cai dos inimigos.
+- O dash do escudo, a fantasia do Quadrado, a barba, as asas desenhadas com
+  brilho e o Ninho de Vespas.
+
+## 0.35.0
+
+- O lacaio e a sentinela de exemplo, com os cajados deles.
+- O aviãozinho de papel e a luz irritante, com os itens e buffs deles.
+- O carrinho de mina de exemplo, com as faíscas do Miaumiau e os sons do
+  carrinho de pum.
+
+## 0.34.0
+
+- O lança-foguetes, que transforma o Foguete III em Miaumiau e usa o
+  Lança-Foguetes do jogo para as outras munições.
+- A arma de várias categorias, que recebe prefixos de corpo a corpo e de
+  magia.
+- A bola de golfe e o projétil animado avançado (com o item que o dispara).
+
+## 0.33.0
+
+- As armas corpo a corpo que são projéteis: espada curta, lança, mangual,
+  ioiô, chicote e espada de energia, cada uma com o projétil dela.
+- As ferramentas: picareta, martelo-machado e broca.
+- A raridade de exemplo (e a de nível acima), que o ioiô usa, e o pó
+  desenhado à mão que a picareta solta.
+
+## 0.6.0
+
+- A escopeta (`ExampleShotgun`, oito balas pelo `Shoot`), a metralhadora
+  (`ExampleMinigun`, que poupa munição e atira sem ela com dez Exemplos de
+  Item) e a espada de exemplo (`ExampleSword`, que põe fogo no golpe). O pó
+  da espada e a raridade dela são os do jogo até o `ModDust` e o
+  `ExampleModRarity` chegarem.
+- A arma mágica de exemplo (`ExampleMagicWeapon`), que gasta metade da mana
+  com pouca vida.
+
+## 0.5.0
+
+- A classe de dano de exemplo (`ExampleDamageClass`), a arma que a usa
+  (`ExampleCustomDamageWeapon`) e o acessório de bônus por classe
+  (`ExampleStatBonusAccessory`). O elmo e a espada usam `DamageClass`.
+
+## 0.4.0
+
+- A armadura de exemplo (elmo, peitoral e perneiras, com o bônus do
+  conjunto), as asas e o escudo, com as texturas vestidas do ExampleMod.
+
+## 0.3.0
+
+- As receitas do ExampleMod (`ExampleRecipes`): grupos, condições, cópia de
+  receita e os callbacks de consumo e de criação. O Exemplo de Item e a
+  Espada têm as receitas deles.
+
+## 0.2.0
+
+- As traduções vão para `Localization/<idioma>_Mods.ExampleMod.hjson`, no
+  formato do tModLoader.
+
+## 0.1.0
+
+- Primeira versão, com o loader de `ModItem` do C#: o Exemplo de Item e a
+  Espada, com nome e descrição traduzidos.

@@ -6,10 +6,13 @@
 #include "il2cpp/Resolver.h"
 #include "hook/CodePatch.h"
 #include "content/common/ContentAssets.h"
+#include "content/common/ModTextures.h"
 #include "content/common/GameRefs.h"
 #include "content/common/TypeTables.h"
 #include "content/tiles/ModTileMap.h"
+#include "content/tiles/TileEvents.h"
 
+#include <unordered_set>
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
@@ -22,27 +25,19 @@ namespace {
 
 struct Entry {
     ModTileDef def;
-    uint32_t asset = 0;   // gchandle do Asset<Texture2D>: reaplicado se a tabela for refeita
+    uint32_t asset = 0;
 };
 
 std::mutex g_mx;
-std::vector<Entry> g_regs;   // indice = type - kVanillaTileCount
-std::atomic<TilesInstalledHook> g_installedHook{nullptr};
+std::vector<Entry> g_regs;
+std::unordered_set<std::string> g_regNames;
+std::atomic<TilesInstalledHook> g_managedInstalledHook{nullptr};
 std::atomic<int> g_total{0};
 std::atomic<int> g_installed{0};
-// O SetStaticDefaults do lote ja rodou (ele espera o TileObjectData existir).
 std::atomic<bool> g_staticDone{false};
 bool g_failed = false;
-// Sobe quando o mundo muda: o que o cache do desenho guardou deixa de valer.
-std::atomic<uint32_t> g_drawEpoch{1};
 
-// Conferida contra toda alocacao de 754 posicoes na libil2cpp (`mov #0x2f2`):
-// as estaticas estao em Main (a maioria), TileID.Sets (e as aninhadas),
-// TextureAssets (Tile e HighlightMask), WorldGen, MapHelper, Recipe e
-// TileMaterials; as por instancia, em Player, GUICrafting e SceneMetrics
-// (abaixo). As da geracao de mundo (Skyblock, SecretSeed) ficam de fora: tile
-// de mod nao entra na geracao.
-TypeTables g_tables("tiles de mod", kVanillaTileCount, {
+TypeTables g_tables("mod tiles", kVanillaTileCount, {
     {"Terraria", "Main", ""},
     {"Terraria.ID", "TileID", "Sets"},
     {"Terraria.ID", "TileID", "Sets", "Conversion"},
@@ -55,8 +50,6 @@ TypeTables g_tables("tiles de mod", kVanillaTileCount, {
     {"Terraria.Map", "MapHelper", ""},
     {"Terraria", "Recipe", ""},
     {"Terraria.GameContent.Metadata", "TileMaterials", ""},
-    // As do tModLoader (TileLoader.ResizeArrays) que a varredura do `mov
-    // #754` nao pega: nascem pela fabrica do TileID.Sets.
     {"Terraria", "WorldGen", "Skyblock"},
     {"Terraria.GameContent.Biomes", "CorruptionPitBiome", ""},
     {"Terraria.GameContent.Biomes.CaveHouse", "HouseUtils", ""},
@@ -64,22 +57,22 @@ TypeTables g_tables("tiles de mod", kVanillaTileCount, {
 
 struct Refs {
     bool tried = false, ok = false;
-    FieldInfo* textures = nullptr;     // TextureAssets.Tile
-    FieldInfo* solid = nullptr;        // Main.tileSolid (so para saber se o jogo ja criou)
-    FieldInfo* merge = nullptr;        // Main.tileMerge (bool[][])
-    FieldInfo* players = nullptr;      // Main.player
-    FieldInfo* guiActive = nullptr;    // GUIInstance.Active
-    int32_t guiCrafting = -1;          // GUIInstance.GUICrafting
-    int32_t adjTile = -1;              // Player.adjTile
-    int32_t oldAdjTile = -1;           // GUICrafting.oldAdjTile
-    int32_t tileCounts = -1;           // SceneMetrics._tileCounts
+    FieldInfo* textures = nullptr;
+    FieldInfo* solid = nullptr;
+    FieldInfo* merge = nullptr;
+    FieldInfo* players = nullptr;
+    FieldInfo* guiActive = nullptr;
+    int32_t guiCrafting = -1;
+    int32_t adjTile = -1;
+    int32_t oldAdjTile = -1;
+    int32_t tileCounts = -1;
     const MethodInfo* playerCtor = nullptr;
     const MethodInfo* craftingCtor = nullptr;
     const MethodInfo* metricsCtor = nullptr;
-    const MethodInfo* setupMerge = nullptr;           // Main.SetupTileMerge
-    const MethodInfo* sceneMetrics = nullptr;         // Main.get_SceneMetrics
-    const MethodInfo* playerSceneMetrics = nullptr;   // Main.get_PlayerSceneMetrics
-    const MethodInfo* cameraSceneMetrics = nullptr;   // Main.get__cameraSceneMetrics
+    const MethodInfo* setupMerge = nullptr;
+    const MethodInfo* sceneMetrics = nullptr;
+    const MethodInfo* playerSceneMetrics = nullptr;
+    const MethodInfo* cameraSceneMetrics = nullptr;
 };
 
 Refs& refs() {
@@ -113,7 +106,7 @@ Refs& refs() {
     r.ok = r.textures && r.solid && r.merge && r.players && r.adjTile >= 0 && r.tileCounts >= 0 &&
            r.playerCtor && r.metricsCtor && r.setupMerge;
     if (!r.ok) {
-        BL_ERROR("tiles de mod: refs faltando (TextureAssets.Tile=%p Main.tileMerge=%p "
+        BL_ERROR("mod tiles: references missing (TextureAssets.Tile=%p Main.tileMerge=%p "
                  "Player.adjTile=%d SceneMetrics._tileCounts=%d)",
                  (void*)r.textures, (void*)r.merge, r.adjTile, r.tileCounts);
     }
@@ -131,18 +124,11 @@ void applyTexture(int type, const Entry& e) {
     if (asset) content::setTableElement(refs().textures, type, asset);
 }
 
-// ---- Main.tileMerge: bool[754][754] ----
-//
-// A TypeTables cresce a tabela de FORA e enche o que falta com o [0] — a MESMA
-// linha da terra em todo tipo novo, e curta: `tileMerge[mod][mod] = true`
-// escreveria alem do fim dela. Cada linha vira um array proprio de `total`.
-
 bool fixTileMerge(int total) {
     const Refs& r = refs();
     Il2CppArray* outer = readStatic(r.merge);
     if (!outer || outer->length < static_cast<uintptr_t>(total)) return false;
     auto** rows = static_cast<Il2CppArray**>(arrayData(outer));
-    // Ja feito: a ultima linha e propria e tem o tamanho certo.
     Il2CppArray* last = rows[total - 1];
     if (last && last != rows[0] && last->length >= static_cast<uintptr_t>(total) &&
         rows[0] && rows[0]->length >= static_cast<uintptr_t>(total)) {
@@ -152,7 +138,6 @@ bool fixTileMerge(int total) {
     if (!boolCls) boolCls = il2cpp::findClass({"System", "Boolean", {}});
     if (!boolCls) return false;
     auto& a = il2cpp::api();
-    // A linha da terra ANTES de trocar: os tipos novos apontam para ela.
     Il2CppArray* dirt = rows[0];
     int fixed = 0;
     for (int i = 0; i < total; ++i) {
@@ -162,22 +147,15 @@ bool fixTileMerge(int total) {
         Il2CppArray* n = own ? TypeTables::resizedCopy(row, static_cast<uintptr_t>(total))
                              : a.array_new(boolCls, static_cast<uintptr_t>(total));
         if (!n) {
-            BL_ERROR("tiles de mod: Main.tileMerge: nao deu para criar a linha %d", i);
+            BL_ERROR("mod tiles: Main.tileMerge: could not create row %d", i);
             return false;
         }
         content::setTableElement(r.merge, i, reinterpret_cast<Il2CppObject*>(n));
         ++fixed;
     }
-    if (fixed) BL_DEBUG("tiles de mod: Main.tileMerge: %d linha(s) com %d posicoes", fixed, total);
+    if (fixed) BL_DEBUG("mod tiles: Main.tileMerge: %d row(s) with %d entries", fixed, total);
     return true;
 }
-
-// ---- Main.SetupTileMerge ----
-//
-// O jogo refaz o tileMerge INTEIRO (new bool[754][]) quando chega ao menu —
-// depois da instalacao, e de novo em outros momentos. O que os mods
-// escreveram (tileMerge[ore][ore] = true) sumiria: o hook guarda as linhas e
-// colunas dos tipos de mod, deixa o jogo refazer, aumenta e devolve.
 
 using SetupMergeFn = void (*)(const MethodInfo*);
 SetupMergeFn g_origSetupMerge = nullptr;
@@ -185,7 +163,7 @@ SetupMergeFn g_origSetupMerge = nullptr;
 void hkSetupTileMerge(const MethodInfo* m) {
     const int total = tileTypeCount();
     const Refs& r = refs();
-    std::vector<uint8_t> rows, cols;   // [t][*] e [*][t] dos tipos de mod
+    std::vector<uint8_t> rows, cols;
     const int mods = total - kVanillaTileCount;
     Il2CppArray* outer = mods > 0 ? readStatic(r.merge) : nullptr;
     const bool had = outer && fixTileMerge(total);
@@ -204,7 +182,7 @@ void hkSetupTileMerge(const MethodInfo* m) {
     g_origSetupMerge(m);
     if (mods <= 0) return;
     outer = readStatic(r.merge);
-    BL_DEBUG("tiles de mod: o jogo montou o tileMerge (%d linhas)", outer ? static_cast<int>(outer->length) : -1);
+    BL_DEBUG("mod tiles: the game built tileMerge (%d rows)", outer ? static_cast<int>(outer->length) : -1);
     if (outer && outer->length < static_cast<uintptr_t>(total)) {
         if (Il2CppArray* bigger = TypeTables::resizedCopy(outer, static_cast<uintptr_t>(total))) {
             il2cpp::api().field_static_set_value(r.merge, bigger);
@@ -220,10 +198,9 @@ void hkSetupTileMerge(const MethodInfo* m) {
         std::memcpy(static_cast<uint8_t*>(arrayData(rw[v])) + kVanillaTileCount,
                     &cols[static_cast<size_t>(v) * mods], mods);
     }
-    BL_DEBUG("tiles de mod: o jogo refez o tileMerge; o dos mods foi devolvido");
+    BL_DEBUG("mod tiles: the game rebuilt tileMerge; the mods' entries were put back");
 }
 
-/** Tabela que o jogo refez: reaplica o nosso. */
 void onTableRegrown(FieldInfo* f, int size) {
     const Refs& r = refs();
     if (f == r.merge) fixTileMerge(size);
@@ -246,27 +223,18 @@ bool gameReady(int size) {
            textures->length == static_cast<uintptr_t>(size) && solid->length == static_cast<uintptr_t>(size);
 }
 
-// ---- limites compilados no codigo ----
-
 struct LimitPatch {
     const char* ns;
     const char* cls;
     const char* method;
-    uint32_t vanilla;   // o limite como esta no codigo
-    int offset;         // novo limite = total + offset
-    bool belowToo;      // tambem `tipo < limite` / `tipo >= limite`
-    bool shifted = false;   // `cmp #limite, lsl #12`: a chave tipo << 12
+    uint32_t vanilla;
+    int offset;
+    bool belowToo;
+    bool shifted = false;
 };
 
-// Achados varrendo a libil2cpp por `cmp #752..#754` + desvio de ordem
-// (tools/disasm/scan_limits.py), e conferidos um a um: todos leem o tipo do
-// tile (TileType[TileLookup[..]]) ou o `Type` do PlaceTile, e nenhum e a
-// guarda de uma tabela de desvio (switch). Fica de fora o Main.DrawProjDirect
-// (752 ali e tipo de PROJETIL) e a geracao de mundo.
 constexpr LimitPatch kLimitPatches[] = {
-    // `if (Type > 753) return false` / tile com tipo alto desviado.
     {"Terraria", "WorldGen", "PlaceTile", kVanillaTileCount - 1, -1, false},
-    // O `WorldGen.PlaceObject(x, y, tipo)` dos moveis (TileObjectData).
     {"Terraria", "WorldGen", "PlaceObject", kVanillaTileCount - 1, -1, false},
     {"Terraria", "WorldGen", "KillTile", kVanillaTileCount - 1, -1, false},
     {"Terraria", "WorldGen", "KillWall", kVanillaTileCount - 1, -1, false},
@@ -282,13 +250,9 @@ constexpr LimitPatch kLimitPatches[] = {
     {"Terraria", "Player", "PlaceThing_Tiles_CheckRopeUsability", kVanillaTileCount - 1, -1, false},
     {"Terraria.GameContent", "SmartCursorHelper", "Step_Boulders", kVanillaTileCount - 1, -1, false},
     {"Terraria.GameContent", "SmartCursorHelper", "Step_PumpkinSeeds", kVanillaTileCount - 1, -1, false},
-    // `tipo < 754` / `tipo >= 754`: o quadro cosmetico, e a validacao do mundo
-    // (que APAGA tile com tipo >= 754).
     {"Terraria", "WorldGen", "TileFrameCosmetic", kVanillaTileCount, 0, true},
     {"Terraria", "WorldGen", "ValidateTypes", kVanillaTileCount, 0, true},
     {"Terraria", "Collision", "IsWorldPointSolid", kVanillaTileCount, 0, false},
-    // Os tiles internados: a chave (tipo << 12 | ...) acima de 754 << 12 e
-    // "Out of bounds" (o jogo loga e segue). O buffer e o do hook no Allocate.
     {"Terraria", "TileData", "GetTileDefinition", kVanillaTileCount, 0, false, true},
 };
 
@@ -308,24 +272,15 @@ void patchLimits(int total) {
         }
         if (patched > 0) {
             ++methodsOk;
-            BL_DEBUG("tiles de mod: %s.%s: %d limite(s) de %u para %u", p.cls, p.method, patched, p.vanilla, to);
+            BL_DEBUG("mod tiles: %s.%s: %d limit(s) from %u to %u", p.cls, p.method, patched, p.vanilla, to);
         } else {
-            BL_ERROR("tiles de mod: %s.%s: limite %u nao trocado: %s", p.cls, p.method, p.vanilla,
+            BL_ERROR("mod tiles: %s.%s: limit %u not swapped: %s", p.cls, p.method, p.vanilla,
                      describeCompareMiss(last, p.vanilla, to, p.belowToo, p.shifted).c_str());
         }
     }
     const int methods = static_cast<int>(sizeof(kLimitPatches) / sizeof(kLimitPatches[0]));
-    BL_INFO("tiles de mod: limites do codigo trocados em %d de %d metodo(s)", methodsOk, methods);
+    BL_INFO("mod tiles: compiled limits swapped in %d of %d method(s)", methodsOk, methods);
 }
-
-// ---- TileData.TileLists: as listas de definicao por chave ----
-//
-// O mundo do celular guarda os tiles internados: GetTileDefinition acha a
-// definicao igual pela chave (tipo << 12 | bHeader2 << 4 | quadro), numa
-// tabela de listas com 754 * 4096 entradas DENTRO do bloco que o Allocate monta
-// ao carregar o mundo. Tile de mod teria a chave alem do fim — lida e ESCRITA.
-// Depois de cada Allocate, a tabela passa a ser nossa, com espaco para todos
-// os tipos (-1 = lista vazia, como o jogo inicia).
 
 using AllocateFn = void (*)(Il2CppObject*, int32_t, int32_t, const MethodInfo*);
 AllocateFn g_origAllocate = nullptr;
@@ -355,7 +310,7 @@ void hkAllocate(Il2CppObject* self, int32_t x, int32_t y, const MethodInfo* m) {
         g_listsEntries = entries;
     }
     if (!g_lists) {
-        BL_ERROR("tiles de mod: sem memoria para as listas de tile (%zu entradas)", entries);
+        BL_ERROR("mod tiles: out of memory for the tile lists (%zu entries)", entries);
         return;
     }
     uint32_t* old = nullptr;
@@ -364,10 +319,10 @@ void hkAllocate(Il2CppObject* self, int32_t x, int32_t y, const MethodInfo* m) {
     std::memset(g_lists, 0xFF, entries * sizeof(uint32_t));
     if (old) std::memcpy(g_lists, old, vanilla * sizeof(uint32_t));
     if (!setStaticPointer(g_tileLists, g_lists)) {
-        BL_ERROR("tiles de mod: nao deu para trocar TileData.TileLists; tile de mod corrompe o mundo");
+        BL_ERROR("mod tiles: could not swap TileData.TileLists; mod tiles corrupt the world");
         return;
     }
-    BL_DEBUG("tiles de mod: listas de tile do mundo com %zu entradas (%d tipos)", entries, total);
+    BL_DEBUG("mod tiles: world tile lists with %zu entries (%d types)", entries, total);
 }
 
 void hookAllocate() {
@@ -375,16 +330,9 @@ void hookAllocate() {
     const MethodInfo* alloc = data ? il2cpp::api().class_get_method_from_name(data, "Allocate", 2) : nullptr;
     g_tileLists = data ? il2cpp::findField(data, "TileLists") : nullptr;
     if (!alloc || !g_tileLists || !hook::install(alloc, hkAllocate, &g_origAllocate)) {
-        BL_ERROR("tiles de mod: sem hook no TileData.Allocate; tile de mod corrompe o mundo");
+        BL_ERROR("mod tiles: no hook on TileData.Allocate; mod tiles corrupt the world");
     }
 }
-
-// ---- Main.tileGlowMask ----
-//
-// -1 = sem brilho (a grande maioria dos tipos do jogo). A tabela pode crescer antes de
-// o jogo encher os -1 — o tipo novo ficaria com 0, e desenharia o brilho 0 por
-// cima do tile. Como o tModLoader: -1 nos tipos de mod, em toda tabela nova
-// (o mod que quiser brilho escreve depois, no SetStaticDefaults).
 
 bool fixGlowMask(int total) {
     static FieldInfo* f = [] {
@@ -395,22 +343,17 @@ bool fixGlowMask(int total) {
     Il2CppArray* glow = f ? readStatic(f) : nullptr;
     if (!glow || glow == fixedFor || glow->length < static_cast<uintptr_t>(total)) return false;
     auto* v = static_cast<int16_t*>(arrayData(glow));
-    // Tabela ainda sem os -1 do jogo: espera ele encher.
     if (v[0] != -1 && v[1] != -1) return false;
     for (int t = kVanillaTileCount; t < total; ++t) v[t] = -1;
     fixedFor = glow;
     return true;
 }
 
-// O MapHelper.Initialize refaz tileLookup/tileOptionCounts/colorLookup com o
-// tamanho de fabrica: aumenta e poe as entradas de mapa dos mods na hora, e
-// nao 2 s depois pela vigia (o mapa leria alem do fim nesse meio tempo).
 using MapInitFn = void (*)(const MethodInfo*);
 MapInitFn g_origMapInit = nullptr;
 
 void hkMapInitialize(const MethodInfo* m) {
     g_origMapInit(m);
-    g_drawEpoch.fetch_add(1, std::memory_order_relaxed);   // outro mundo: o cache do desenho recomeca
     const int total = tileTypeCount();
     if (total <= kVanillaTileCount) return;
     g_tables.watch(total, onTableRegrown);
@@ -421,25 +364,14 @@ void hookMapInitialize() {
     Il2CppClass* map = il2cpp::findClass({"Terraria.Map", "MapHelper", {}});
     const MethodInfo* init = map ? il2cpp::api().class_get_method_from_name(map, "Initialize", 0) : nullptr;
     if (!init || !hook::install(init, hkMapInitialize, &g_origMapInit)) {
-        BL_ERROR("tiles de mod: sem hook no MapHelper.Initialize; o mapa pode ler alem do fim ao entrar no mundo");
+        BL_ERROR("mod tiles: no hook on MapHelper.Initialize; the map may read past the end when entering the world");
     }
 }
 
-// ---- TileObjectData ----
-//
-// _data: uma List com uma entrada por tipo (a forma de moveis, portas...). O
-// GetTileData(tipo) le _data[tipo]: com tipo alem do fim, a List lanca. Como no
-// tModLoader, entradas nulas ate o total (bloco 1x1 nao tem forma), e o
-// `TileObjectData.addTile(Type)` do SetStaticDefaults poe a do tile de mod.
-//
-// O jogo tranca tudo no fim do TileObjectData.Initialize (readOnlyData): dali
-// em diante, todo setter do newTile lanca "Tile data is locked". O tModLoader
-// tira a trava; aqui ela sai so enquanto o SetStaticDefaults dos tiles roda.
-
 struct ObjectDataRefs {
     bool tried = false;
-    FieldInfo* data = nullptr;       // _data
-    FieldInfo* readOnly = nullptr;   // readOnlyData
+    FieldInfo* data = nullptr;
+    FieldInfo* readOnly = nullptr;
 };
 
 ObjectDataRefs& objectDataRefs() {
@@ -450,7 +382,7 @@ ObjectDataRefs& objectDataRefs() {
     r.data = cls ? il2cpp::findField(cls, "_data") : nullptr;
     r.readOnly = cls ? il2cpp::findField(cls, "readOnlyData") : nullptr;
     if (!r.data || !r.readOnly) {
-        BL_ERROR("tiles de mod: TileObjectData sem _data/readOnlyData; moveis de mod nao funcionam");
+        BL_ERROR("mod tiles: TileObjectData has no _data/readOnlyData; mod furniture does not work");
     }
     return r;
 }
@@ -465,16 +397,13 @@ Il2CppObject* objectDataList() {
     return list;
 }
 
-// A forma que cada tile de mod registrou (gchandle; 0 = 1x1). Se o jogo refizer
-// a List, ela volta.
 std::vector<uint32_t> g_objectData;
 
-/** true quando a List ja tem o total (ou nao ha o que fazer). A cada quadro ate la. */
 bool padTileObjectData(int total) {
     auto& a = il2cpp::api();
     if (!objectDataRefs().data) return true;
     Il2CppObject* list = objectDataList();
-    if (!list) return false;   // o jogo cria no TileObjectData.Initialize
+    if (!list) return false;
     Il2CppClass* lc = a.object_get_class(list);
     const MethodInfo* count = a.class_get_method_from_name(lc, "get_Count", 0);
     const MethodInfo* add = a.class_get_method_from_name(lc, "Add", 1);
@@ -491,8 +420,7 @@ bool padTileObjectData(int total) {
         ++n;
     }
     if (before >= 0 && n > before) {
-        BL_DEBUG("tiles de mod: TileObjectData._data de %d para %d", before, n);
-        // List refeita depois do SetStaticDefaults: as formas dos mods voltam.
+        BL_DEBUG("mod tiles: TileObjectData._data from %d to %d", before, n);
         int restored = 0;
         for (size_t i = 0; set && i < g_objectData.size(); ++i) {
             Il2CppObject* obj = g_objectData[i] ? a.gchandle_get_target(g_objectData[i]) : nullptr;
@@ -502,12 +430,11 @@ bool padTileObjectData(int total) {
             a.runtime_invoke(set, list, args, &exc);
             if (!exc) ++restored;
         }
-        if (restored) BL_DEBUG("tiles de mod: %d forma(s) de tile de mod devolvida(s) ao TileObjectData", restored);
+        if (restored) BL_DEBUG("mod tiles: %d mod tile shape(s) put back into TileObjectData", restored);
     }
     return true;
 }
 
-/** Destrava (false) ou trava (true) o TileObjectData; devolve como estava. */
 bool setObjectDataLocked(bool locked) {
     FieldInfo* f = objectDataRefs().readOnly;
     if (!f) return false;
@@ -518,32 +445,18 @@ bool setObjectDataLocked(bool locked) {
     return was;
 }
 
-// ---- desenho dos objetos: TileDrawing.GetTileDrawData ----
-//
-// O jogo decide a altura de cada celula por tipo (um switch com os moveis dele:
-// `tileHeight = 18`...); tile de mod ficaria sempre com 16, e a ultima linha da
-// pia (18 de altura na textura) sairia cortada. Como o SetDrawPositions do
-// tModLoader: com TileObjectData, a largura, o deslocamento e a altura da
-// linha vem dele. Nativo: roda para toda celula de mod na tela, todo quadro.
-
 struct DrawShape {
     bool ok = false;
     int width = 16, yOffset = 0, padding = 2, rows = 1, fullHeight = 18;
-    int cols = 1, fullWidth = 18;   // a forma do objeto inteiro (o save repõe por objeto)
+    int cols = 1, fullWidth = 18;
     std::vector<int> heights;
 };
 
-// Indice = tipo - kVanillaTileCount. Escrito uma vez na instalacao, antes do hook.
 std::vector<DrawShape> g_drawShapes;
 
-// AnimationFrameHeight por tipo de mod (indice = tipo - kVanillaTileCount).
-// Fixo e atomico: as threads do desenho leem enquanto o JS escreve.
 constexpr size_t kMaxAnimated = 8192;
 std::atomic<int> g_animHeight[kMaxAnimated];
-FieldInfo* g_tileFrameField = nullptr;   // Main.tileFrame
-std::atomic<DrawDataHook> g_drawDataHook{nullptr};
-std::atomic<const std::atomic<uint8_t>*> g_drawDataMarks{nullptr};
-std::atomic<const std::atomic<uint8_t>*> g_drawDataUncached{nullptr};   // CacheDrawData = false
+FieldInfo* g_tileFrameField = nullptr;
 
 using DrawDataFn = void (*)(Il2CppObject*, int32_t, int32_t, void*, uint16_t, int16_t*, int16_t*, int32_t*,
                             int32_t*, int32_t*, int32_t*, int32_t*, int32_t*, int32_t*, Il2CppObject**, void*,
@@ -551,149 +464,14 @@ using DrawDataFn = void (*)(Il2CppObject*, int32_t, int32_t, void*, uint16_t, in
 DrawDataFn g_origDrawData = nullptr;
 DrawDataFn g_origSpecialDrawData = nullptr;
 
-// ---- cache do SetDrawPositions & cia. ----
-//
-// Cada ida ao JS no desenho espera o motor, que a thread do jogo segura: ~30 a
-// 50 us por celula no MuMu, contra ~5 us do proprio metodo do mod. O jogo
-// redesenha a mesma celula varias vezes, igual: o resultado fica guardado, com
-// tudo o que o mod recebe na chave (posicao, tipo, o `d` de entrada e o
-// Main.tileFrame do tipo, que o AnimateIndividualTile costuma ler). O mundo em
-// volta nao esta na chave (a tocha olha o bloco de cima): quando o jogo
-// reenquadra tiles, a epoca daquela area (16x16 tiles) sobe, e a entrada vale
-// no maximo 5 s. Uma epoca so para o mundo todo nao serve: a grama e as
-// plantas crescendo reenquadram algum tile quase todo quadro.
-
-struct DrawKey {
-    int32_t x = 0, y = 0, type = 0, tileFrame = 0;
-    TileDrawData in;
-};
-static_assert(sizeof(DrawKey) == 12 * sizeof(int32_t), "DrawKey sem preenchimento (comparada com memcmp)");
-
-struct DrawEpoch {
-    uint32_t world = 0, area = 0;
-    bool operator==(const DrawEpoch& o) const { return world == o.world && area == o.area; }
-};
-
-struct DrawSlot {
-    std::atomic_flag busy = ATOMIC_FLAG_INIT;
-    bool used = false;
-    DrawEpoch epoch;
-    int64_t stamp = 0;
-    DrawKey key;
-    TileDrawData out;
-};
-
-constexpr size_t kDrawCacheSlots = 4096;   // potencia de 2
-constexpr int64_t kDrawCacheTtlNs = 5000000000LL;
-DrawSlot g_drawCache[kDrawCacheSlots];
-
-// A epoca de cada area de 16x16 tiles, por espalhamento (duas areas na mesma
-// posicao so invalidam uma a mais).
-constexpr int kAreaShift = 4;
-constexpr size_t kAreaEpochs = 65536;   // potencia de 2
-std::atomic<uint32_t> g_areaEpoch[kAreaEpochs];
-
-std::atomic<uint32_t>& areaEpochOf(int32_t areaX, int32_t areaY) {
-    uint32_t h = static_cast<uint32_t>(areaX) * 73856093u ^ static_cast<uint32_t>(areaY) * 19349663u;
-    h ^= h >> 16;
-    return g_areaEpoch[h & (kAreaEpochs - 1)];
-}
-
-DrawEpoch drawEpochAt(int32_t x, int32_t y) {
-    return {g_drawEpoch.load(std::memory_order_relaxed),
-            areaEpochOf(x >> kAreaShift, y >> kAreaShift).load(std::memory_order_relaxed)};
-}
-
-/** Os tiles de [x0, x1] x [y0, y1] mudaram; area grande demais vira o mundo todo. */
-void touchDrawArea(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
-    const int32_t ax0 = x0 >> kAreaShift, ax1 = x1 >> kAreaShift;
-    const int32_t ay0 = y0 >> kAreaShift, ay1 = y1 >> kAreaShift;
-    if (ax1 < ax0 || ay1 < ay0) return;
-    if (static_cast<int64_t>(ax1 - ax0 + 1) * (ay1 - ay0 + 1) > 1024) {
-        g_drawEpoch.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
-    for (int32_t ax = ax0; ax <= ax1; ++ax) {
-        for (int32_t ay = ay0; ay <= ay1; ++ay) areaEpochOf(ax, ay).fetch_add(1, std::memory_order_relaxed);
-    }
-}
-
-int64_t coarseNowNs() {
-    timespec ts;
-    clock_gettime(CLOCK_MONOTONIC_COARSE, &ts);
-    return static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
-}
-
-DrawSlot& drawSlotOf(const DrawKey& k) {
-    uint32_t h = static_cast<uint32_t>(k.x) * 73856093u ^ static_cast<uint32_t>(k.y) * 19349663u ^
-                 static_cast<uint32_t>(k.type) * 83492791u ^ static_cast<uint32_t>(k.tileFrame) * 2654435761u ^
-                 static_cast<uint32_t>(k.in.frameX) * 40503u ^ static_cast<uint32_t>(k.in.frameY) * 2246822519u;
-    h ^= h >> 15;
-    return g_drawCache[h & (kDrawCacheSlots - 1)];
-}
-
-/** Outra thread mexendo na mesma posicao: conta como falta (vai ao JS). */
-bool drawCacheGet(const DrawKey& k, DrawEpoch epoch, int64_t now, TileDrawData* out) {
-    DrawSlot& s = drawSlotOf(k);
-    if (s.busy.test_and_set(std::memory_order_acquire)) return false;
-    const bool hit = s.used && s.epoch == epoch && now - s.stamp < kDrawCacheTtlNs &&
-                     std::memcmp(&s.key, &k, sizeof(DrawKey)) == 0;
-    if (hit) *out = s.out;
-    s.busy.clear(std::memory_order_release);
-    return hit;
-}
-
-void drawCachePut(const DrawKey& k, DrawEpoch epoch, int64_t now, const TileDrawData& out) {
-    DrawSlot& s = drawSlotOf(k);
-    if (s.busy.test_and_set(std::memory_order_acquire)) return;
-    s.key = k;
-    s.out = out;
-    s.epoch = epoch;
-    s.stamp = now;
-    s.used = true;
-    s.busy.clear(std::memory_order_release);
-}
-
-void invalidateDrawCache() {
-    g_drawEpoch.fetch_add(1, std::memory_order_relaxed);
-}
-
-// Um bloco mudou (colocado, quebrado, enquadrado, vindo da rede): o vizinho de
-// mod pode desenhar diferente.
-using SquareFrameFn = void (*)(int32_t, int32_t, bool, const MethodInfo*);
-using RangeFrameFn = void (*)(int32_t, int32_t, int32_t, int32_t, const MethodInfo*);
-SquareFrameFn g_origSquareFrame = nullptr;
-RangeFrameFn g_origRangeFrame = nullptr;
-
-// O SquareTileFrame enquadra o 3x3 em volta; mais 1 de folga (a tocha olha o
-// bloco de cima dela, que pode estar fora do 3x3 de quem mudou).
-void hkSquareTileFrame(int32_t i, int32_t j, bool resetFrame, const MethodInfo* m) {
-    g_origSquareFrame(i, j, resetFrame, m);
-    touchDrawArea(i - 2, j - 2, i + 2, j + 2);
-}
-
-void hkRangeFrame(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const MethodInfo* m) {
-    g_origRangeFrame(x0, y0, x1, y1, m);
-    touchDrawArea(x0 - 2, y0 - 2, x1 + 2, y1 + 2);
-}
-
-void applyTileDrawData(int32_t x, int32_t y, uint16_t type, int16_t* frameX,
-                       int16_t* frameY, int32_t* width, int32_t* height, int32_t* top, int32_t* halfBrick,
-                       int32_t* addFrX, int32_t* addFrY, int32_t* effects, bool special) {
+void applyTileDrawData(uint16_t type, int16_t* frameY, int32_t* width, int32_t* height, int32_t* top,
+                       int32_t* addFrY) {
     if (type < kVanillaTileCount) return;
     const size_t i = static_cast<size_t>(type) - kVanillaTileCount;
 
-    const DrawDataHook hook = g_drawDataHook.load(std::memory_order_acquire);
-    const std::atomic<uint8_t>* marks = g_drawDataMarks.load(std::memory_order_acquire);
-    const bool toMod = hook && marks && marks[type].load(std::memory_order_relaxed);
-
-    // O jogo ja põe um deslocamento vertical padrao baseado em Main.tileFrame.
-    // Para tiles de mod, a folha usa AnimationFrameHeight (ou zero quando os
-    // quadros sao horizontais), entao substituimos esse deslocamento.
-    // O quadro tambem vai na chave do cache para AnimateIndividualTile.
     const int frameHeight = i < kMaxAnimated ? g_animHeight[i].load(std::memory_order_relaxed) : 0;
     int32_t tileFrame = 0;
-    if ((frameHeight > 0 || toMod) && g_tileFrameField) {
+    if (frameHeight > 0 && g_tileFrameField) {
         Il2CppArray* frames = readStatic(g_tileFrameField);
         if (frames && type < frames->length) tileFrame = static_cast<const int32_t*>(arrayData(frames))[type];
     }
@@ -710,40 +488,6 @@ void applyTileDrawData(int32_t x, int32_t y, uint16_t type, int16_t* frameX,
         *top = s.yOffset;
         *height = s.heights[row];
     }
-
-    // O SetDrawPositions & cia. do mod, so para os tipos que os sobrescrevem.
-    if (!toMod) return;
-    DrawKey key;
-    key.x = x;
-    key.y = y;
-    key.type = type;
-    key.tileFrame = tileFrame;
-    key.in.frameX = *frameX;
-    key.in.frameY = *frameY;
-    key.in.width = *width;
-    key.in.height = *height;
-    key.in.top = *top;
-    key.in.addFrX = *addFrX;
-    key.in.addFrY = *addFrY;
-    key.in.effects = *effects;
-    // A epoca de antes do JS: se o mundo mudar enquanto ele roda, a entrada ja nasce velha.
-    const DrawEpoch epoch = drawEpochAt(x, y);
-    const int64_t now = coarseNowNs();
-    const std::atomic<uint8_t>* uncached = g_drawDataUncached.load(std::memory_order_acquire);
-    const bool cached = !special && (!uncached || !uncached[type].load(std::memory_order_relaxed));
-    TileDrawData d;
-    if (!cached || !drawCacheGet(key, epoch, now, &d)) {
-        d = key.in;
-        if (hook(x, y, type, &d, special) && cached) drawCachePut(key, epoch, now, d);
-    }
-    *frameX = static_cast<int16_t>(d.frameX);
-    *frameY = static_cast<int16_t>(d.frameY);
-    *width = d.width;
-    *height = d.height;
-    *top = d.top;
-    *addFrX = d.addFrX;
-    *addFrY = d.addFrY;
-    *effects = d.effects;
 }
 
 void hkGetTileDrawData(Il2CppObject* self, int32_t x, int32_t y, void* info, uint16_t type, int16_t* frameX,
@@ -752,7 +496,13 @@ void hkGetTileDrawData(Il2CppObject* self, int32_t x, int32_t y, void* info, uin
                        void* glowColor, const MethodInfo* m) {
     g_origDrawData(self, x, y, info, type, frameX, frameY, width, height, top, halfBrick, addFrX, addFrY, effects, glow, glowRect, glowColor, m);
     noteTreeDrawTile(x, y, type, *frameX, *frameY);
-    applyTileDrawData(x, y, type, frameX, frameY, width, height, top, halfBrick, addFrX, addFrY, effects, false);
+    applyTileDrawData(type, frameY, width, height, top, addFrY);
+    if (hasManagedTileDrawData(type)) {
+        TileDrawData managed{*frameX, *frameY, *width, *height, *top, *addFrX, *addFrY, *effects};
+        managedTileDrawData(x, y, type, &managed, false);
+        *frameX = managed.frameX; *frameY = managed.frameY; *width = managed.width; *height = managed.height;
+        *top = managed.top; *addFrX = managed.addFrX; *addFrY = managed.addFrY; *effects = managed.effects;
+    }
 }
 
 void hkGetSpecialTileDrawData(Il2CppObject* self, int32_t x, int32_t y, void* tile, uint16_t type, int16_t* frameX,
@@ -760,7 +510,13 @@ void hkGetSpecialTileDrawData(Il2CppObject* self, int32_t x, int32_t y, void* ti
                        int32_t* addFrX, int32_t* addFrY, int32_t* effects, Il2CppObject** glow, void* glowRect,
                        void* glowColor, const MethodInfo* m) {
     g_origSpecialDrawData(self, x, y, tile, type, frameX, frameY, width, height, top, halfBrick, addFrX, addFrY, effects, glow, glowRect, glowColor, m);
-    applyTileDrawData(x, y, type, frameX, frameY, width, height, top, halfBrick, addFrX, addFrY, effects, true);
+    applyTileDrawData(type, frameY, width, height, top, addFrY);
+    if (hasManagedTileDrawData(type)) {
+        TileDrawData managed{*frameX, *frameY, *width, *height, *top, *addFrX, *addFrY, *effects};
+        managedTileDrawData(x, y, type, &managed, true);
+        *frameX = managed.frameX; *frameY = managed.frameY; *width = managed.width; *height = managed.height;
+        *top = managed.top; *addFrX = managed.addFrX; *addFrY = managed.addFrY; *effects = managed.effects;
+    }
 }
 
 int invokeInt(Il2CppObject* obj, const char* getter, bool* ok) {
@@ -792,7 +548,6 @@ DrawShape readDrawShape(Il2CppObject* data) {
     if (!ok || exc || !heights || heights->length == 0 || s.rows <= 0) return {};
     const auto* h = static_cast<const int32_t*>(arrayData(heights));
     s.heights.assign(h, h + heights->length);
-    // Menos alturas que linhas (o jogo tolera): a ultima vale para o resto.
     while (static_cast<int>(s.heights.size()) < s.rows) s.heights.push_back(s.heights.back());
     s.ok = true;
     return s;
@@ -809,7 +564,6 @@ void hookDrawData() {
     const MethodInfo* target = nullptr;
     const MethodInfo* special = nullptr;
     void* it = nullptr;
-    // Tres sobrecargas: a de TileDrawInfo e a do DrawTiles (as outras sao de grama e vinhas).
     while (const MethodInfo* m = cls ? a.class_get_methods(cls, &it) : nullptr) {
         if (std::strcmp(a.method_get_name(m), "GetTileDrawData") != 0 || a.method_get_param_count(m) != 16) continue;
         char* name = a.type_get_name(a.method_get_param(m, 2));
@@ -821,23 +575,13 @@ void hookDrawData() {
     }
 
     if (!special || !hook::install(special, hkGetSpecialTileDrawData, &g_origSpecialDrawData))
-        BL_ERROR("tiles de mod: sem hook no GetTileDrawData(Tile); desenho especial indisponivel");
+        BL_ERROR("mod tiles: no hook on GetTileDrawData(Tile); special drawing unavailable");
     if (!target || !hook::install(target, hkGetTileDrawData, &g_origDrawData)) {
-        BL_ERROR("tiles de mod: sem hook no TileDrawing.GetTileDrawData; a ultima linha de um movel de mod sai cortada");
+        BL_ERROR("mod tiles: no hook on TileDrawing.GetTileDrawData; the last row of mod furniture is cut off");
         return;
-    }
-
-    Il2CppClass* worldGen = il2cpp::findClass({"Terraria", "WorldGen", {}});
-    const MethodInfo* square = worldGen ? a.class_get_method_from_name(worldGen, "SquareTileFrame", 3) : nullptr;
-    const MethodInfo* range = worldGen ? a.class_get_method_from_name(worldGen, "RangeFrame", 4) : nullptr;
-    if (!square || !range || !hook::install(square, hkSquareTileFrame, &g_origSquareFrame) ||
-        !hook::install(range, hkRangeFrame, &g_origRangeFrame)) {
-        BL_ERROR("tiles de mod: sem hook no WorldGen.SquareTileFrame/RangeFrame; o desenho de tile de mod "
-                 "pode levar ate 1 s para ver um bloco vizinho mudar");
     }
 }
 
-/** Guarda a forma (_data[tipo]) de cada tile de [first, last] depois do SetStaticDefaults. */
 void keepObjectData(int first, int last) {
     auto& a = il2cpp::api();
     Il2CppObject* list = objectDataList();
@@ -856,38 +600,21 @@ void keepObjectData(int first, int last) {
         g_drawShapes[i] = readDrawShape(obj);
         ++shaped;
     }
-    // O hook serve tambem a animacao (AnimationFrameHeight) de qualquer tile de mod.
     hookDrawData();
     if (shaped) {
-        BL_DEBUG("tiles de mod: %d tile(s) de mod com TileObjectData (moveis/objetos)", shaped);
+        BL_DEBUG("mod tiles: %d mod tile(s) with TileObjectData (furniture/objects)", shaped);
     }
 }
 
-/**
- * O SetStaticDefaults do lote [first, last]. Espera o TileObjectData.Initialize
- * (o newTile, o Style2x2 e o _data so existem depois dele), mas as tabelas
- * crescem ANTES, como sempre: crescidas depois de o jogo preenche-las, o "mais
- * comum" dos tipos novos seria o valor dos moveis do jogo (tileFrameImportant
- * vira true, e o bloco de mod nunca e enquadrado).
- */
 void runStaticDefaults(int first, int last) {
-    if (hasObjectDataField() && !objectDataList()) return;   // a proxima volta tenta de novo
+    if (hasObjectDataField() && !objectDataList()) return;
     padTileObjectData(last + 1);
-    if (TilesInstalledHook hook = g_installedHook.load(std::memory_order_acquire)) {
-        const bool wasLocked = setObjectDataLocked(false);
-        hook(first, last);
-        setObjectDataLocked(wasLocked);
-    }
+    const bool wasLocked = setObjectDataLocked(false);
+    if (TilesInstalledHook hook = g_managedInstalledHook.load(std::memory_order_acquire)) hook(first, last);
+    setObjectDataLocked(wasLocked);
     keepObjectData(first, last);
     g_staticDone.store(true, std::memory_order_release);
 }
-
-// ---- tabelas por instancia ----
-//
-// Player.adjTile (as estacoes de criacao por perto), GUICrafting.oldAdjTile
-// (a copia do menu de criacao) e SceneMetrics._tileCounts (a contagem dos
-// biomas): o construtor cria com 754. Os que ja existem crescem na instalacao;
-// os que nascerem depois, no construtor.
 
 using CtorFn = void (*)(Il2CppObject*, const MethodInfo*);
 CtorFn g_origPlayerCtor = nullptr;
@@ -928,13 +655,13 @@ void growInstances(int size) {
     if (!hooked) {
         hooked = true;
         if (!hook::install(r.playerCtor, hkPlayerCtor, &g_origPlayerCtor)) {
-            BL_ERROR("tiles de mod: sem hook no construtor de Player; jogador novo le fora de adjTile");
+            BL_ERROR("mod tiles: no hook on the Player constructor; a new player reads past adjTile");
         }
         if (!hook::install(r.metricsCtor, hkMetricsCtor, &g_origMetricsCtor)) {
-            BL_ERROR("tiles de mod: sem hook no construtor de SceneMetrics; bioma novo le fora da contagem");
+            BL_ERROR("mod tiles: no hook on the SceneMetrics constructor; a new biome scan reads past the count");
         }
         if (r.craftingCtor && r.oldAdjTile >= 0 && !hook::install(r.craftingCtor, hkCraftingCtor, &g_origCraftingCtor)) {
-            BL_ERROR("tiles de mod: sem hook no construtor de GUICrafting");
+            BL_ERROR("mod tiles: no hook on the GUICrafting constructor");
         }
     }
     int players = 0;
@@ -945,10 +672,6 @@ void growInstances(int size) {
         TypeTables::growInstanceTable(p, r.adjTile, kVanillaTileCount, size, nullptr);
         ++players;
     }
-    // O da camera tambem: sem a camera separada (o normal), get_SceneMetrics
-    // devolve o mesmo do jogador, e o da camera ficava com 754. O ScanTiles faz
-    // _tileCounts[tipo]++ sem conferir o limite: a primeira varredura dele com
-    // um tile de mod por perto escreveria fora do array.
     int metrics = 0;
     for (const MethodInfo* get : {r.sceneMetrics, r.playerSceneMetrics, r.cameraSceneMetrics}) {
         if (Il2CppObject* s = callStatic(get)) {
@@ -960,26 +683,31 @@ void growInstances(int size) {
     if (r.guiActive) il2cpp::api().field_static_get_value(r.guiActive, &gui);
     Il2CppObject* crafting = gui && r.guiCrafting >= 0 ? field<Il2CppObject*>(gui, r.guiCrafting) : nullptr;
     if (crafting) TypeTables::growInstanceTable(crafting, r.oldAdjTile, kVanillaTileCount, size, nullptr);
-    BL_DEBUG("tiles de mod: adjTile em %d jogador(es), contagem de bioma em %d, menu de criacao %s",
-             players, metrics, crafting ? "sim" : "ainda nao existe");
+    BL_DEBUG("mod tiles: adjTile in %d player(s), biome count in %d, crafting menu %s",
+             players, metrics, crafting ? "yes" : "does not exist yet");
 }
 
-} // namespace
+}
 
 void ensureTileDrawHook() {
     hookDrawData();
 }
 
 int registerModTile(ModTileDef def) {
-    std::lock_guard<std::mutex> l(g_mx);
-    for (const Entry& e : g_regs) {
-        if (e.def.mod == def.mod && e.def.name == def.name) return -1;
+    const std::string assetName = def.mod + "/" + def.name;
+    const std::string texture = def.texture;
+    int type;
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        if (!g_regNames.insert(assetName).second) return -1;
+        Entry e;
+        e.def = std::move(def);
+        g_regs.push_back(std::move(e));
+        g_total.store(static_cast<int>(g_regs.size()), std::memory_order_release);
+        type = kVanillaTileCount + static_cast<int>(g_regs.size()) - 1;
     }
-    Entry e;
-    e.def = std::move(def);
-    g_regs.push_back(std::move(e));
-    g_total.store(static_cast<int>(g_regs.size()), std::memory_order_release);
-    return kVanillaTileCount + static_cast<int>(g_regs.size()) - 1;
+    content::prefetchModTexture(texture, assetName);
+    return type;
 }
 
 bool isModTile(int type) {
@@ -1000,7 +728,7 @@ void tickModTiles() {
         if (!g_staticDone.load(std::memory_order_relaxed)) runStaticDefaults(kVanillaTileCount, from - 1);
         g_tables.checkPending(from);
         fixTileMerge(from);
-        if (fixGlowMask(from)) BL_DEBUG("tiles de mod: tileGlowMask dos tipos de mod em -1");
+        if (fixGlowMask(from)) BL_DEBUG("mod tiles: tileGlowMask of the mod types set to -1");
         applyModTileMap(from, false);
         static bool padded = false;
         static int frame = 0;
@@ -1010,20 +738,15 @@ void tickModTiles() {
         return;
     }
     if (!gameReady(from)) return;
-    // Os limites compilados valem para UM total: os mods registram antes da
-    // tela de titulo, entao na pratica ha um lote so.
     if (installed > 0) {
-        BL_ERROR("tiles de mod: %d registrado(s) depois da instalacao; ficam sem tabela", total - installed);
+        BL_ERROR("mod tiles: %d registered after installation; they get no table", total - installed);
         g_failed = true;
         return;
     }
 
     const int to = kVanillaTileCount + total;
-    // O tileMerge nasce no menu, as vezes depois daqui: sem ele o
-    // SetStaticDefaults nao teria onde escrever. O hook primeiro (ele aumenta
-    // o que o jogo refizer), e o jogo monta agora se ainda nao montou.
     if (!hook::install(refs().setupMerge, hkSetupTileMerge, &g_origSetupMerge)) {
-        BL_ERROR("tiles de mod: sem hook no Main.SetupTileMerge; o tileMerge dos mods se perde quando o jogo o refizer");
+        BL_ERROR("mod tiles: no hook on Main.SetupTileMerge; the mods' tileMerge is lost when the game rebuilds it");
     }
     hookAllocate();
     hookMapInitialize();
@@ -1031,16 +754,16 @@ void tickModTiles() {
     const bool mergeMissing = !readStatic(refs().merge);
     const int grown = g_tables.grow(from, to);
     if (grown < 0) {
-        BL_ERROR("tiles de mod: nenhuma tabela de tile achada; tiles de mod desligados");
+        BL_ERROR("mod tiles: no tile table found; mod tiles disabled");
         g_failed = true;
         return;
     }
     g_installed.store(total, std::memory_order_release);
-    BL_DEBUG("tiles de mod: tileMerge na instalacao: %s", mergeMissing ? "ainda nao existe" : "ja existe");
+    BL_DEBUG("mod tiles: tileMerge at installation: %s", mergeMissing ? "does not exist yet" : "ja existe");
     if (mergeMissing) {
         Il2CppObject* exc = nullptr;
         il2cpp::api().runtime_invoke(refs().setupMerge, nullptr, nullptr, &exc);
-        if (exc) BL_ERROR("tiles de mod: Main.SetupTileMerge lancou excecao");
+        if (exc) BL_ERROR("mod tiles: Main.SetupTileMerge threw an exception");
     }
     fixTileMerge(to);
     fixGlowMask(to);
@@ -1053,26 +776,39 @@ void tickModTiles() {
         for (int i = installed; i < total; ++i) {
             Entry& e = g_regs[static_cast<size_t>(i)];
             int w = 0, h = 0;
-            Il2CppObject* asset = content::loadTextureAsset(e.def.texture, nullptr, 0,
+            Il2CppObject* asset = content::modTextureAsset(e.def.texture, nullptr, 0,
                                                             e.def.mod + "/" + e.def.name, &w, &h);
             if (asset) e.asset = il2cpp::api().gchandle_new(asset, false);
             applyTexture(kVanillaTileCount + i, e);
         }
     }
-    BL_INFO("tiles de mod: %d instalado(s) (ids %d..%d), %d tabela(s) aumentadas de %d para %d",
+    BL_INFO("mod tiles: %d installed (ids %d..%d), %d table(s) grown from %d to %d",
             total - installed, from, to - 1, grown, from, to);
     runStaticDefaults(from, to - 1);
 }
 
 bool modTilesSettled() {
     const int total = g_total.load(std::memory_order_acquire);
-    // Sem tiles registrados, tickModTiles nao roda SetStaticDefaults: nao ha lote a esperar.
     return total == 0 || g_failed || (g_installed.load(std::memory_order_relaxed) == total &&
                         g_staticDone.load(std::memory_order_acquire));
 }
 
-void setTilesInstalledHook(TilesInstalledHook hook) {
-    g_installedHook.store(hook, std::memory_order_release);
+void readManagedTileDrawData(void* renderer, int x, int y, int offset, int type, void* data, int* halfBrick) {
+    auto* d = static_cast<TileDrawData*>(data);
+    if (!renderer || !d || !halfBrick || !g_origSpecialDrawData) return;
+    int16_t frameX = d->frameX, frameY = d->frameY;
+    Il2CppObject* glow = nullptr;
+    int32_t rectangle[4]{}; uint32_t color = 0;
+    g_origSpecialDrawData(static_cast<Il2CppObject*>(renderer), x, y, reinterpret_cast<void*>(static_cast<intptr_t>(offset)), type,
+        &frameX, &frameY, &d->width, &d->height, &d->top, halfBrick, &d->addFrX, &d->addFrY, &d->effects, &glow, rectangle, &color, nullptr);
+    d->frameX = frameX; d->frameY = frameY;
+    applyTileDrawData(static_cast<uint16_t>(type), &frameY, &d->width, &d->height, &d->top, &d->addFrY);
+    d->frameX = frameX; d->frameY = frameY;
+    managedTileDrawData(x,y,type,d,true);
+}
+
+void setManagedTilesInstalledHook(TilesInstalledHook hook) {
+    g_managedInstalledHook.store(hook, std::memory_order_release);
 }
 
 int modTileTypeByName(const std::string& mod, const std::string& name) {
@@ -1120,21 +856,4 @@ void setModTileAnimation(int type, int frameHeight) {
     g_animHeight[i].store(frameHeight > 0 ? frameHeight : 0, std::memory_order_relaxed);
 }
 
-void setDrawDataHook(DrawDataHook hook, const std::atomic<uint8_t>* marks, const std::atomic<uint8_t>* uncached) {
-    g_drawDataUncached.store(uncached, std::memory_order_release);
-    g_drawDataMarks.store(marks, std::memory_order_release);
-    g_drawDataHook.store(hook, std::memory_order_release);
-    invalidateDrawCache();
 }
-
-std::vector<ModTileInfo> modTiles() {
-    std::lock_guard<std::mutex> l(g_mx);
-    std::vector<ModTileInfo> out;
-    for (size_t i = 0; i < g_regs.size(); ++i) {
-        const ModTileDef& d = g_regs[i].def;
-        out.push_back({kVanillaTileCount + static_cast<int>(i), d.mod, d.name, d.texture});
-    }
-    return out;
-}
-
-} // namespace bl::runtime

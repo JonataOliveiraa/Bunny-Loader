@@ -3,9 +3,6 @@
 
 namespace bl::graphics {
 
-// As funcoes GL que os efeitos de tela usam, pegas por dlsym da libGLESv2 que
-// a Unity ja carregou. Sem link direto: se faltar alguma (aparelho estranho,
-// tradutor do emulador), os efeitos so ficam desligados.
 #define BL_GL_FUNCS(X) \
     X(GetIntegerv) X(GetBooleanv) X(GetString) X(GetError) X(IsEnabled) X(Enable) X(Disable) \
     X(ColorMask) X(Viewport) X(UseProgram) X(ActiveTexture) X(BindTexture) \
@@ -19,7 +16,12 @@ namespace bl::graphics {
     X(AttachShader) X(LinkProgram) X(GetProgramiv) X(GetProgramInfoLog) \
     X(GetUniformLocation) X(Uniform1i) X(Uniform1f) X(Uniform2f) X(Uniform3f) X(Uniform4f) \
     X(Uniform1fv) X(Uniform2fv) X(Uniform3fv) X(Uniform4fv) \
-    X(DrawArrays) X(DrawElements) X(Clear) X(GenSamplers) X(SamplerParameteri) X(PixelStorei)
+    X(DrawArrays) X(DrawElements) X(Clear) X(GenSamplers) X(SamplerParameteri) X(PixelStorei) \
+    X(GetAttachedShaders) X(GetShaderSource) X(GetUniformfv) X(GetUniformiv) X(GetActiveUniform) \
+    X(GetActiveAttrib) X(GetAttribLocation) X(BindAttribLocation) X(GetUniformBlockIndex) \
+    X(GetActiveUniformBlockiv) X(GetActiveUniformBlockName) X(UniformBlockBinding) \
+    X(UniformMatrix2fv) X(UniformMatrix3fv) X(UniformMatrix4fv) X(Uniform1iv) X(DeleteProgram) X(DetachShader) \
+    X(BlendFunc) X(BlendFuncSeparate) X(BlendEquation) X(BlendEquationSeparate)
 
 struct GlApi {
 #define BL_GL_SLOT(name) decltype(&::gl##name) name = nullptr;
@@ -27,10 +29,9 @@ struct GlApi {
 #undef BL_GL_SLOT
     void* (*eglGetCurrentContext)() = nullptr;
 
-    // Uma vez; depois so devolve o resultado.
     bool load();
 };
 
 GlApi& gl();
 
-} // namespace bl::graphics
+}

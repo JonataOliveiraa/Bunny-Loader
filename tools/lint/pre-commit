@@ -1,0 +1,13 @@
+#!/bin/sh
+root=$(git rev-parse --show-toplevel) || exit 0
+script="$root/tools/lint/layout.py"
+[ -f "$script" ] || exit 0
+
+for py in python python3 py; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c "" >/dev/null 2>&1; then
+    exec "$py" "$script" --staged
+  fi
+done
+
+echo "layout: no Python found, check skipped" >&2
+exit 0

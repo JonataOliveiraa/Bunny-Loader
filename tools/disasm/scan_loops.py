@@ -3,7 +3,7 @@ Acha o fim de laco que anda pelo array em bytes (Count + 32):
     python scan_loops.py 728 729 730
 """
 import pickle, struct, bisect, collections, sys
-SO = r"C:\Scripts\Bunny Loader\refs\libil2cpp.so"
+SO = r"C:\Scripts\Bunny Loader\local\refs\libil2cpp.so"
 methods, meta = pickle.load(open(r"C:\Scripts\Bunny Loader\tools\disasm\script.pkl", "rb"))
 addrs = [a for a, _ in methods]
 data = open(SO, "rb").read()

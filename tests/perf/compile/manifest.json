@@ -1,0 +1,17 @@
+{
+  "uid": "fa27bb25-c01f-4899-b411-c9cb42b08dee",
+  "id": "CompileBench",
+  "name": "Teste: medicao do compilador C#",
+  "version": "1.0.0",
+  "author": "teste",
+  "category": "Utilidade",
+  "summary": "Compila mods C# gerados, do pequeno ao enorme, dentro do jogo (Roslyn).",
+  "description": "Compilar antes com tests/build-cs.sh. Roda no quadro 910 dentro do mundo. Loga 'compile ...'.",
+  "updated": "2026-10-26",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

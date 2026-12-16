@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.game.Eligibility
 
-/** Os idiomas da interface, cada um com o nome na própria língua. */
 val LanguageNames = listOf(
     "pt-BR" to "Português (Brasil)",
     "en" to "English",
@@ -24,10 +23,6 @@ val LanguageNames = listOf(
     "th" to "ไทย",
 )
 
-/**
- * O JOGAR sem poder jogar: diz o porquê (o [status] traz as chaves do texto) e,
- * se o problema é o Terraria, leva à página dele na Play Store.
- */
 @Composable
 fun GameBlockedDialog(status: Eligibility.Status, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -45,16 +40,10 @@ fun GameBlockedDialog(status: Eligibility.Status, onDismiss: () -> Unit) {
     }
 }
 
-/**
- * A primeira abertura do app: a interface já está no idioma do aparelho (ou em
- * inglês, se ele não tiver arquivo) e o jogador confirma ou toca em outro. O
- * toque troca na hora, então o próprio diálogo mostra a língua escolhida.
- */
 @Composable
 fun LanguageConfirmDialog(onConfirm: () -> Unit) {
     val context = LocalContext.current
     val current = UiLocalization.language
-    // Fechar por fora também confirma: a escolha fica gravada, sem o automático.
     val confirm = {
         UiLocalization.select(context, current)
         onConfirm()

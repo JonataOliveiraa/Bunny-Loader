@@ -19,10 +19,8 @@ std::string readString(JNIEnv* env, jobject obj, jclass cls, const char* name) {
     return out;
 }
 
-} // namespace
+}
 
-// O System.loadLibrary("bunny") do NativeBridge entrega a JavaVM aqui: o
-// unico jeito de te-la antes do Android 12 (core/AppJni.cpp).
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     bl::setAppJavaVM(vm);
     return JNI_VERSION_1_6;
@@ -41,7 +39,6 @@ Java_dev_bunnyloader_nativebridge_NativeBridge_init(JNIEnv* env, jobject, jobjec
     c.verboseLog = env->GetBooleanField(cfg, env->GetFieldID(cls, "verboseLog", "Z"));
     c.gameVersion = env->GetLongField(cfg, env->GetFieldID(cls, "gameVersion", "J"));
     c.fastBoot   = env->GetBooleanField(cfg, env->GetFieldID(cls, "fastBoot", "Z"));
-    c.quickJs    = env->GetBooleanField(cfg, env->GetFieldID(cls, "quickJs", "Z"));
     c.dotnetDir  = readString(env, cfg, cls, "dotnetDir");
     c.quickPlayer = readString(env, cfg, cls, "quickPlayer");
     c.quickWorld  = readString(env, cfg, cls, "quickWorld");
@@ -49,6 +46,7 @@ Java_dev_bunnyloader_nativebridge_NativeBridge_init(JNIEnv* env, jobject, jobjec
     c.joinPort    = env->GetIntField(cfg, env->GetFieldID(cls, "joinPort", "I"));
     c.joinPassword = readString(env, cfg, cls, "joinPassword");
     c.joinPlayer  = readString(env, cfg, cls, "joinPlayer");
+    c.gameTexts   = readString(env, cfg, cls, "gameTexts");
 
     auto arr = reinterpret_cast<jobjectArray>(
         env->GetObjectField(cfg, env->GetFieldID(cls, "enabledMods", "[Ljava/lang/String;")));
@@ -68,11 +66,11 @@ Java_dev_bunnyloader_nativebridge_NativeBridge_init(JNIEnv* env, jobject, jobjec
 
     bl::log::setVerbose(c.verboseLog);
     bl::log::open(c.logPath.c_str());
-    BL_INFO("Bunny Loader iniciando, versao do jogo %lld (log %s)", (long long)c.gameVersion,
-            c.verboseLog ? "detalhado" : "resumido; detalhes em Configuracoes > Log detalhado");
+    BL_INFO("Bunny Loader starting, game version %lld (log: %s)", (long long)c.gameVersion,
+            c.verboseLog ? "detailed" : "short; details under Settings > Detailed log");
 
     if (!bl::loader::installWatcher()) {
-        g_lastError = "falha ao instalar o watcher de il2cpp_init";
+        g_lastError = "failed to install the il2cpp_init watcher";
         return JNI_FALSE;
     }
     return JNI_TRUE;

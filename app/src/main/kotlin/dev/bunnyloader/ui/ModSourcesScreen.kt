@@ -112,6 +112,11 @@ fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
                                 }
                             }, Modifier.weight(1f), fontSize = Ts.Tiny)
                         }
+                        if (entry.folder.isNotEmpty()) {
+                            PixelButton(tr("OpenInEditor"), {
+                                if (!busy) localError = if (shell.openInEditor(entry)) null else tr("EditorUnavailable")
+                            }, Modifier.fillMaxWidth(), fontSize = Ts.Tiny)
+                        }
                     }
                 }
             }
@@ -144,6 +149,16 @@ fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
                         }
                     }
                 }, Modifier.fillMaxWidth(), fontSize = Ts.Small)
+                PixelButton(tr("CreateAndOpenInEditor"), {
+                    if (!busy) {
+                        creating = false
+                        shell.createSource(id, name, author, sword, UiLocalization.language, location) { project ->
+                            query = ""
+                            id = ""; name = ""; author = ""; sword = ""
+                            localError = if (shell.openInEditor(project)) null else tr("EditorUnavailable")
+                        }
+                    }
+                }, Modifier.fillMaxWidth(), fontSize = Ts.Small)
             }
         }
     }
@@ -152,7 +167,6 @@ fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
     }
 }
 
-/** Shared by Settings and the sources list. Removes registrations, never source files. */
 @Composable
 fun SourceLocationsSettings(shell: Shell) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->

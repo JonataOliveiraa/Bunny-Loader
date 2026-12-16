@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Cria mundos em sequencia e conta crashes.
-#   trials.sh <pacote> <n> <log>
-# Pre-condicao: o jogo esta na tela "Mundo Novo" (primeira tentativa) com o
-# tamanho ja escolhido. Entre tentativas ele volta a "Selecionar Mundo" e
-# tocamos em Novo.
 D=127.0.0.1:16384
 PKG=$1; N=$2; LOG=$3
 export MSYS_NO_PATHCONV=1

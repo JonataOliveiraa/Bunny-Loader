@@ -149,7 +149,7 @@ def validate_tmod(path: Path) -> tuple[str, list[tuple[str, int | None]]]:
             table = stream
             table_size = path.stat().st_size
         name = safe_name(read_string(table), single=True)
-        read_string(table)  # versão do mod
+        read_string(table)
         count = read_int(table)
         if not 0 < count <= 100000:
             raise ToolError("Quantidade de arquivos inválida no .tmod.")
@@ -224,7 +224,13 @@ def executable(value: Path | None, default: Path) -> Path:
     return path
 
 
+def require_windows() -> None:
+    if os.name != "nt":
+        raise ToolError("Este script usa as versões Windows do SteamCMD e tModUnpacker.")
+
+
 def ensure_steamcmd(cache: Path, supplied: Path | None) -> Path:
+    require_windows()
     exe = executable(supplied, cache / "steamcmd" / "steamcmd.exe")
     if exe.is_file():
         return exe
@@ -244,6 +250,7 @@ def ensure_steamcmd(cache: Path, supplied: Path | None) -> Path:
 
 
 def ensure_unpacker(cache: Path, supplied: Path | None) -> Path:
+    require_windows()
     exe = executable(supplied, cache / "unpacker-1.3" / "tModUnpacker.exe")
     if exe.is_file():
         return exe
@@ -254,7 +261,6 @@ def ensure_unpacker(cache: Path, supplied: Path | None) -> Path:
     if not seven.is_file():
         download(SEVEN_ZIP_URL, seven)
     exe.parent.mkdir(parents=True, exist_ok=True)
-    # Só os dois arquivos necessários da release cujo SHA-256 foi conferido.
     run([str(seven), "x", str(archive), f"-o{exe.parent}", "-y",
          "tModUnpacker.exe", "tModUnpacker.exe.config"], cache / "setup-unpacker.log", 120)
     if not exe.is_file():
@@ -324,13 +330,11 @@ def fetch_mod(item: str, steam: Path, cache: Path, log: Path, timeout: int) -> P
     try:
         text = run(command, log, timeout, cwd=steam.parent)
     except ProcessError as exc:
-        # O bootstrap Windows encerra com 7 após instalar sua própria atualização.
         if exc.code != 7 or not re.search(r"Update complete, launching", exc.text, re.IGNORECASE):
             raise
         log.replace(log.with_name(log.stem + "-bootstrap.log"))
         print("SteamCMD atualizado; continuando o download...", flush=True)
         text = run(command, log, timeout, cwd=steam.parent)
-    # SteamCMD pode retornar zero mesmo quando o download do Workshop falha.
     match = re.search(rf'Success\. Downloaded item {item} to ["\'](.+?)["\']', text)
     if not match:
         raise ToolError(f"Steam não confirmou o download do mod {item}. O item pode estar privado, "
@@ -404,8 +408,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Informe um link/ID ou --local ARQUIVO.tmod.")
     if args.timeout <= 0:
         parser.error("--timeout precisa ser positivo.")
-    if os.name != "nt":
-        parser.error("Este script usa as versões Windows do SteamCMD e tModUnpacker.")
     try:
         items = list(dict.fromkeys(workshop_id(link) for link in args.links))
         local_files = [p.expanduser().resolve() for p in args.local]
@@ -421,7 +423,6 @@ def main(argv: list[str] | None = None) -> int:
         jobs = [(item, None) for item in items] + [(f"local-{p.stem}", p) for p in local_files]
         failed = 0
         for label, local in jobs:
-            # Cada execução preserva os resultados anteriores, inclusive os .tmod originais.
             job = out / safe_name(label, single=True)
             job.mkdir(parents=True, exist_ok=True)
             result = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=job))

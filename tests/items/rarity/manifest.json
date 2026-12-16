@@ -1,0 +1,17 @@
+{
+  "uid": "075b3563-f8d2-4112-8019-7ae291ae8534",
+  "id": "CsRarity",
+  "name": "Teste: ModRarity no C#",
+  "version": "1.0.0",
+  "author": "teste",
+  "category": "Utilidade",
+  "summary": "ModRarity: tipo, RarityColor, GetPrefixedRarity.",
+  "description": "Compilar antes com tests/build-cs.sh items/rarity. No mundo, loga 'csrarity <caso>: ok | FAIL' e 'csrarity END'.",
+  "updated": "2026-10-28",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

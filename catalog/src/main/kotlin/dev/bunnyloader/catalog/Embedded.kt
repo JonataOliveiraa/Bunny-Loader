@@ -3,7 +3,6 @@ package dev.bunnyloader.catalog
 import android.util.Base64
 import java.security.MessageDigest
 
-/** O token e o webhook que o build pôs no BuildConfig, desembaralhados (a mesma máscara do catalog/build.gradle.kts). */
 object Embedded {
     fun token(): String = unmask(BuildConfig.EMBEDDED_TOKEN)
 

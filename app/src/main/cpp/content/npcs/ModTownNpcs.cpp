@@ -5,6 +5,7 @@
 #include "il2cpp/Resolver.h"
 #include "hook/CodePatch.h"
 #include "content/common/ContentAssets.h"
+#include "content/common/ModTextures.h"
 #include "content/common/GameRefs.h"
 #include "content/npcs/ModNpcs.h"
 #include "content/common/TypeTables.h"
@@ -18,36 +19,35 @@ namespace bl::runtime {
 
 namespace {
 
-// O cabecalho de um array IL2CPP: o laco compilado anda em bytes a partir dele.
 constexpr uint32_t kArrayHeader = 32;
+
+constexpr int kVanillaHeads = 81;
 
 struct Head {
     int type;
-    int variant;   // 0 normal, 1 shimmer
+    int variant;
     std::string texture, assetName;
     int slot = -1;
-    uint32_t asset = 0;   // gchandle do Asset<Texture2D>
+    uint32_t asset = 0;
 };
 
 std::mutex g_mx;
 std::vector<Head> g_heads;
-// type -> slot, lido a cada desenho de cabeca: montado na instalacao, so lido depois.
 std::unordered_map<int, int> g_slotOf;
-std::unordered_map<int, int> g_shimmerSlotOf;
 int g_vanillaHeads = 0;
-int g_headTotal = 0;     // NpcHead com as de mod (as que carregaram)
+int g_headTotal = 0;
 bool g_installed = false;
 
 struct Refs {
     bool tried = false, ok = false;
-    FieldInfo* npcHead = nullptr;          // TextureAssets.NpcHead
-    FieldInfo* cannotDraw = nullptr;       // NPCHeadID.Sets.CannotBeDrawnInHousingUI
-    FieldInfo* headOrder = nullptr;        // NPCHeadID.Sets.HeadListOrder
-    FieldInfo* mainInstance = nullptr;     // Main.instance
-    FieldInfo* townManager = nullptr;      // WorldGen.TownManager
-    int32_t whoHoldsHead = -1;             // Main._npcIndexWhoHoldsHeadIndex
-    int32_t hasRoom = -1;                  // TownRoomManager._hasRoom
-    const MethodInfo* headIndex = nullptr; // NPC.TypeToDefaultHeadIndex(int)
+    FieldInfo* npcHead = nullptr;
+    FieldInfo* cannotDraw = nullptr;
+    FieldInfo* headOrder = nullptr;
+    FieldInfo* mainInstance = nullptr;
+    FieldInfo* townManager = nullptr;
+    int32_t whoHoldsHead = -1;
+    int32_t hasRoom = -1;
+    const MethodInfo* headIndex = nullptr;
     Il2CppClass* headSets = nullptr;
 };
 
@@ -75,7 +75,7 @@ Refs& refs() {
     r.ok = r.npcHead && r.cannotDraw && r.headOrder && r.mainInstance && r.townManager &&
            r.whoHoldsHead >= 0 && r.hasRoom >= 0 && r.headIndex;
     if (!r.ok) {
-        BL_ERROR("moradores de mod: refs faltando (NpcHead=%p HeadListOrder=%p TownManager=%p "
+        BL_ERROR("mod town NPCs: references missing (NpcHead=%p HeadListOrder=%p TownManager=%p "
                  "_hasRoom=%d TypeToDefaultHeadIndex=%p)", (void*)r.npcHead, (void*)r.headOrder,
                  (void*)r.townManager, r.hasRoom, (void*)r.headIndex);
     }
@@ -94,22 +94,17 @@ Il2CppObject* readStaticObject(FieldInfo* f) {
     return obj;
 }
 
-// ---- NPC.TypeToDefaultHeadIndex ----
-
 using HeadIndexFn = int32_t (*)(int32_t, const MethodInfo*);
 HeadIndexFn g_origHeadIndex = nullptr;
 
 int32_t hkHeadIndex(int32_t type, const MethodInfo* m) {
     if (type >= kVanillaNpcCount) {
         auto it = g_slotOf.find(type);
-        if (it != g_slotOf.end()) return it->second;
+        return it != g_slotOf.end() ? it->second : 0;
     }
     return g_origHeadIndex(type, m);
 }
 
-// ---- tabelas do tamanho de NPCHeadID.Count ----
-
-/** TextureAssets.NpcHead com as cabecas de mod no fim. */
 bool applyHeads() {
     const Refs& r = refs();
     Il2CppArray* heads = readStatic(r.npcHead);
@@ -130,14 +125,12 @@ bool applyHeads() {
 void growHeadTables(int total) {
     const Refs& r = refs();
     auto& a = il2cpp::api();
-    // Quem nao pode aparecer no menu de casas: false (pode) para as de mod.
     if (Il2CppArray* cannot = readStatic(r.cannotDraw);
         cannot && cannot->length < static_cast<uintptr_t>(total)) {
         if (Il2CppArray* bigger = TypeTables::resizedCopy(cannot, static_cast<uintptr_t>(total))) {
             a.field_static_set_value(r.cannotDraw, bigger);
         }
     }
-    // A ordem do menu de casas: as de mod no fim, uma vez cada.
     if (Il2CppArray* order = readStatic(r.headOrder)) {
         auto* ids = static_cast<int32_t*>(arrayData(order));
         std::vector<int> missing;
@@ -155,26 +148,19 @@ void growHeadTables(int total) {
             }
         }
     }
-    // Main.instance._npcIndexWhoHoldsHeadIndex: qual NPC mostra cada cabeca.
     if (Il2CppObject* main = readStaticObject(r.mainInstance)) {
         TypeTables::growInstanceTable(main, r.whoHoldsHead, g_vanillaHeads, total,
                                       "Main._npcIndexWhoHoldsHeadIndex");
     }
 }
 
-// ---- lacos e alocacoes do tamanho de NPCID.Count ----
-
 struct LoopPatch {
     const char* ns;
     const char* cls;
     const char* method;
-    bool loopEnd;   // true: fim de laco em bytes (697 + 32); false: `mov #697` de um new[]
+    bool loopEnd;
 };
 
-// Conferidos um a um (tools/disasm/scan_loops.py 729 e `mov #0x2b9`): os
-// lacos zeram ou percorrem Main.townNPCCanSpawn; as alocacoes sao bool[697]
-// indexados pelo tipo do morador (TownRoomManager._hasRoom, o
-// nearbyNPCsByType da felicidade).
 constexpr LoopPatch kLoopPatches[] = {
     {"Terraria", "WorldGen", "IsThereASpawnablePrioritizedTownNPC", true},
     {"Terraria", "WorldGen", "IsThereASpawnablePrioritizedTownNPC_Old", true},
@@ -183,25 +169,29 @@ constexpr LoopPatch kLoopPatches[] = {
     {"Terraria.GameContent", "TownRoomManager", ".ctor", false},
 };
 
-} // namespace
+}
 
-void setModNpcHead(int type, int variant, const std::string& texturePath, const std::string& assetName) {
+int setModNpcHead(int type, int variant, const std::string& texturePath, const std::string& assetName) {
     std::lock_guard<std::mutex> l(g_mx);
     for (Head& h : g_heads) {
         if (h.type == type && h.variant == variant) {
             h.texture = texturePath;
             h.assetName = assetName;
-            return;
+            return h.slot;
         }
     }
-    g_heads.push_back({type, variant, texturePath, assetName});
+    Head head{type, variant, texturePath, assetName};
+    head.slot = kVanillaHeads + static_cast<int>(g_heads.size());
+    g_heads.push_back(head);
+    return head.slot;
 }
 
 int modNpcHeadSlot(int type, int variant) {
-    if (!g_installed) return -1;
-    const auto& map = variant == 1 ? g_shimmerSlotOf : g_slotOf;
-    auto it = map.find(type);
-    return it == map.end() ? -1 : it->second;
+    std::lock_guard<std::mutex> l(g_mx);
+    for (const Head& h : g_heads) {
+        if (h.type == type && h.variant == variant) return h.slot;
+    }
+    return -1;
 }
 
 void prepareTownNpcs(int totalTypes) {
@@ -220,10 +210,10 @@ void prepareTownNpcs(int totalTypes) {
                 : patchMovImmediate(m, kVanillaNpcCount, static_cast<uint32_t>(totalTypes));
         }
         if (patched > 0) {
-            BL_DEBUG("moradores de mod: %s.%s: %d troca(s) de %d para %d", p.cls, p.method, patched,
+            BL_DEBUG("mod town NPCs: %s.%s: %d swap(s) from %d to %d", p.cls, p.method, patched,
                      kVanillaNpcCount, totalTypes);
         } else {
-            BL_ERROR("moradores de mod: %s.%s: %d nao achado no codigo; morador de mod fica sem isso",
+            BL_ERROR("mod town NPCs: %s.%s: %d not found in the code; the mod town NPC goes without it",
                      p.cls, p.method, kVanillaNpcCount);
         }
     }
@@ -235,46 +225,42 @@ void installTownNpcs(int totalTypes) {
     if (!r.ok) return;
     g_installed = true;
 
-    // A sala de cada morador (bool[NPCID.Count] no TownRoomManager do mundo).
-    // O construtor ja foi trocado (prepareTownNpcs); o que ja existe cresce aqui.
     if (Il2CppObject* rooms = readStaticObject(r.townManager)) {
         TypeTables::growInstanceTable(rooms, r.hasRoom, kVanillaNpcCount, totalTypes, "TownRoomManager._hasRoom");
     }
 
-    // Ler campo estatico NAO roda o construtor estatico: sem isto as tabelas
-    // de NPCHeadID.Sets estavam nulas aqui, e o jogo as criava depois com o
-    // tamanho de fabrica (a cabeca de mod ficava fora do menu de casas).
     if (il2cpp::api().runtime_class_init && r.headSets) il2cpp::api().runtime_class_init(r.headSets);
     Il2CppArray* heads = readStatic(r.npcHead);
     if (!heads) {
-        BL_ERROR("moradores de mod: TextureAssets.NpcHead nulo; sem cabeca de mod");
+        BL_ERROR("mod town NPCs: TextureAssets.NpcHead is null; no mod heads");
         return;
     }
     std::lock_guard<std::mutex> l(g_mx);
     g_vanillaHeads = static_cast<int>(heads->length);
-    int slot = g_vanillaHeads;
+    if (g_vanillaHeads != kVanillaHeads) {
+        BL_ERROR("town NPC heads: the game has %d heads, expected %d", g_vanillaHeads, kVanillaHeads);
+    }
     for (Head& h : g_heads) {
         int w = 0, hgt = 0;
-        Il2CppObject* asset = content::loadTextureAsset(h.texture, nullptr, 0, h.assetName, &w, &hgt);
+        Il2CppObject* asset = content::modTextureAsset(h.texture, nullptr, 0, h.assetName, &w, &hgt);
         if (!asset) continue;
         h.asset = il2cpp::api().gchandle_new(asset, false);
-        h.slot = slot++;
-        (h.variant == 1 ? g_shimmerSlotOf : g_slotOf)[h.type] = h.slot;
+        if (h.variant == 0) g_slotOf[h.type] = h.slot;
     }
-    g_headTotal = slot;
-    if (g_slotOf.empty() && g_shimmerSlotOf.empty()) return;
-    applyHeads();
-    growHeadTables(slot);
+    g_headTotal = kVanillaHeads + static_cast<int>(g_heads.size());
     if (!hook::install(r.headIndex, hkHeadIndex, &g_origHeadIndex)) {
-        BL_ERROR("moradores de mod: sem hook em NPC.TypeToDefaultHeadIndex; morador de mod sem cabeca");
+        BL_ERROR("mod town NPCs: no hook on NPC.TypeToDefaultHeadIndex; mod town NPCs have no head");
         return;
     }
-    BL_DEBUG("moradores de mod: %zu cabeca(s) em TextureAssets.NpcHead (%d..%d)",
-             g_slotOf.size() + g_shimmerSlotOf.size(), g_vanillaHeads, slot - 1);
+    if (g_heads.empty()) return;
+    applyHeads();
+    growHeadTables(g_headTotal);
+    BL_DEBUG("mod town NPCs: %zu head(s) in TextureAssets.NpcHead (%d..%d)",
+             g_heads.size(), g_vanillaHeads, g_headTotal - 1);
 }
 
 void watchTownNpcs() {
-    if (!g_installed || (g_slotOf.empty() && g_shimmerSlotOf.empty())) return;
+    if (!g_installed || g_heads.empty()) return;
     const Refs& r = refs();
     Il2CppArray* heads = readStatic(r.npcHead);
     const int total = g_headTotal;
@@ -282,13 +268,13 @@ void watchTownNpcs() {
         std::lock_guard<std::mutex> l(g_mx);
         if (heads && heads->length < static_cast<uintptr_t>(total)) {
             applyHeads();
-            BL_DEBUG("moradores de mod: o jogo refez TextureAssets.NpcHead; cabecas de mod devolvidas");
+            BL_DEBUG("mod town NPCs: the game rebuilt TextureAssets.NpcHead; mod heads put back");
         }
-        growHeadTables(total);   // so muda o que o jogo refez
+        growHeadTables(total);
     }
     if (Il2CppObject* rooms = readStaticObject(r.townManager)) {
         TypeTables::growInstanceTable(rooms, r.hasRoom, kVanillaNpcCount, npcTypeCount(), "TownRoomManager._hasRoom");
     }
 }
 
-} // namespace bl::runtime
+}

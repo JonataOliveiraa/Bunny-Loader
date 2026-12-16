@@ -1,0 +1,8 @@
+m1-sync-offer kit=0 hostonly=extra refusal=offering.the.sync expecthost=has.other.mods;.sending wait=150
+m1-client-extra-mod kit=0 clientonly=extra refusal=offering.the.sync expecthost=has.other.mods;.sending wait=150
+m1-sync-off-refused kit=0 hostonly=extra envfile=hostcfg.txt:SyncMods=false refusal=left.the.connection.screen expecthost=refused,.other.mods.[(]missing:.[[]Test:.an.extra.mod wait=150
+m1-textures-refused kit=0 clientonly=graphics/texpack envfile=hostcfg.txt:AllowTextures=false refusal=left.the.connection.screen expecthost=refused.[(]1.texture.pack wait=150
+m1-vanilla-server kit=0 setprop=debug.bl.nowelcome:1 refusal=left.the.connection.screen expecthost=acting.as.a.vanilla.server wait=150
+m1-password-wrong kit=0 "hostrole=host BagTest QA_B1_Sonda secret" "clientrole=client MPCliente 10.0.2.2 7777 wrong" refusal=left.the.connection.screen expectclient=left.the.connection.screen:.mode.[0-9]+.->.31 wait=150
+m1-sync-accept join hostonly=extra clientdisabled=extra select=^m1/(names|mod-list)$ expectclient=accepts.the.mod.sync wait=420
+m1-sync-download join hostonly=hellomod select=^m1/(names|mod-list)$ expectclient=accepts.the.mod.sync wait=600

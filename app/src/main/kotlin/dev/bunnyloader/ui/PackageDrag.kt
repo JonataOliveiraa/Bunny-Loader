@@ -45,22 +45,13 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** Quanto o cartão leva para chegar ao lugar novo. */
 internal const val MOVE_MS = 420
 
-/**
- * A lista começa com um item vazio, de 1 dp. A LazyColumn segura a
- * rolagem pela chave do primeiro item visível: sem ele, ligar o cartão do topo
- * levava a tela junto com o cartão. Fixar a rolagem com `requestScrollToItem`
- * resolvia isso, mas também cancela as animações de posição.
- */
 private const val LIST_HEAD = 1
 private const val HEAD_KEY = "list-head"
 
-/** O índice em `uids` de um item visível (o item vazio do topo dá -1). */
 private val LazyListItemInfo.uidIndex get() = index - LIST_HEAD
 
-/** O item do topo é a âncora, a não ser que a lista esteja rolada para baixo dele. */
 internal fun LazyListState.anchoredAt(uid: String): Boolean =
     layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }?.key == uid
 
@@ -126,7 +117,6 @@ private class PackageDragState(private val list: LazyListState) {
             first.uidIndex == firstAllowed && first.offset - info.viewportStartOffset < top)
         val moreBelow = last != null && (last.uidIndex < lastAllowed ||
             last.uidIndex == lastAllowed && last.offset - info.viewportStartOffset + last.size > bottom)
-        // O cartão pode ocupar as duas bordas; o centro escolhe a direção da rolagem.
         val center = drag.top + drag.height / 2f
         return when {
             center < top + edge && moreAbove && list.canScrollBackward -> -speed * ((top + edge - center) / edge).coerceIn(0f, 1f)
@@ -144,14 +134,6 @@ private class PackageDragState(private val list: LazyListState) {
     fun cancel() { current = null }
 }
 
-/**
- * A prévia só muda a tela; o repositório recebe um movimento ao soltar o dedo.
- *
- * Com `animateMoves`, o cartão que muda de lugar (ligado, desligado, uma
- * seta) desliza até a posição nova. Fica desligado no arraste: ao soltar, os
- * vizinhos já estão no lugar pela prévia, e a animação os puxaria de volta à
- * posição antiga para deslizar de novo.
- */
 @Composable
 internal fun DraggablePackageList(
     state: LazyListState,
@@ -208,7 +190,6 @@ internal fun DraggablePackageList(
                         onDragCancel = { drag.cancel() },
                     )
                 } else Modifier),
-                // O espaço de cima soma o item vazio e o espaçamento depois dele.
                 contentPadding = PaddingValues(start = EdgePad, end = EdgePad, top = 1.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 userScrollEnabled = active == null,
@@ -216,16 +197,11 @@ internal fun DraggablePackageList(
                 item(key = HEAD_KEY, contentType = "head") { Spacer(Modifier.fillMaxWidth().height(1.dp)) }
                 itemsIndexed(uids, key = { _, uid -> uid }, contentType = { _, _ -> "package" }) { index, uid ->
                     val moving = active
-                    // Sempre presa ao cartão, sem fade e, fora dos toques, instantânea
-                    // (snap, não null): sem uma animação valendo, a lista não guarda
-                    // onde cada cartão estava, e no toque seguinte todos entravam
-                    // de baixo da tela como se fossem novos.
                     val place = Modifier.animateItem(
                         fadeInSpec = null,
                         placementSpec = if (animateMoves && moving == null) tween(MOVE_MS, easing = FastOutSlowInEasing) else snap(),
                         fadeOutSpec = null,
                     )
-                    // O cartão tocado passa por cima dos vizinhos, não por baixo.
                     row(index, place.zIndex(if (animateMoves && uid == raisedUid) 1f else 0f).graphicsLayer {
                         alpha = if (uid == moving?.uid) 0f else 1f
                         translationY = moving?.let { packageDragShift(index, it.from, it.to, it.height + gap) } ?: 0f

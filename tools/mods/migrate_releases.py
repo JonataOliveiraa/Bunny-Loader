@@ -55,7 +55,6 @@ def old_mod_releases() -> list[dict]:
         if len(batch) < 100:
             break
         page += 1
-    # A mais antiga primeiro: a lista do repositório novo fica na mesma ordem.
     return sorted(out, key=lambda r: r["created_at"])
 
 

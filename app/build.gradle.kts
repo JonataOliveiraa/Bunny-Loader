@@ -2,36 +2,30 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Properties
 
-// Fase 1 nao precisa da libbunny.so. Desligue o build nativo com
-//   -Pbl.nativeBuild=false   (ou a mesma linha em gradle.properties)
-// para compilar e rodar o launcher sem instalar NDK/CMake.
 val nativeBuild = (project.findProperty("bl.nativeBuild") as String?)?.toBoolean() ?: true
 
-// A fonte do launcher e do menu de cheats é a Andy Bold (Monotype), a mesma do
-// Terraria. Não vai para o Git: fica em src/main/res/font/bunny.ttf, integrada
-// à mão como os binários do jogo. Sem ela, entra a Comic Neue (OFL) de
-// src/fontFallback, com o mesmo nome de recurso.
-// Os mods C# (runtime Mono + a API em src/main/csharp/). Pede o SDK do .NET
-// no PATH (`dotnet`) e baixa o runtime do nuget.org uma vez. Sem eles:
-//   -Pbl.csharp=false
-// e o APK sai sem os mods C# (os JS seguem iguais).
 val csharpEnabled = (project.findProperty("bl.csharp") as String?)?.toBoolean() ?: true
 
-// O app de medicao C# x QuickJS (ver BENCH_TESTS).
 val benchBuild = (project.findProperty("bl.bench") as String?)?.toBoolean() ?: false
+val playBuild = (project.findProperty("bl.play") as String?)?.toBoolean() ?: false
+val baseAssets = layout.buildDirectory.dir(if (playBuild) "generated/blAssetsPlay" else "generated/blAssets")
+val movableAssets: Provider<Directory> =
+    if (playBuild) layout.dir(provider { rootProject.file("play/src/main/assets") }) else baseAssets
+
+val nativeEmbedDir = layout.buildDirectory.dir("generated/nativeEmbed")
+
+val discordSdk = file("libs/discord_partner_sdk.aar")
+val discordAppId = (project.findProperty("bl.discordAppId") as String?)?.trim()?.toLongOrNull() ?: 0L
 
 val hasGameFont = file("src/main/res/font/bunny.ttf").isFile
 val fontDir = file(if (hasGameFont) "src/main/res/font" else "src/fontFallback/res/font")
 
-// A chave do APK de release fica fora do Git: keystore.properties na raiz
-// (storeFile, storePassword, keyAlias, keyPassword; modelo em
-// keystore.properties.example) ou as variáveis BL_RELEASE_STORE_FILE,
-// BL_RELEASE_STORE_PASSWORD, BL_RELEASE_KEY_ALIAS e BL_RELEASE_KEY_PASSWORD.
-// Sem nenhuma, o assembleRelease sai sem assinatura, como antes; com só parte
-// delas, o build para em vez de soltar um APK que não instala.
+val secretsDir = File(System.getenv("BL_SECRETS_DIR") ?: "${System.getProperty("user.home")}/.bunnyloader")
 val releaseKeys: Map<String, String>? = run {
     val props = Properties()
-    val file = rootProject.file("keystore.properties")
+    val file = secretsDir.resolve(if (playBuild) "keystore-play.properties" else "keystore.properties")
+    if (playBuild && !file.isFile) throw GradleException(
+        "upload key missing: run tools/play/init-upload-key.sh")
     if (file.isFile) file.inputStream().use { props.load(it) }
     val keys = mapOf(
         "storeFile" to "BL_RELEASE_STORE_FILE",
@@ -44,15 +38,11 @@ val releaseKeys: Map<String, String>? = run {
         missing.size == keys.size -> null
         missing.isNotEmpty() -> throw GradleException(
             "assinatura de release incompleta: falta ${missing.joinToString()} " +
-                "(keystore.properties ou BL_RELEASE_*)")
+                "(${file.path} ou BL_RELEASE_*)")
         else -> keys.mapValues { it.value!! }
     }
 }
 
-// O Android só atualiza no lugar um APK com versionCode maior ou igual e a
-// mesma assinatura; alguns instaladores (One UI, HyperOS) recusam o igual. O
-// número de commits sobe a cada versão sem ninguém lembrar de mexer nele. Sem
-// git (fonte baixada em zip), fica 1.
 val commitCount: Int = runCatching {
     providers.exec {
         commandLine("git", "rev-list", "--count", "HEAD")
@@ -70,32 +60,25 @@ plugins {
 android {
     namespace = "dev.bunnyloader"
     compileSdk = 34
-    // NDK 26.1 veio incompleto no SDK Manager (sem source.properties); fixa a
-    // versao integra instalada.
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = "com.bunnyloader"
+        applicationId = if (benchBuild) "com.bunnyloader.bench" else "com.bunnyloader.potatolabs"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = if (playBuild) 36 else 34
         versionCode = commitCount
-        versionName = "0.4.0"
+        versionName = "0.5.15"
 
-        // -Pbl.bench=true: o app de medicao (com.bunnyloader.bench), ao lado
-        // do Bunny Loader de verdade. Traz os testes de BENCH_TESTS ligados e
-        // nenhum outro mod; o resultado sai no relatorio de Diagnostico.
         if (benchBuild) {
-            applicationIdSuffix = ".bench"
-            // Cada APK de medicao instala por cima do anterior (a One UI recusa
-            // versionCode igual) e o personagem e o mundo criados la ficam.
             versionCode = (System.currentTimeMillis() / 60_000).toInt()
         }
         manifestPlaceholders["appLabel"] = if (benchBuild) "Bunny Loader Bench" else "@string/app_name"
+        manifestPlaceholders["editorPermission"] =
+            if (playBuild) "com.bunnyloader.potatolabs.play.permission.EDITOR"
+            else "com.bunnyloader.potatolabs.permission.EDITOR"
         buildConfigField("boolean", "BENCH", benchBuild.toString())
+        buildConfigField("long", "DISCORD_APP_ID", "${if (discordSdk.isFile) discordAppId else 0L}L")
 
-        // Só arm64. O runtime do jogo é integrado e existe apenas para
-        // arm64-v8a; permitir armeabi-v7a instalaria o Bunny Loader em
-        // aparelhos onde o jogo nunca poderia subir.
         ndk {
             abiFilters.clear()
             abiFilters += "arm64-v8a"
@@ -104,6 +87,7 @@ android {
             externalNativeBuild {
                 cmake {
                     cppFlags += "-std=c++20"
+                    arguments += "-DBL_EMBED_DIR=${nativeEmbedDir.get().asFile.invariantSeparatorsPath}"
                 }
             }
         }
@@ -120,8 +104,8 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true // VERSION_NAME no BootLog e nas Configurações
-        prefab = true // necessário para consumir o ShadowHook via prefab
+        buildConfig = true
+        prefab = true
     }
 
     compileOptions {
@@ -135,64 +119,30 @@ android {
     sourceSets["main"].java.srcDir("src/main/kotlin")
     if (!hasGameFont) sourceSets["main"].res.srcDir("src/fontFallback/res")
 
-    // Os assets do jogo vão no APK, sempre.
-    //
-    // Eles já moraram num asset pack install-time, para caber no teto de
-    // 200 MB da Play. Não funciona: a Unity 2021.3 deste build localiza
-    // bin/Data abrindo o APK BASE pelo sourceDir e lendo o zip por mmap — é o
-    // mesmo motivo de os assets precisarem de noCompress. Num split de asset
-    // pack ela não olha, e o jogo morre em "Unable to initialize the Unity
-    // Engine". Provado com bundletool: o pack instalou como
-    // split_terraria1456_assets.apk e a Unity não achou nada.
-    //
-    // Como a distribuição é APK pelo GitHub, o teto da Play não se aplica e o
-    // caminho do bundle não tem para que existir.
-    //
-    // -Pbl.uiOnly=true deixa os assets de fora (ver `packaging`): é o modo de
-    // iterar em tela, onde o jogo nem sobe.
     if ((project.findProperty("bl.uiOnly") as String?)?.toBoolean() != true) {
-        sourceSets["main"].assets.srcDir("../terraria1456_assets/src/main/assets")
+        sourceSets["main"].assets.srcDir("../local/game-assets")
     }
 
-    // Os mods de samples/ em BUNDLED_SAMPLES viram o catálogo embutido do launcher. Uma cópia, não
-    // uma segunda fonte: samples/ continua sendo a verdade (o CMake também lê
-    // de lá para embutir o JS na libbunny), e o que o app lista é exatamente o
-    // que o motor carrega.
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/blAssets"))
-    // A libmonosgen e as libs nativas da BCL, tiradas do pacote do NuGet (ver
-    // fetchMonoRuntime, lá embaixo).
+    sourceSets["main"].assets.srcDir(baseAssets)
+    if (playBuild) assetPacks += ":play"
     if (csharpEnabled) sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/monoJniLibs"))
 
     packaging {
         jniLibs {
-            useLegacyPackaging = true // extractNativeLibs=true
+            useLegacyPackaging = true
+            excludes += "**/libc++_shared.so"
 
-            // A outra metade do -Pbl.uiOnly=true: aqui saem as libs do jogo
-            // (os assets saem lá em cima, não entrando no source set). Juntos
-            // são ~225 MB de um APK de ~236 MB e nunca mudam enquanto se mexe
-            // em tela — zipar e instalar isso a cada ajuste de layout é o que
-            // fazia o ciclo levar quase um minuto.
-            //
-            // O launcher funciona inteiro assim; só o JOGAR não sobe. Para
-            // voltar a jogar, refaça sem a flag.
             if ((project.findProperty("bl.uiOnly") as String?)?.toBoolean() == true) {
                 excludes += listOf(
-                    "**/libil2cpp.so", "**/libunity.so",
-                    "**/libmain.so", "**/libc++_shared.so",
+                    "**/libil2cpp.so", "**/libunity.so", "**/libmain.so",
                 )
             }
         }
     }
 
     androidResources {
-        // A Unity abre data.unity3d e resources.resource por mmap. Comprimidos,
-        // ela tem de inflar ~150 MB a cada boot — o APK do próprio jogo guarda
-        // esses dois STORED justamente por isso. É a mesma lista que o Gradle
-        // exportado pela Unity usa.
         noCompress += listOf(
             ".unity3d", ".ress", ".resource", ".obb", ".bundle", ".unityexp",
-            // PNG ja e comprimido: deflatar de novo nao ganha byte e faz o
-            // menu pagar uma inflada por miniatura aberta. Sao ~6800 arquivos.
             ".png",
         )
     }
@@ -200,7 +150,7 @@ android {
     signingConfigs {
         if (releaseKeys != null) {
             create("release") {
-                storeFile = rootProject.file(releaseKeys.getValue("storeFile"))
+                storeFile = secretsDir.resolve(releaseKeys.getValue("storeFile"))
                 storePassword = releaseKeys.getValue("storePassword")
                 keyAlias = releaseKeys.getValue("keyAlias")
                 keyPassword = releaseKeys.getValue("keyPassword")
@@ -209,9 +159,6 @@ android {
     }
 
     buildTypes {
-        // Com a chave oficial configurada, o debug sai com ela também: é o APK
-        // que vai para out/ e para o Release. Sem ela, a chave de debug do PC
-        // (o APK não atualiza por cima do oficial).
         debug {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -225,111 +172,136 @@ android {
 
 }
 
-/** Os mods de samples/ que vêm dentro do APK. */
 val BUNDLED_SAMPLES = listOf("ExampleMod")
 
-/**
- * samples/<Mod>/ -> assets/mods/<Mod>/, antes do merge de assets.
- *
- * Só o ExampleMod vai no APK. Os outros de samples/ são publicados no catálogo
- * online (tools/mods/pack.py + publish.py) e baixados pela aba Explorar.
- */
-/**
- * Os testes que o app de medicao (-Pbl.bench=true) traz embutidos e liga:
- * a medicao C# x QuickJS e o teste dos hooks C#. So o manifesto e content/.
- */
-val BENCH_TESTS = listOf("benchcs", "benchjs", "hookcs", "compilebench")
+val BENCH_TESTS = mapOf("benchcs" to "perf/bench", "hookcs" to "perf/hookcalls", "compilebench" to "perf/compile")
 
-/** Compila os .dll dos testes C# de BENCH_TESTS (tools/tests/<teste>/content/). */
 val buildBenchTests by tasks.registering {
     enabled = benchBuild
     dependsOn("buildBunnyLoaderCs")
     doLast {
-        for (test in listOf("benchcs", "hookcs", "compilebench")) {
-            val csproj = rootProject.file("tools/tests/$test/src").listFiles { f -> f.extension == "csproj" }!!.single()
+        for (test in BENCH_TESTS.values) {
+            val csproj = rootProject.file("tests/$test/src").listFiles { f -> f.extension == "csproj" }!!.single()
             project.exec { commandLine("dotnet", "build", csproj.absolutePath, "-c", "Release", "-nologo", "-v", "q") }
         }
     }
 }
 
 val syncSampleMods by tasks.registering(Sync::class) {
-    from(rootProject.file("samples")) { include(BUNDLED_SAMPLES.map { "$it/**" }) }
+    from(rootProject.file("samples")) {
+        include(BUNDLED_SAMPLES.map { "$it/**" })
+        exclude("**/bin/**", "**/obj/**")
+    }
     if (benchBuild) {
         dependsOn(buildBenchTests)
-        from(rootProject.file("tools/tests")) {
-            include(BENCH_TESTS.flatMap { listOf("$it/manifest.json", "$it/content/**") })
+        for ((name, test) in BENCH_TESTS) {
+            from(rootProject.file("tests/$test")) {
+                include("manifest.json", "content/**")
+                into(name)
+            }
         }
     }
-    into(layout.buildDirectory.dir("generated/blAssets/mods"))
+    into(movableAssets.map { it.dir("mods") })
 }
 
-/**
- * _sprites/{item,npc}/<id>.png -> assets/sprites/, para o menu de cheats.
- *
- * Vem de fora porque nao da para tirar de dentro: o atlas do jogo vive so na
- * GPU (medido — isReadable = 0, e Blit/ReadPixels/GetNativeTexturePtr foram
- * removidos deste binario). Sao 3,9 MB num APK de 184.
- */
 val syncSprites by tasks.registering(Sync::class) {
-    from(rootProject.file("_sprites")) { exclude("README.md") }
-    into(layout.buildDirectory.dir("generated/blAssets/sprites"))
+    from(rootProject.file("local/sprites"))
+    into(movableAssets.map { it.dir("sprites") })
 }
-/**
- * res/font/bunny.ttf -> assets/fonte/, para o menu de cheats.
- *
- * O menu roda de um dex carregado em memoria, sem a classe R do app, entao nao
- * alcanca res/font — e `Resources.getFont` so existe da API 26 para cima,
- * enquanto o app vai ate a 24. Pelos assets funciona em todas.
- */
 val syncFonte by tasks.registering(Sync::class) {
     from(fontDir)
-    into(layout.buildDirectory.dir("generated/blAssets/fonte"))
+    into(baseAssets.map { it.dir("fonte") })
 }
-/**
- * LICENSE.md e THIRD_PARTY_NOTICES.md -> assets/legal/, para a tela de licenças
- * (Config > Sobre). As licenças MIT e BSD das bibliotecas pedem que o aviso vá
- * junto com o binário; a raiz continua sendo o único lugar de editar.
- */
 val syncLegal by tasks.registering(Sync::class) {
     from(rootProject.file("LICENSE.md"), rootProject.file("THIRD_PARTY_NOTICES.md"))
-    into(layout.buildDirectory.dir("generated/blAssets/legal"))
+    into(baseAssets.map { it.dir("legal") })
 }
-// --- Runtime .NET dos mods C# ---
-//
-// O Mono oficial para Android (o mesmo do .NET for Android), do pacote
-// Microsoft.NETCore.App.Runtime.Mono.android-arm64. A versão e o SHA-256 andam
-// juntos: trocar uma sem a outra para o build.
+
+val androidJar = file("${android.sdkDirectory}/platforms/android-${android.compileSdk}/android.jar")
+val d8Jar = android.sdkDirectory.resolve("build-tools").listFiles().orEmpty()
+    .filter { it.resolve("lib/d8.jar").isFile }
+    .maxByOrNull { dir -> dir.name.split('.').fold(0L) { acc, part -> acc * 1000 + (part.toIntOrNull() ?: 0) } }
+    ?.resolve("lib/d8.jar")
+    ?: android.sdkDirectory.resolve("build-tools/${android.buildToolsVersion}/lib/d8.jar")
+val javaBin = File(System.getProperty("java.home"), "bin")
+val cheatBridgeSources = files(
+    fileTree("src/cheatbridge/java"),
+    "src/main/java/bunny/TranslationCatalog.java",
+    "src/main/java/bunny/MenuLocalization.java",
+)
+
+val buildCheatBridgeDex by tasks.registering {
+    val out = layout.buildDirectory.dir("intermediates/cheatbridge")
+    inputs.files(cheatBridgeSources)
+    outputs.dir(out)
+    doLast {
+        val dir = out.get().asFile
+        val classes = dir.resolve("classes")
+        delete(dir)
+        classes.mkdirs()
+        project.exec {
+            commandLine(
+                listOf(
+                    javaBin.resolve("javac").path, "-source", "8", "-target", "8", "-nowarn", "-encoding", "UTF-8",
+                    "-classpath", androidJar.path, "-d", classes.path,
+                ) + cheatBridgeSources.files.map { it.path },
+            )
+        }
+        project.exec {
+            commandLine(
+                listOf(
+                    javaBin.resolve("java").path, "-cp", d8Jar.path, "com.android.tools.r8.D8",
+                    "--release", "--min-api", "24", "--lib", androidJar.path, "--output", dir.path,
+                ) + fileTree(classes).files.map { it.path },
+            )
+        }
+        dir.resolve("classes.dex").renameTo(dir.resolve("cheatbridge.dex"))
+    }
+}
+
+val embedNativeFiles by tasks.registering {
+    dependsOn(buildCheatBridgeDex)
+    val sources = files(fileTree("src/main/embed"), layout.buildDirectory.file("intermediates/cheatbridge/cheatbridge.dex"))
+    inputs.files(sources)
+    outputs.dir(nativeEmbedDir)
+    doLast {
+        val dir = nativeEmbedDir.get().asFile.resolve("embed")
+        delete(dir)
+        dir.mkdirs()
+        for (file in sources.files) {
+            val symbol = "bl_" + file.name.replace('-', '_').replace('.', '_')
+            val bytes = file.readBytes()
+            val text = StringBuilder("#pragma once\n#include <cstddef>\nstatic const unsigned char $symbol[] = {\n")
+            for (row in bytes.asList().chunked(12)) {
+                text.append("    ").append(row.joinToString(" ") { "0x%02x,".format(it) }).append('\n')
+            }
+            text.append("};\nstatic const size_t ${symbol}_len = ${bytes.size};\n")
+            dir.resolve(file.nameWithoutExtension + ".h").writeText(text.toString())
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
+    .configureEach { dependsOn(embedNativeFiles) }
+
 val monoVersion = "10.0.14"
 val monoPackSha256 = "4c33596a1d084cae705933632528834cbcd07526a54ae30d5bf96f556c945204"
 val monoPack = rootProject.layout.buildDirectory.file("mono/$monoVersion/pack.nupkg")
-/** As libs nativas que vão para o nativeLibraryDir. */
 val monoNativeLibs = listOf(
     "libmonosgen-2.0.so", "libSystem.Native.so", "libSystem.Globalization.Native.so",
     "libmono-component-marshal-ilgen.so",
-    // A criptografia do .NET no Android (SHA-1, SHA-256...) passa pelo Java:
-    // esta lib e o .jar com as classes que ela procura (monoCryptoJar). O
-    // compilador dos mods a usa: o selo do build e o SHA-1 de cada referência.
     "libSystem.Security.Cryptography.Native.Android.so",
+    "libSystem.IO.Compression.Native.so",
 )
 val monoCryptoJar = layout.buildDirectory.file("generated/monoCrypto/libSystem.Security.Cryptography.Native.Android.jar")
-/**
- * Os assemblies da BCL que vão no APK (assets/dotnet/, extraídos pelo
- * DotnetRuntime.kt). Só o que a API e um mod comum usam; o pacote tem 19 MB
- * deles.
- */
 val monoManagedLibs = listOf(
     "System.Runtime", "System.Runtime.Extensions", "System.Runtime.InteropServices", "System.Runtime.Loader",
     "System.Runtime.Intrinsics", "System.Collections", "System.Collections.Concurrent", "System.Linq",
     "System.Console", "System.Memory", "System.Threading", "System.Threading.Thread", "System.Private.Uri",
     "System.Text.Encoding.Extensions", "System.Numerics.Vectors", "System.ObjectModel",
-    // As traducoes dos mods (content/Localization/*.json).
     "System.Text.Json", "System.Text.Encodings.Web", "System.IO.Pipelines",
+    "System.ComponentModel.TypeConverter",
 )
-/**
- * O que o compilador dos mods com fontes (BunnyLoader.Compiler + Roslyn) puxa
- * além dos de cima: o fecho das referências do Microsoft.CodeAnalysis*.dll no
- * pacote Mono (~10 MB).
- */
 val monoCompilerLibs = listOf(
     "Microsoft.Win32.Primitives", "System.Collections.Immutable", "System.Collections.NonGeneric",
     "System.Collections.Specialized", "System.ComponentModel", "System.ComponentModel.Primitives",
@@ -344,9 +316,7 @@ val monoCompilerLibs = listOf(
     "System.Text.RegularExpressions", "System.Threading.Channels", "System.Threading.Tasks.Parallel",
     "System.Threading.ThreadPool", "System.Xml.ReaderWriter", "System.Xml.XDocument", "System.Xml.XPath.XDocument",
 )
-/** A BCL que vai no APK. */
 val monoShippedLibs = (monoManagedLibs + monoCompilerLibs).distinct()
-/** O compilador e o Roslyn, que o build da API copia para csharp/BunnyLoader. */
 val compilerAssemblies = listOf("BunnyLoader.Compiler", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp")
 
 fun sha256(file: File): String =
@@ -372,8 +342,6 @@ val fetchMonoRuntime by tasks.registering {
 
 val syncMonoJniLibs by tasks.registering(Sync::class) {
     dependsOn(fetchMonoRuntime)
-    // O include vem de um zipTree preguiçoso: sem isto, trocar a lista não
-    // refazia a cópia.
     inputs.property("libs", monoNativeLibs)
     from(monoPack.map { zipTree(it) }) {
         include(monoNativeLibs.map { "runtimes/android-arm64/native/$it" })
@@ -393,18 +361,14 @@ val syncMonoCryptoJar by tasks.registering(Sync::class) {
     into(monoCryptoJar.map { it.asFile.parentFile })
 }
 
-/**
- * A API C# (src/main/csharp/BunnyLoader), compilada pelo SDK do .NET. O
- * proprio build dela roda o ProxyGen, que gera as proxies do jogo a partir de
- * refs/DummyDll (o dump local, ver refs/README.md).
- */
 val buildBunnyLoaderCs by tasks.registering(Exec::class) {
-    val source = file("src/main/csharp/BunnyLoader")
+    val source = rootProject.file("csharp/BunnyLoader")
     val out = layout.buildDirectory.dir("csharp/BunnyLoader")
     inputs.files(fileTree(source) { exclude("bin/**", "obj/**") })
-    inputs.files(fileTree(file("src/main/csharp/ProxyGen")) { exclude("bin/**", "obj/**") })
-    inputs.files(fileTree(file("src/main/csharp/BunnyLoader.Compiler")) { exclude("bin/**", "obj/**") })
-    inputs.files(rootProject.file("refs/DummyDll/Assembly-CSharp.dll"))
+    inputs.files(fileTree(rootProject.file("csharp/ProxyGen")) { exclude("bin/**", "obj/**") })
+    inputs.files(fileTree(rootProject.file("csharp/BunnyLoader.Compiler")) { exclude("bin/**", "obj/**") })
+    inputs.files(rootProject.file("csharp/Directory.Build.props"))
+    inputs.files(rootProject.file("local/refs/DummyDll/Assembly-CSharp.dll"))
     outputs.dir(out)
     commandLine(
         "dotnet", "build", File(source, "BunnyLoader.csproj").absolutePath,
@@ -412,10 +376,6 @@ val buildBunnyLoaderCs by tasks.registering(Exec::class) {
     )
 }
 
-/**
- * O references.txt: contra o que um mod com fontes compila (a base do .NET
- * que vai no APK e a API). O mesmo no app, no catálogo e no PC.
- */
 val writeDotnetReferences by tasks.registering {
     val out = layout.buildDirectory.file("generated/dotnetReferences/references.txt")
     val names = listOf("System.Private.CoreLib.dll") + monoShippedLibs.map { "$it.dll" } + "BunnyLoader.dll"
@@ -428,14 +388,25 @@ val writeDotnetReferences by tasks.registering {
     }
 }
 
+val writeAotKey by tasks.registering {
+    dependsOn(buildBunnyLoaderCs)
+    val api = layout.buildDirectory.file("csharp/BunnyLoader/BunnyLoader.dll")
+    val out = layout.buildDirectory.file("generated/dotnetAotKey/aot-key.txt")
+    inputs.file(api)
+    inputs.property("mono", monoVersion)
+    outputs.file(out)
+    doLast {
+        val key = sha256(api.get().asFile).take(16) + "-" + monoVersion
+        out.get().asFile.apply { parentFile.mkdirs() }.writeText(key + "\n")
+    }
+}
+
 val syncDotnetAssets by tasks.registering(Sync::class) {
-    dependsOn(fetchMonoRuntime, buildBunnyLoaderCs, writeDotnetReferences)
+    dependsOn(fetchMonoRuntime, buildBunnyLoaderCs, writeDotnetReferences, writeAotKey)
     inputs.property("libs", monoShippedLibs)
     from(monoPack.map { zipTree(it) }) {
         include("runtimes/android-arm64/native/System.Private.CoreLib.dll")
         include(monoShippedLibs.map { "runtimes/android-arm64/lib/net10.0/$it.dll" })
-        // O app de medicao leva a biblioteca inteira: o compilador do C#
-        // (tools/tests/compilebench) puxa dezenas delas.
         if (benchBuild) include("runtimes/android-arm64/lib/net10.0/*.dll")
         include("THIRD-PARTY-NOTICES.TXT")
         eachFile { path = name }
@@ -445,8 +416,9 @@ val syncDotnetAssets by tasks.registering(Sync::class) {
         include(compilerAssemblies.map { "$it.dll" })
     }
     from(writeDotnetReferences)
+    from(writeAotKey)
     includeEmptyDirs = false
-    into(layout.buildDirectory.dir("generated/blAssets/dotnet"))
+    into(movableAssets.map { it.dir("dotnet") })
 }
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
@@ -457,6 +429,12 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
 if (csharpEnabled) {
     tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
         .configureEach { dependsOn(syncMonoJniLibs) }
+}
+if (playBuild) {
+    project(":play").tasks.configureEach {
+        dependsOn(syncSampleMods, syncSprites)
+        if (csharpEnabled) dependsOn(syncDotnetAssets)
+    }
 }
 
 dependencies {
@@ -469,18 +447,13 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
-    // Unity Android Player 2021.3.56f2 (il2cpp/Release) — hospedamos o jogo no
-    // nosso processo e precisamos de uma UnityPlayer LIMPA; a do APK do Terraria
-    // vem com as strings cifradas pelo PairIP. Ver app/libs/README.md.
-    // O jar é da Unity e fica fora do Git. Sem ele o app compila (a UnityPlayer
-    // é carregada por reflection), mas o jogo não sobe, como sem os .so do jogo.
     val unityClasses = file("libs/unity-classes.jar")
     if (unityClasses.isFile) implementation(files(unityClasses))
 
+    if (discordSdk.isFile) implementation(files(discordSdk))
+
     if (csharpEnabled) implementation(files(monoCryptoJar).builtBy(syncMonoCryptoJar))
 
-    // Hooking nativo (ARM32/ARM64). Consumido via prefab.
-    // Confirme a versão mais recente em Maven Central.
     if (nativeBuild) {
         implementation("com.bytedance.android:shadowhook:1.0.10")
     }

@@ -1,6 +1,3 @@
-# Copiado pelo tools/mods/publish.py para .github/workflows/ do repositório de
-# mods. Soma os downloads das Releases de cada mod (download_stats.py) e grava
-# stats.json, que o app lê para Populares. Commit só quando um número muda.
 name: Download stats
 
 on:
@@ -18,7 +15,6 @@ jobs:
   stats:
     runs-on: ubuntu-latest
     steps:
-      # Só o que o script lê: o repositório guarda as vitrines e os ports.
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -37,7 +33,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add stats.json
           git commit -m "Downloads"
-          # Uma publicação pode ter entrado no meio: refaz por cima e tenta de novo.
           for attempt in 1 2 3; do
             git push && exit 0
             git pull --rebase

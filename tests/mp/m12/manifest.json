@@ -1,0 +1,17 @@
+{
+  "uid": "aa576b7d-f3ef-4b00-b1db-2a3c172f272e",
+  "id": "CsMpM12",
+  "name": "Test: netMode 3 on the phone host (M12)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "netMode 3 on the phone host (M12)",
+  "description": "Multiplayer test pack built on tests/mp/kit; run by tests/mp/mp.py.",
+  "updated": "2026-11-27",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

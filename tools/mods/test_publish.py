@@ -75,7 +75,6 @@ class PackageTests(unittest.TestCase):
     def valid_bytes(self):
         package = self.package(['content/main.js'])
         package.zip.close()
-        # Texto com \n em entrada sem compressão: o caso que a conversão estraga.
         with zipfile.ZipFile(self.path, 'a', zipfile.ZIP_STORED) as archive:
             archive.writestr('description.md', '# Mod\n\nlinha 1\nlinha 2\n' * 20)
         return self.path.read_bytes()
@@ -194,7 +193,8 @@ class CatalogGitTests(unittest.TestCase):
         (self.local / 'local.txt').write_text('Pending publication\n', encoding='utf-8')
         local_head = self.record(self.local, 'Pending publication')
         self.advance_remote()
-        with patch.object(publish, 'Package') as package, patch.object(publish, 'release_for') as release:
+        with patch.object(publish, 'Package') as package, patch.object(publish, 'release_for') as release, \
+                patch.object(publish.csharp_build, 'prepare'):
             package.return_value.uid = '12345678-1234-1234-1234-123456789abc'
             with self.assertRaisesRegex(publish.Fail, 'sincronizar o catálogo'):
                 publish.publish([self.root / 'package.bl'], dry=False)

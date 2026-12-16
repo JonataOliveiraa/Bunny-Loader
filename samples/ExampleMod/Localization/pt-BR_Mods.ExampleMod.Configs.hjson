@@ -1,0 +1,544 @@
+ExampleModConfig: {
+	DisplayName: Config. do Example Mod
+
+	ExampleWingsToggle: {
+		Label: Asas de Exemplo
+		Tooltip: Liga ou desliga o item ExampleWings
+	}
+
+	WeaponWithGrowingDamageToggle: {
+		Label: Arma com dano crescente
+		Tooltip: ""
+	}
+
+	WingSlotLoadoutSupportToggle: {
+		Label: Equipamentos no espaço de asas
+		Tooltip: Desligue para usar as mesmas asas em todos os equipamentos!
+	}
+
+	Headers: {
+		Items: Itens
+		Other: Outros
+	}
+}
+
+ModConfigShowcaseRanges: {
+	DisplayName: "Vitrine B: Faixas"
+}
+
+ModConfigShowcaseMisc: {
+	DisplayName: "Vitrine E: Diversos"
+
+	Headers: {
+		Colors: Cores
+		EnumOptions: Opções de enum
+	}
+
+	hsl.Label: Cor HSL
+}
+
+SampleEnum: {
+	Weird.Label: Esquisito
+	Odd.Label: Estranho
+	Strange.Label: Incomum
+	Peculiar.Label: Muito peculiar
+}
+
+ModConfigShowcaseAcceptClientChanges: {
+	RejectChangesDaytime: Só Muda à Noite não pode ser alterado durante o dia.
+	DisplayName: "Vitrine H: AcceptClientChanges"
+	OnlyChangeableDuringNight.Label: Só Muda à Noite
+	SomeNumber.Label: Um Número
+}
+
+Common: {
+	LocalizedLabel: Este rótulo vem dos arquivos de tradução: {$Mods.ExampleMod.Common.PaperAirplane}
+	LocalizedTooltip: Esta dica vem dos arquivos de tradução.
+	LocalizedHeader: Cabeçalhos ajudam a organizar
+	LocalizedLabelDynamic: Rótulo Traduzido Dinâmico
+	InterpolatedLabel: Item: [i:{0}]. Número: {1} {^1:alteração;alterações}. Texto: {2}. Texto Traduzido: {3}.
+	InterpolatedTooltip: "[c/{1}:Use to disable the] [c/{2}:{0}] [c/{1}:feature]"
+}
+
+ModConfigShowcaseAccessibility: {
+	DisplayName: Vitrine F: Acessibilidade
+
+	Public: {
+		Label: Público
+		Tooltip: ""
+	}
+
+	pair: {
+		Label: par
+		Tooltip: ""
+	}
+
+	Getter: {
+		Label: Getter
+		Tooltip: ""
+	}
+
+	AutoProperty: {
+		Label: Propriedade Automática
+		Tooltip: ""
+	}
+
+	Property: {
+		Label: Propriedade
+		Tooltip: ""
+	}
+
+	PresetA: {
+		Label: Predefinição A
+		Tooltip: ""
+	}
+
+	PresetB: {
+		Label: Predefinição B
+		Tooltip: ""
+	}
+
+	Data1: {
+		Label: Dados1
+		Tooltip: ""
+	}
+
+	Data2: {
+		Label: Dados2
+		Tooltip: ""
+	}
+
+	IgnoreWithLabelGetter: {
+		Label: Ignorar com Getter de Rótulo
+		Tooltip: ""
+	}
+}
+
+ModConfigShowcaseDataTypes: {
+	DisplayName: Vitrine A: Tipos de dados
+
+	SomeBool: {
+		Label: Algum Bool
+		Tooltip: ""
+	}
+
+	SomeInt: {
+		Label: Algum Int
+		Tooltip: ""
+	}
+
+	SomeFloat: {
+		Label: Algum Float
+		Tooltip: ""
+	}
+
+	SomeString: {
+		Label: Algum String
+		Tooltip: ""
+	}
+
+	SomeEnum: {
+		Label: Algum Enum
+		Tooltip: ""
+	}
+
+	SomeByte: {
+		Label: Algum Byte
+		Tooltip: ""
+	}
+
+	SomeUInt: {
+		Label: Algum UInt
+		Tooltip: ""
+	}
+
+	SomeLong: {
+		Label: Algum Long
+		Tooltip: ""
+	}
+
+	SomeULong: {
+		Label: Algum ULong
+		Tooltip: ""
+	}
+
+	SomeColor: {
+		Label: Algum Color
+		Tooltip: ""
+	}
+
+	SomeVector2: {
+		Label: Algum Vector2
+		Tooltip: ""
+	}
+
+	SomePoint: {
+		Label: Algum Point
+		Tooltip: ""
+	}
+
+	SomeArray: {
+		Label: Algum Array
+		Tooltip: ""
+	}
+
+	SomeList: {
+		Label: Algum List
+		Tooltip: ""
+	}
+
+	SomeDictionary: {
+		Label: Algum Dicionário
+		Tooltip: ""
+	}
+
+	SomeSet: {
+		Label: Algum Set
+		Tooltip: ""
+	}
+
+	SomeClassA: {
+		Label: Algum Class A
+		Tooltip: ""
+	}
+
+	itemDefinitionExample: {
+		Label: ItemDefinition Exemplo
+		Tooltip: ""
+	}
+
+	npcDefinitionExample: {
+		Label: NPCDefinition Exemplo
+		Tooltip: ""
+	}
+
+	projectileDefinitionExample: {
+		Label: ProjectileDefinition Exemplo
+		Tooltip: ""
+	}
+
+	CustomKey: {
+		Label: Tecla Personalizada
+		Tooltip: ""
+	}
+
+	prefixDefinitionDictionaryExample: {
+		Label: PrefixDefinition Dicionário Exemplo
+		Tooltip: ""
+	}
+
+	buffDefinitionExample: {
+		Label: BuffDefinition Exemplo
+		Tooltip: ""
+	}
+
+	tileDefinitionExample: {
+		Label: TileDefinition Exemplo
+		Tooltip: ""
+	}
+
+	wallDefinitionExample: {
+		Label: WallDefinition Exemplo
+		Tooltip: ""
+	}
+}
+
+ModConfigShowcaseDefaultValues: {
+	DisplayName: Vitrine D: Valores padrão
+
+	SimpleDefaultInt: {
+		Label: Simple Padrão Int
+		Tooltip: ""
+	}
+
+	SomeColor: {
+		Label: Algum Color
+		Tooltip: ""
+	}
+
+	SomeVector2: {
+		Label: Algum Vector2
+		Tooltip: ""
+	}
+
+	EnumExample2: {
+		Label: Enum Exemplo2
+		Tooltip: ""
+	}
+
+	ArrayOfString: {
+		Label: Vetor de String
+		Tooltip: ""
+	}
+
+	FavoritePokemon: {
+		Label: Pokémon favorito
+		Tooltip: ""
+	}
+
+	ListOfInts: {
+		Label: Lista de Ints
+		Tooltip: ""
+	}
+
+	ListOfVector2: {
+		Label: Lista de Vector2
+		Tooltip: ""
+	}
+
+	ListOfItemDefinition: {
+		Label: Lista de Item Definition
+		Tooltip: ""
+	}
+
+	DictionaryDefaults: {
+		Label: Dicionário Padrãos
+		Tooltip: ""
+	}
+
+	DictionaryDefaults2: {
+		Label: Dicionário Padrãos2
+		Tooltip: ""
+	}
+
+	EnumExample1: {
+		Label: Enum Exemplo1
+		Tooltip: ""
+	}
+}
+
+ModConfigShowcaseLabels: {
+	DisplayName: Vitrine C: Rótulos
+
+	SomeFloat: {
+		Label: Este é um float
+		Tooltip: Este texto aparece ao passar o dedo
+	}
+
+	LocalizedLabel.Label: Rótulo Traduzido
+
+	pairExample: {
+		Label: Pair Exemplo
+		Tooltip: ""
+	}
+
+	ListOfPair: {
+		Label: Lista de Pair
+		Tooltip: ""
+	}
+
+	TypicalHeader: {
+		Label: Typical Cabeçalho
+		Tooltip: ""
+	}
+
+	LocalizedHeader: {
+		Label: Localized Cabeçalho
+		Tooltip: ""
+	}
+
+	CoolHeader: {
+		Label: Cool Cabeçalho
+		Tooltip: ""
+	}
+
+	simpleDataExample2: {
+		Label: SimpleData com Cor Sobrescrita
+		Tooltip: ""
+	}
+
+	LocalizedLabelDynamic.Tooltip: ""
+
+	Headers: {
+		HeaderIdentifier: Seção de Cabeçalhos
+		ChatTagExample: "[i:19][c/00FF00:Green Text][i:ExampleMod/ExampleItem]"
+	}
+
+	StringFormatting: {
+		Label: Porcentagem: {0:p2}, Núm.: {1:N0}, Preenchimento: {2,4:D4}, Precisão: {3:0.000}
+		Tooltip: ""
+	}
+}
+
+ModConfigShowcaseSubpages: {
+	DisplayName: Vitrine E: Subpáginas
+
+	gradient: {
+		Label: degradê
+		Tooltip: ""
+	}
+
+	subConfigExample: {
+		Label: Sub Config Exemplo - Click me
+		Tooltip: ""
+	}
+
+	DictionaryofSubConfigExample: {
+		Label: Dicionárioof Sub Config Exemplo
+		Tooltip: ""
+	}
+
+	SeparateListOfPairs: {
+		Label: Subpage Lista de Pairs
+		Tooltip: ""
+	}
+
+	pair: {
+		Label: Par Especial
+		Tooltip: ""
+	}
+
+	Headers.SeparatePageExamples: Exemplos de Página Separada
+}
+
+Pair: {
+	Tooltip: Par é uma classe simples com um bool e um int
+
+	enabled: {
+		Label: ativado
+		Tooltip: ""
+	}
+
+	boost: {
+		Label: impulso
+		Tooltip: ""
+	}
+}
+
+SimpleData: {
+	Tooltip: ""
+
+	Headers: {
+		FirstHeader: Incrível
+		SecondHeader: Ativado
+	}
+
+	boost: {
+		Label: impulso
+		Tooltip: ""
+	}
+
+	percent: {
+		Label: porcentagem
+		Tooltip: ""
+	}
+
+	enabled: {
+		Label: ativado
+		Tooltip: ""
+	}
+
+	FavoritePokemon: {
+		Label: Pokémon favorito
+		Tooltip: ""
+	}
+}
+
+Gradient: {
+	Tooltip: Representa um degradê de uma cor para outra
+
+	start: {
+		Label: início
+		Tooltip: A cor em que o degradê começa
+	}
+
+	end: {
+		Label: fim
+		Tooltip: A cor em que o degradê termina
+	}
+}
+
+ComplexData: {
+	Tooltip: ""
+
+	ListOfInts: {
+		Label: Lista de Inteiros
+		Tooltip: ""
+	}
+
+	nestedSimple: {
+		Label: Simples Aninhado
+		Tooltip: ""
+	}
+
+	IncrementalFloat: {
+		Label: Float Incremental
+		Tooltip: ""
+	}
+}
+
+SubConfigExample: {
+	Tooltip: ""
+
+	boost: {
+		Label: impulso
+		Tooltip: ""
+	}
+
+	percent: {
+		Label: porcentagem
+		Tooltip: ""
+	}
+
+	enabled: {
+		Label: ativado
+		Tooltip: ""
+	}
+
+	SubA: {
+		Label: Sub A
+		Tooltip: ""
+	}
+
+	SubB: {
+		Label: Ainda Mais Sub
+		Tooltip: ""
+	}
+}
+
+SubSubConfigExample: {
+	Tooltip: ""
+
+	whoa: {
+		Label: uau
+		Tooltip: ""
+	}
+}
+
+Corner: {
+	Tooltip: Posição da Âncora
+
+	TopLeft: {
+		Label: Superior Esquerdo
+		Tooltip: ""
+	}
+
+	TopRight: {
+		Label: Superior Direito
+		Tooltip: ""
+	}
+
+	BottomLeft: {
+		Label: Inferior Esquerdo
+		Tooltip: ""
+	}
+
+	BottomRight: {
+		Label: Inferior Direito
+		Tooltip: ""
+	}
+}
+
+ClassUsedAsKey: {
+	Tooltip: ""
+
+	SomeBool: {
+		Label: Algum Bool
+		Tooltip: ""
+	}
+
+	SomeNumber: {
+		Label: Algum Number
+		Tooltip: ""
+	}
+}

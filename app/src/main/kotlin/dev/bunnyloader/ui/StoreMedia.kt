@@ -4,7 +4,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import dev.bunnyloader.mods.Catalog
 
-/** One observable cell per uid: changing a photo cannot invalidate other mods. */
 internal class StoreMedia {
     private val cells = mutableMapOf<String, MutableState<Catalog.Entry?>>()
 
@@ -19,7 +18,6 @@ internal class StoreMedia {
 
     fun publish(entry: Catalog.Entry) {
         val state = cell(entry.uid)
-        // A text/photo arrival matters even if icon/banner paths did not change.
         state.value = entry.copy(mediaRevision = (state.value?.mediaRevision ?: 0) + 1)
     }
 }

@@ -1,6 +1,7 @@
 package dev.bunnyloader.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -39,11 +40,6 @@ import dev.bunnyloader.mods.formatCount
 import dev.bunnyloader.mods.formatSize
 import kotlinx.coroutines.withContext
 
-/**
- * A categoria é do pacote; o app só escolhe a cor e um ícone de reserva. As
- * cores ficam na família azul da paleta, só variando o tom: a etiqueta separa
- * uma categoria da outra sem trazer uma segunda paleta para a tela.
- */
 fun categoryColor(category: String): Color = when (category) {
     "Textura" -> Bl.TitleFill
     "Armas" -> Color(0xFF5B4FA8)
@@ -59,10 +55,6 @@ fun categoryIcon(category: String): Int = when (category) {
     else -> R.drawable.ic_config
 }
 
-/**
- * Pede arquivos da vitrine de um mod online (Shell.requestRemoteFiles). Quem
- * desenha ícone e capa pede o que falta na hora em que aparece na tela.
- */
 val LocalRemoteFiles = androidx.compose.runtime.staticCompositionLocalOf<(String, List<String>) -> Unit> {
     { _, _ -> }
 }
@@ -87,15 +79,13 @@ fun ModIcon(entry: Catalog.Entry, catalog: Catalog, size: androidx.compose.ui.un
         val request = LocalRemoteFiles.current
         LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(Catalog.ICON)) }
     }
-    // Lido uma vez por ícone, não a cada recomposição: agora pode ser arquivo.
-    // Um icon.gif que não dá para animar (grande demais, quebrado) cede ao
-    // icon.png ao lado; sem ele, o primeiro quadro, se o Android ler.
-    val still = produceState<ImageBitmap?>(
-        null,
+    val still = produceState(
+        path?.takeIf { !animated }?.let(catalog::cachedIconBitmap),
         path, gif?.done, revision,
     ) {
         value = when {
             path == null || (animated && gif?.done != true) || gif?.animation != null -> null
+            !animated && catalog.cachedIconBitmap(path) != null -> catalog.cachedIconBitmap(path)
             else -> withContext(MediaDispatcher) {
                 if (animated) catalog.loadIconBitmap(path.dropLast(4) + ".png") ?: catalog.loadIconBitmap(path)
                 else catalog.loadIconBitmap(path)
@@ -107,8 +97,6 @@ fun ModIcon(entry: Catalog.Entry, catalog: Catalog, size: androidx.compose.ui.un
             gif?.animation != null -> PictureFrames(gif.animation, Modifier.fillMaxSize(), PictureFit.Crop)
             still != null -> Image(still, null, filterQuality = FilterQuality.None,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            // O GIF ainda montando: a moldura vazia, não o ícone da categoria
-            // piscando antes do animado.
             animated && gif?.done != true -> Unit
             else -> PixelIcon(categoryIcon(entry.manifest.category), size - 8.dp)
         }
@@ -117,7 +105,6 @@ fun ModIcon(entry: Catalog.Entry, catalog: Catalog, size: androidx.compose.ui.un
 
 private class IconLoad(val animation: IconAnimation?, val done: Boolean)
 
-/** Os quadros do GIF: do cache na hora, ou montados fora da thread da interface. */
 @Composable
 private fun rememberIconAnimation(catalog: Catalog, path: String, version: String): IconLoad {
     val load by produceState(IconLoad(null, false), path, version) {
@@ -127,40 +114,41 @@ private fun rememberIconAnimation(catalog: Catalog, path: String, version: Strin
     return load
 }
 
-/**
- * Capa do mod: a `banner.png` do pacote, montada com texturas do jogo
- * (tools/mod-art.py para os nossos). Cortada para caber, nunca esticada, e sem
- * filtro — o pixel da arte continua quadrado.
- *
- * Pacote sem capa (um importado, por exemplo) mostra um trecho do cenário do
- * launcher, escolhido pelo id: a ficha de um mod é sempre a mesma, e é
- * imagem do jogo, não um retângulo liso.
- */
 @Composable
 fun ModBanner(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Modifier) {
     val media = LocalRemoteMedia.current(entry)
-    if (media.remote != null && media.bannerAsset == null) {
+    val remote = media.remote
+    val hasBanner = media.bannerAsset != null || (remote != null && Catalog.BANNERS.any { it in remote.files })
+    if (remote != null && media.bannerAsset == null && hasBanner) {
         val request = LocalRemoteFiles.current
-        LaunchedEffect(entry.uid, media.remote.download.sha256) { request(entry.uid, listOf(media.remote.bannerFile)) }
+        LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(remote.bannerFile)) }
     }
-    val own = rememberPackagePicture(catalog, media.bannerAsset,
-        "${media.remote?.download?.sha256 ?: media.manifest.version}:${media.mediaRevision}")
-    val fallback = ImageBitmap.imageResource(
-        FALLBACK_BANNERS[(entry.uid.hashCode() and 0x7fffffff) % FALLBACK_BANNERS.size]
-    )
+    if (remote != null && !hasBanner && media.iconAsset == null) {
+        val request = LocalRemoteFiles.current
+        LaunchedEffect(entry.uid, remote.download.sha256) { request(entry.uid, listOf(remote.iconFile)) }
+    }
+    val revision = "${remote?.download?.sha256 ?: media.manifest.version}:${media.mediaRevision}"
+    val own = rememberPackagePicture(catalog, media.bannerAsset, revision)
+    val iconPath = media.iconAsset.takeIf { !hasBanner }
+    val blurred by produceState<IconAnimation?>(null, iconPath, revision) {
+        value = iconPath?.let { path ->
+            withContext(MediaDispatcher) {
+                val icon = if (path.endsWith(".gif", ignoreCase = true)) catalog.loadAnimation(path)?.frames?.firstOrNull()
+                else catalog.loadIconBitmap(path)
+                icon?.let { catalog.loadBlurredIcon(path, it) }?.let { IconAnimation(listOf(it), intArrayOf(0)) }
+            }
+        }
+    }
     Box(modifier.framePanel().padding(2.dp).clipToBounds()) {
         val first = own?.frames?.first()
-        if (own == null || first == null) {
-            Image(
-                bitmap = fallback,
-                contentDescription = null,
-                filterQuality = FilterQuality.None,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.BottomCenter,
-                modifier = Modifier.fillMaxSize(),
-            )
+        val soft = blurred
+        if ((own == null || first == null) && soft != null) {
+            PictureFrames(soft, Modifier.fillMaxSize(), PictureFit.Crop, FilterQuality.Low)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+        } else if (own == null || first == null) {
+            if (!hasBanner && iconPath != null) Unit
+            else PixelIcon(categoryIcon(entry.manifest.category), 64.dp, Modifier.align(Alignment.Center))
         } else if (first.width < first.height * 1.8f) {
-            // Arte estreita: inteira no meio, sobre ela mesma esmaecida.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.22f }) {
                 PictureFrames(own, Modifier.fillMaxSize(), PictureFit.Crop)
             }
@@ -171,11 +159,6 @@ fun ModBanner(entry: Catalog.Entry, catalog: Catalog, modifier: Modifier = Modif
     }
 }
 
-private val FALLBACK_BANNERS = listOf(
-    R.drawable.bg_forest, R.drawable.bg_ocean, R.drawable.bg_lake, R.drawable.bg_snow,
-)
-
-/** Linha da lista: ícone, nome, autor, categoria, tamanho e, se houver, downloads. */
 @Composable
 fun ModRow(
     entry: Catalog.Entry,
@@ -248,11 +231,6 @@ private fun ModOrderArrow(description: String, up: Boolean, enabled: Boolean, on
     }
 }
 
-/**
- * Cabeçalho de seção: "Em destaque", "Populares". Uma placa do tamanho do
- * texto, não uma faixa de ponta a ponta — com o cenário atrás, uma faixa
- * inteira cortaria a tela em fatias.
- */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, icon: Int? = null) {
     Box(modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)) {
@@ -267,10 +245,6 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, icon: Int? = null)
     }
 }
 
-/**
- * Os downloads de um mod do catálogo online (stats.json): a seta e o número
- * curto. Só aparece com número de verdade; sem estatística, nada.
- */
 @Composable
 fun DownloadCount(count: Long, modifier: Modifier = Modifier, color: Color = Bl.TextFaint) {
     val description = tr("DownloadCount", count)
@@ -283,31 +257,6 @@ fun DownloadCount(count: Long, modifier: Modifier = Modifier, color: Color = Bl.
     }
 }
 
-/** A posição em Populares: ouro, prata e bronze nas três primeiras. */
-@Composable
-fun RankBadge(position: Int, modifier: Modifier = Modifier) {
-    val fill = when (position) {
-        1 -> Bl.Gold
-        2 -> Bl.Silver
-        3 -> Bl.Bronze
-        else -> Bl.TitleFill
-    }
-    val description = tr("Rank", position)
-    Box(
-        modifier.padding(end = 8.dp).size(30.dp)
-            .pixelPanel(fill = fill)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        PixelText("$position", size = Ts.Item, color = Bl.Text)
-    }
-}
-
-/**
- * Mods, Texturas e Fontes: as três listas do launcher, como as abas da ficha
- * de um mod. Cada aba mostra quantos pacotes tem; a vazia continua tocável
- * (a lista diz que não há nada) para o seletor não mudar de forma.
- */
 @Composable
 fun PackTypeTabs(
     selected: dev.bunnyloader.mods.PackType,

@@ -8,7 +8,6 @@
 <style>
   @font-face { font-family: "Bunny"; src: url("/art/bunny.ttf") format("truetype"); font-display: swap; }
 
-  /* A paleta do launcher (app/.../ui/Palette.kt). */
   :root {
     --panel: #2B335A;
     --button: #323471;
@@ -50,7 +49,6 @@
   a:hover { color: var(--pressed-text); }
   code { font-family: var(--mono); font-size: .9em; color: var(--text); background: rgba(0,0,0,.25); padding: 0 4px; }
 
-  /* ---------- cenário ---------- */
   .scene { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
   .scene .layer { position: absolute; left: 0; right: 0; background-repeat: repeat-x; background-position: bottom center; background-size: auto 100%; image-rendering: pixelated; }
   .scene .mountains { bottom: 14vh; height: 44vh; background-image: url("/art/bg_mountains.png"); filter: brightness(.42) saturate(.75) hue-rotate(8deg); }
@@ -60,7 +58,6 @@
   .scene .star { position: absolute; width: 12px; height: 12px; background: url("/art/bg_star.png") 0 0 / 12px 12px; image-rendering: pixelated; animation: twinkle 4s ease-in-out infinite; }
   @keyframes twinkle { 50% { opacity: .25; } }
 
-  /* ---------- peças ---------- */
   .panel {
     --fill: var(--panel); --light: #495071; --dark: #1E233D;
     background: var(--fill);
@@ -149,7 +146,6 @@
   .frame img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; padding: 2px; }
   .frame img.fallback { width: 32px; height: 32px; object-fit: contain; opacity: .55; padding: 0; }
 
-  /* ---------- topo ---------- */
   header { position: sticky; top: 0; z-index: 10; }
   header .bar {
     --fill: var(--game-panel); --light: #5A6AA6; --dark: #28345F;
@@ -172,7 +168,6 @@
 
   main { max-width: 1172px; margin: 0 auto; padding: 28px 16px 220px; display: flex; flex-direction: column; gap: 30px; }
 
-  /* ---------- números ---------- */
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
   .stat { padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 2px; }
   .stat b { font: 30px/1 var(--pixel); color: var(--text); text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000; }
@@ -181,7 +176,6 @@
   .stat.warn b { color: #FFC979; }
   .stat.ok b { color: #A6F0B2; }
 
-  /* ---------- seções ---------- */
   section > .head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
   section > .head .strip {
     --fill: var(--title-fill); --light: #6374B6; --dark: #2F3A69;
@@ -232,7 +226,6 @@
   .empty { padding: 26px; text-align: center; color: var(--text-faint); display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .empty img { width: 40px; height: 40px; image-rendering: pixelated; opacity: .6; }
 
-  /* ---------- registro ---------- */
   #log { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; }
   #log .shell {
     --fill: #141833; --light: #2C2F47; --dark: #111428;
@@ -253,7 +246,6 @@
   body.busy .sunflower { display: block; }
   @keyframes bloom { to { background-position-y: -513px; } }
 
-  /* ---------- confirmação ---------- */
   dialog { border: 0; padding: 0; background: none; color: inherit; max-width: min(480px, calc(100vw - 32px)); }
   dialog::backdrop { background: rgba(7, 10, 28, .72); }
   dialog .box { padding: 22px; }
@@ -402,7 +394,6 @@ const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, 
   }
 })();
 
-// No app (WebView), quem responde é o Kotlin, pela ponte BLNative; no PC, o manager.py.
 const pending = new Map();
 let nextCall = 1;
 window.__blReply = (id, json) => {
@@ -440,7 +431,6 @@ async function api(path, body, extraHeaders = {}) {
   return res.json();
 }
 
-/** Uma operação por vez: trava os botões e mostra o que o publish.py escreveu. */
 async function task(title, path, body, headers) {
   document.body.classList.add("busy");
   document.querySelectorAll("button").forEach((b) => (b.disabled = true));
@@ -501,7 +491,6 @@ function empty(text) {
   return `<div class="empty well"><img src="/art/ic_bunny_menu.png" alt=""><span>${esc(text)}</span></div>`;
 }
 
-// ------------------------------------------------------------ conta
 function renderAccount() {
   const t = state.data.token || {};
   if (!t.set || t.rejected) {
@@ -515,7 +504,6 @@ function renderAccount() {
     : `<div class="who panel"><div><div class="login pixel">Token pronto</div><div class="src">${esc(t.offline ? "sem conexão para conferir" : t.error || source)}</div></div></div>`;
 }
 
-// ------------------------------------------------------------ telas
 function render() {
   const d = state.data;
   renderAccount();
@@ -643,7 +631,6 @@ async function removeMod(uid, name) {
 
 $("syncBtn").onclick = async () => { await task("Sincronizar com o GitHub", "/api/sync"); await refresh(); };
 
-// ------------------------------------------------------------ enviar .bl
 const drop = $("drop");
 drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));

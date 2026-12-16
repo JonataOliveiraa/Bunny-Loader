@@ -1,0 +1,1 @@
+m12 m12 sample=1 wait=400 select=^m12/

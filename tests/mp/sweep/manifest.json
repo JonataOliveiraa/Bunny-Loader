@@ -1,0 +1,17 @@
+{
+  "uid": "b80e2301-1277-4093-bb9c-290ca50c9e6d",
+  "id": "CsMpSweep",
+  "name": "Test: multiplayer sweep over every piece of mod content",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "multiplayer sweep over every piece of mod content",
+  "description": "Multiplayer test pack built on tests/mp/kit; run by tests/mp/mp.py.",
+  "updated": "2026-11-27",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

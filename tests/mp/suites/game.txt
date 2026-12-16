@@ -1,0 +1,7 @@
+m2-world game diff sample=1 select=^m2/ wait=900
+m3-items game diff sample=1 select=^m3/ wait=600
+m4-player game diff sample=1 select=^m4/ wait=600
+m5-projectiles game diff sample=1 select=^m5/ wait=600
+m6-npcs game diff sample=1 select=^m6/ wait=900
+m7-m9-systems game diff sample=1 select=^m(7|8|9)/(?!rain-and-night) wait=600
+m9-weather game diff select=^m9/rain-and-night$ wait=300

@@ -1,0 +1,19 @@
+{
+  "uid": "f1616856-05bc-4733-93aa-33dd5a45edad",
+  "id": "CsModRef",
+  "name": "Teste: mods C# entre si",
+  "version": "1.0.0",
+  "author": "teste",
+  "category": "Utilidade",
+  "summary": "ModLoader.TryGetMod/GetMod/HasMod/Mods, Mod.Call e os tipos de uma dependencia C#.",
+  "description": "Compilar antes com tests/build-cs.sh loader/modtarget loader/modref. Pede o loader/modtarget. Loga 'csmodref <caso>: ok | FAIL' e 'csmodref END'.",
+  "updated": "2026-10-28",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": [
+    "CsModTarget"
+  ]
+}

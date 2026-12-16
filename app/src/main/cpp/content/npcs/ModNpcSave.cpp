@@ -7,6 +7,8 @@
 #include "content/common/GameRefs.h"
 #include "content/npcs/ModNpcs.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -20,12 +22,13 @@ namespace {
 
 constexpr const char* kSuffix = ".npcs.bl";
 constexpr const char* kHeader = "bunny-npcs 1";
+constexpr int kTravellingMerchant = 368;
 
 struct SavedNpc {
-    std::string key;           // "<uid>/<nome>"
+    std::string key;
     float x = 0, y = 0;
     int homeless = 1, homeX = 0, homeY = 0, variation = 0;
-    std::string name;          // nome proprio (GivenName)
+    std::string name;
 };
 struct SavedRoom {
     std::string key;
@@ -33,19 +36,21 @@ struct SavedRoom {
 };
 
 std::mutex g_mx;
-// Por mundo: as linhas de mod nao carregado (voltam ao arquivo como estavam).
+ManagedNpcNeeds g_needs = nullptr;
+ManagedNpcSave g_save = nullptr;
+ManagedNpcLoad g_load = nullptr;
 std::map<std::string, std::vector<std::string>> g_kept;
 
 struct Point { int32_t x, y; };
 
 struct Refs {
     bool ok = false;
-    FieldInfo* activeWorld = nullptr;   // Main.ActiveWorldFileData
-    int32_t path = -1, cloud = -1;      // FileData._path / _isCloudSave
-    FieldInfo* npcs = nullptr;          // Main.npc
-    FieldInfo* shimmered = nullptr;     // NPC.ShimmeredTownNPCs
-    FieldInfo* savesAndLoads = nullptr; // NPCID.Sets.SavesAndLoads
-    FieldInfo* townManager = nullptr;   // WorldGen.TownManager
+    FieldInfo* activeWorld = nullptr;
+    int32_t path = -1, cloud = -1;
+    FieldInfo* npcs = nullptr;
+    FieldInfo* shimmered = nullptr;
+    FieldInfo* savesAndLoads = nullptr;
+    FieldInfo* townManager = nullptr;
     int32_t active = -1, type = -1, townNPC = -1, position = -1, homeless = -1;
     int32_t homeX = -1, homeY = -1, variation = -1, givenName = -1;
     const MethodInfo* setDefaults = nullptr;
@@ -130,7 +135,6 @@ std::string activeWorldPath() {
     return toUtf8(at<Il2CppString*>(data, g_refs.path));
 }
 
-// "<uid>/<nome>" <-> tipo, pelos NPCs registrados.
 std::string keyOf(int type) {
     for (const ModNpcInfo& n : modNpcs()) {
         if (n.type == type) return n.mod + "/" + n.name;
@@ -158,26 +162,30 @@ std::vector<std::string> readLines(const std::string& path) {
     std::vector<std::string> out;
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return out;
-    char line[2048];
+    std::string all;
+    char chunk[4096];
+    for (size_t got; (got = std::fread(chunk, 1, sizeof(chunk), f)) > 0;) all.append(chunk, got);
+    std::fclose(f);
     bool header = false;
-    while (std::fgets(line, sizeof(line), f)) {
-        std::string s(line);
-        while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+    for (size_t start = 0; start < all.size();) {
+        size_t end = all.find('\n', start);
+        if (end == std::string::npos) end = all.size();
+        std::string s = all.substr(start, end - start);
+        start = end + 1;
+        while (!s.empty() && s.back() == '\r') s.pop_back();
         if (!header) {
             header = true;
             if (s != kHeader) {
-                BL_ERROR("moradores de mod: %s com cabecalho desconhecido; ignorado", path.c_str());
+                BL_ERROR("mod town NPCs: %s has an unknown header; ignored", path.c_str());
                 break;
             }
             continue;
         }
         if (!s.empty()) out.push_back(s);
     }
-    std::fclose(f);
     return out;
 }
 
-/** Temporario + rename: queda no meio nao deixa arquivo pela metade. */
 void writeLines(const std::string& path, const std::vector<std::string>& lines) {
     if (lines.empty()) {
         std::remove(path.c_str());
@@ -186,7 +194,7 @@ void writeLines(const std::string& path, const std::vector<std::string>& lines) 
     const std::string tmp = path + ".tmp";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) {
-        BL_ERROR("moradores de mod: nao consegui escrever %s", tmp.c_str());
+        BL_ERROR("mod town NPCs: could not write %s", tmp.c_str());
         return;
     }
     std::fprintf(f, "%s\n", kHeader);
@@ -194,16 +202,29 @@ void writeLines(const std::string& path, const std::vector<std::string>& lines) 
     const bool ok = std::fflush(f) == 0;
     std::fclose(f);
     if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
-        BL_ERROR("moradores de mod: falha ao gravar %s", path.c_str());
+        BL_ERROR("mod town NPCs: failed to save %s", path.c_str());
         std::remove(tmp.c_str());
     }
 }
 
-// O que o save de agora tirou do .wld, para o arquivo ao lado (NPCs e
-// shimmer no SaveNPCs; salas no Save do TownRoomManager, que vem depois).
-std::vector<std::string> g_pending;
+std::string managedData(Il2CppObject* n) {
+    std::string data;
+    if (g_save && !g_save(n, &data)) data.clear();
+    for (char& c : data) {
+        if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+    }
+    return data;
+}
 
-// ------------------------------ salvar ------------------------------
+std::string savedColumns(const Refs& r, Il2CppObject* n) {
+    char buf[128];
+    std::snprintf(buf, sizeof(buf), "%.2f\t%.2f\t%d\t%d\t%d\t%d", at<float>(n, r.position),
+                  at<float>(n, r.position + 4), at<uint8_t>(n, r.homeless) ? 1 : 0, at<int32_t>(n, r.homeX),
+                  at<int32_t>(n, r.homeY), at<int32_t>(n, r.variation));
+    return std::string(buf) + "\t" + toUtf8(at<Il2CppString*>(n, r.givenName));
+}
+
+std::vector<std::string> g_pending;
 
 using SaveNpcsFn = int32_t (*)(Il2CppObject*, const MethodInfo*);
 SaveNpcsFn g_origSaveNpcs = nullptr;
@@ -211,10 +232,6 @@ SaveNpcsFn g_origSaveNpcs = nullptr;
 int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
     const Refs& r = g_refs;
     std::vector<std::string> lines;
-    // O .wld grava quem tem townNPC (e os NPCID.Sets.SavesAndLoads): esses
-    // flags saem so durante a chamada. NAO o `active` — o save automatico roda
-    // noutra thread, com o jogo andando, e um NPC inativo teria o lugar
-    // reusado nesse meio-tempo.
     std::vector<Il2CppObject*> hidden;
     std::vector<int> hiddenSets, hiddenShimmer;
     Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
@@ -224,17 +241,26 @@ int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
         Il2CppObject* n = static_cast<Il2CppObject**>(arrayData(npcs))[i];
         if (!n || !at<uint8_t>(n, r.active)) continue;
         const int type = at<int32_t>(n, r.type);
-        if (!isModNpc(type)) continue;
         const bool saves = sets && static_cast<uintptr_t>(type) < sets->length &&
                            static_cast<uint8_t*>(arrayData(sets))[type];
-        if (!at<uint8_t>(n, r.townNPC) && !saves) continue;
+        if (!isModNpc(type)) {
+            if (!g_needs) continue;
+            const bool inWorld = saves || (at<uint8_t>(n, r.townNPC) && type != kTravellingMerchant);
+            if (inWorld) {
+                const std::string data = managedData(n);
+                if (data.empty()) continue;
+                char buf[64];
+                std::snprintf(buf, sizeof(buf), "%d\t%.2f\t%.2f", type, at<float>(n, r.position), at<float>(n, r.position + 4));
+                lines.push_back("gdata\t" + std::string(buf) + "\t" + data);
+            } else if (g_needs(n)) {
+                lines.push_back("vnpc\t" + std::to_string(type) + "\t" + savedColumns(r, n) + "\t" + managedData(n));
+            }
+            continue;
+        }
+        if (!at<uint8_t>(n, r.townNPC) && !saves && !(g_needs && g_needs(n))) continue;
         const std::string key = keyOf(type);
         if (key.empty()) continue;
-        char buf[128];
-        std::snprintf(buf, sizeof(buf), "%.2f\t%.2f\t%d\t%d\t%d\t%d", at<float>(n, r.position),
-                      at<float>(n, r.position + 4), at<uint8_t>(n, r.homeless) ? 1 : 0, at<int32_t>(n, r.homeX),
-                      at<int32_t>(n, r.homeY), at<int32_t>(n, r.variation));
-        lines.push_back("npc\t" + key + "\t" + buf + "\t" + toUtf8(at<Il2CppString*>(n, r.givenName)));
+        lines.push_back("npc\t" + key + "\t" + savedColumns(r, n) + "\t" + managedData(n));
         if (at<uint8_t>(n, r.townNPC)) {
             at<uint8_t>(n, r.townNPC) = 0;
             hidden.push_back(n);
@@ -273,8 +299,6 @@ RoomsSaveFn g_origRoomsSave = nullptr;
 
 void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) {
     const Refs& r = g_refs;
-    // A sala de cada morador de mod: fora do .wld durante a gravacao (o load
-    // do jogo faz _hasRoom[tipo] = true, e sem o mod o tipo cai fora).
     std::vector<std::pair<int, Point>> rooms;
     for (const ModNpcInfo& n : modNpcs()) {
         Point p{};
@@ -291,7 +315,6 @@ void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) 
         *reinterpret_cast<void* const*>(r.setRoom));
     for (const auto& [type, p] : rooms) setRoom(self, type, p.x, p.y, r.setRoom);
 
-    // O Save do TownRoomManager vem depois do SaveNPCs: aqui o arquivo fecha.
     const std::string path = activeWorldPath();
     if (path.empty()) return;
     std::vector<std::string> lines;
@@ -308,17 +331,14 @@ void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) 
     }
     writeLines(path + kSuffix, lines);
     if (!lines.empty()) {
-        BL_INFO("moradores de mod: mundo salvo sem morador de mod no .wld; %zu linha(s) em %s",
+        BL_INFO("mod town NPCs: world saved with no mod town NPC in the .wld; %zu line(s) in %s",
                 lines.size(), (path + kSuffix).c_str());
     }
 }
 
-// ------------------------------ carregar ------------------------------
-
 using LoadNpcsFn = void (*)(Il2CppObject*, const MethodInfo*);
 LoadNpcsFn g_origLoadNpcs = nullptr;
 
-/** Um lugar livre em Main.npc (o ultimo e o vazio do jogo). */
 Il2CppObject* freeNpc() {
     const Refs& r = g_refs;
     Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
@@ -329,22 +349,22 @@ Il2CppObject* freeNpc() {
     return nullptr;
 }
 
-void restoreNpc(const SavedNpc& s, int type) {
+Il2CppObject* restoreNpc(const SavedNpc& s, int type) {
     const Refs& r = g_refs;
     auto& a = il2cpp::api();
     Il2CppObject* n = freeNpc();
     if (!n) {
-        BL_ERROR("moradores de mod: sem lugar livre em Main.npc para %s", s.key.c_str());
-        return;
+        BL_ERROR("mod NPC save: no free slot in Main.npc for %s", s.key.c_str());
+        return nullptr;
     }
     int32_t t = type;
-    alignas(8) uint8_t spawnParams[32] = {};   // NPCSpawnParams sem nada
+    alignas(8) uint8_t spawnParams[32] = {};
     void* args[2] = {&t, spawnParams};
     Il2CppObject* exc = nullptr;
-    a.runtime_invoke(r.setDefaults, n, args, &exc);   // passa pelo SetDefaults do mod
+    a.runtime_invoke(r.setDefaults, n, args, &exc);
     if (exc) {
-        BL_ERROR("moradores de mod: SetDefaults de %s lancou excecao", s.key.c_str());
-        return;
+        BL_ERROR("mod NPC save: SetDefaults of %s threw", s.key.c_str());
+        return nullptr;
     }
     at<float>(n, r.position) = s.x;
     at<float>(n, r.position + 4) = s.y;
@@ -356,6 +376,38 @@ void restoreNpc(const SavedNpc& s, int type) {
     Il2CppString* name = a.string_new(s.name.c_str());
     void* nameArg[1] = {name};
     a.runtime_invoke(r.setGivenName, n, nameArg, &exc);
+    return n;
+}
+
+SavedNpc parseSaved(const std::vector<std::string>& c) {
+    SavedNpc s;
+    s.key = c[1];
+    s.x = std::strtof(c[2].c_str(), nullptr);
+    s.y = std::strtof(c[3].c_str(), nullptr);
+    s.homeless = std::atoi(c[4].c_str());
+    s.homeX = std::atoi(c[5].c_str());
+    s.homeY = std::atoi(c[6].c_str());
+    s.variation = std::atoi(c[7].c_str());
+    s.name = c[8];
+    return s;
+}
+
+void loadData(Il2CppObject* n, const std::vector<std::string>& c, size_t column) {
+    if (n && g_load && c.size() > column && !c[column].empty()) g_load(n, c[column].c_str());
+}
+
+Il2CppObject* vanillaAt(int type, float x, float y, std::vector<Il2CppObject*>& used) {
+    const Refs& r = g_refs;
+    Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
+    for (uintptr_t i = 0; npcs && i < npcs->length; ++i) {
+        Il2CppObject* n = static_cast<Il2CppObject**>(arrayData(npcs))[i];
+        if (!n || !at<uint8_t>(n, r.active) || at<int32_t>(n, r.type) != type) continue;
+        if (std::fabs(at<float>(n, r.position) - x) > 1 || std::fabs(at<float>(n, r.position + 4) - y) > 1) continue;
+        if (std::find(used.begin(), used.end(), n) != used.end()) continue;
+        used.push_back(n);
+        return n;
+    }
+    return nullptr;
 }
 
 void hkLoadNpcs(Il2CppObject* reader, const MethodInfo* m) {
@@ -365,35 +417,38 @@ void hkLoadNpcs(Il2CppObject* reader, const MethodInfo* m) {
     std::vector<std::string> kept;
     int restored = 0;
     Il2CppArray* shimmer = readStatic<Il2CppArray*>(g_refs.shimmered);
+    std::vector<Il2CppObject*> used;
     for (const std::string& line : readLines(path + kSuffix)) {
         const std::vector<std::string> c = split(line);
         if (c.size() < 2) continue;
+        if (c[0] == "gdata" || c[0] == "vnpc") {
+            const int vanilla = std::atoi(c[1].c_str());
+            if (vanilla <= 0 || vanilla >= kVanillaNpcCount) continue;
+            if (c[0] == "gdata" && c.size() >= 5) {
+                loadData(vanillaAt(vanilla, std::strtof(c[2].c_str(), nullptr), std::strtof(c[3].c_str(), nullptr), used), c, 4);
+            } else if (c[0] == "vnpc" && c.size() >= 9) {
+                loadData(restoreNpc(parseSaved(c), vanilla), c, 9);
+                ++restored;
+            }
+            continue;
+        }
         const int type = typeOf(c[1]);
-        if (type < 0) {   // o mod nao esta: fica para quando voltar
+        if (type < 0) {
             kept.push_back(line);
             continue;
         }
         if (c[0] == "npc" && c.size() >= 9) {
-            SavedNpc s;
-            s.key = c[1];
-            s.x = std::strtof(c[2].c_str(), nullptr);
-            s.y = std::strtof(c[3].c_str(), nullptr);
-            s.homeless = std::atoi(c[4].c_str());
-            s.homeX = std::atoi(c[5].c_str());
-            s.homeY = std::atoi(c[6].c_str());
-            s.variation = std::atoi(c[7].c_str());
-            s.name = c[8];
-            restoreNpc(s, type);
+            loadData(restoreNpc(parseSaved(c), type), c, 9);
             ++restored;
         } else if (c[0] == "shimmer" && shimmer && static_cast<uintptr_t>(type) < shimmer->length) {
             static_cast<uint8_t*>(arrayData(shimmer))[type] = 1;
         } else if (c[0] == "room") {
-            kept.push_back(line);   // a sala volta no Load do TownRoomManager, que vem depois
+            kept.push_back(line);
         }
     }
     std::lock_guard<std::mutex> l(g_mx);
     g_kept[path] = kept;
-    if (restored > 0) BL_INFO("moradores de mod: %d reposto(s) do arquivo ao lado", restored);
+    if (restored > 0) BL_INFO("mod town NPCs: %d restored from the companion file", restored);
 }
 
 using RoomsLoadFn = void (*)(Il2CppObject*, Il2CppObject*, const MethodInfo*);
@@ -422,7 +477,13 @@ void hkRoomsLoad(Il2CppObject* self, Il2CppObject* reader, const MethodInfo* m) 
     it->second = still;
 }
 
-} // namespace
+}
+
+void setManagedNpcData(ManagedNpcNeeds needs, ManagedNpcSave save, ManagedNpcLoad load) {
+    g_needs = needs;
+    g_save = save;
+    g_load = load;
+}
 
 void installModNpcSave() {
     Il2CppClass* worldFile = il2cpp::findClass({"Terraria.IO", "WorldFile", {}});
@@ -436,10 +497,10 @@ void installModNpcSave() {
         !hook::install(save, hkSaveNpcs, &g_origSaveNpcs) || !hook::install(load, hkLoadNpcs, &g_origLoadNpcs) ||
         !hook::install(roomsSave, hkRoomsSave, &g_origRoomsSave) ||
         !hook::install(roomsLoad, hkRoomsLoad, &g_origRoomsLoad)) {
-        BL_ERROR("moradores de mod: sem o save do mundo; morador de mod iria para o .wld pelo numero");
+        BL_ERROR("mod town NPCs: no world save hook; a mod town NPC would go into the .wld by number");
         return;
     }
-    BL_DEBUG("moradores de mod: save do mundo pronto (%s)", kSuffix);
+    BL_DEBUG("mod town NPCs: world save ready (%s)", kSuffix);
 }
 
-} // namespace bl::runtime
+}

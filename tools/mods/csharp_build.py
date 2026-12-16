@@ -16,8 +16,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools" / "mods" / "csbuild"
 TOOL_DLL = TOOL / "bin" / "Release" / "net10.0" / "csbuild.dll"
-# A pasta do runtime que vai no APK (app/build.gradle.kts, syncDotnetAssets):
-# references.txt, a base do .NET e o BunnyLoader.dll.
 RUNTIME = ROOT / "app" / "build" / "generated" / "blAssets" / "dotnet"
 
 
@@ -55,7 +53,7 @@ def tool() -> Path:
         raise BuildError("falta o runtime do C# (app/build/generated/blAssets/dotnet): "
                          "rode o gradle :app:syncDotnetAssets uma vez")
     sources = [p for p in TOOL.rglob("*") if p.suffix in (".cs", ".csproj") and "bin" not in p.parts and "obj" not in p.parts]
-    compiler = ROOT / "app" / "src" / "main" / "csharp" / "BunnyLoader.Compiler"
+    compiler = ROOT / "csharp" / "BunnyLoader.Compiler"
     sources += [p for p in compiler.glob("*") if p.suffix in (".cs", ".csproj")]
     if not TOOL_DLL.is_file() or max(p.stat().st_mtime for p in sources) > TOOL_DLL.stat().st_mtime:
         r = subprocess.run(["dotnet", "build", str(TOOL / "csbuild.csproj"), "-c", "Release", "-nologo", "-v", "q"],

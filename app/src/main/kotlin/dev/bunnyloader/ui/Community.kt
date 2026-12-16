@@ -26,26 +26,17 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 
-/** O convite do servidor do Bunny Loader no Discord. */
 const val DISCORD_URL = "https://discord.gg/uPFkuJXMJz"
 
-/**
- * O cartão do Discord, no Início e nas Configurações. O cartão inteiro é o
- * botão; o "Entrar" à direita só diz o que o toque faz.
- *
- * O ícone (26x18, desenhado em 2x: pixel da arte inteiro na tela) sobe e
- * desce devagar, só na camada, e para quando os efeitos do tema param.
- */
 @Composable
 fun DiscordCard(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
-    val fx = LocalThemeFx.current
+    val paused = LocalAnimationsPaused.current
     val bob = rememberInfiniteTransition(label = "discord")
     val lift by bob.animateFloat(0f, 1f,
         infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "discord sobe")
     val step = with(LocalDensity.current) { 1.dp.toPx() }
     PixelCard(modifier.fillMaxWidth(), fill = Bl.Discord, onClick = {
-        // Sem navegador nem o app do Discord o openUri lança; o toque só não faz nada.
         runCatching { uriHandler.openUri(DISCORD_URL) }
     }) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -54,11 +45,11 @@ fun DiscordCard(modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    bitmap = ImageBitmap.imageResource(R.drawable.ic_discord),
+                    bitmap = pixelImage(R.drawable.ic_discord),
                     contentDescription = "Discord",
                     filterQuality = FilterQuality.None,
                     modifier = Modifier.size(52.dp, 36.dp).graphicsLayer {
-                        translationY = if (fx.paused()) 0f else -kotlin.math.round(lift * 2f) * step
+                        translationY = if (paused()) 0f else -kotlin.math.round(lift * 2f) * step
                     },
                 )
             }

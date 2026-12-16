@@ -7,10 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/**
- * O decodificador contra o Pillow: os GIFs e os quadros esperados saem de
- * `resources/gif/make.py`, montados por um leitor de GIF de verdade.
- */
 class GifDecoderTest {
     private fun bytes(name: String): ByteArray =
         javaClass.classLoader!!.getResourceAsStream("gif/$name")!!.use { it.readBytes() }
@@ -22,7 +18,6 @@ class GifDecoderTest {
         assertEquals(w, gif.width)
         assertEquals(h, gif.height)
         assertEquals(n, gif.frames.size)
-        // Quadro sem tempo (o Pillow diz 0) fica 100 ms, como nos navegadores.
         val delays = delayLine.split(" ").map { it.toInt().let { d -> if (d <= 10) 100 else d } }
         assertArrayEquals(delays.toIntArray(), gif.delaysMs)
 
@@ -54,7 +49,6 @@ class GifDecoderTest {
     @Test fun interlacedRowsGoBackInPlace() = check("interlaced")
 
     @Test fun interlacedRowOrder() {
-        // Altura 10: passada 1 (0, 8), 2 (4), 3 (2, 6), 4 (1, 3, 5, 7, 9).
         assertEquals(listOf(0, 8, 4, 2, 6, 1, 3, 5, 7, 9), (0 until 10).map { GifDecoder.interlacedRow(it, 10) })
     }
 
@@ -73,7 +67,7 @@ class GifDecoderTest {
 
     @Test fun refusesAHugeCanvas() {
         val gif = bytes("sprite.gif").copyOf()
-        gif[6] = 0x10; gif[7] = 0x27 // largura 10000
+        gif[6] = 0x10; gif[7] = 0x27
         assertNull(GifDecoder.decode(gif))
     }
 

@@ -6,31 +6,18 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
-/**
- * Sons e musicas de mod, tocados pelo Android.
- *
- * A Unity deste build nao cria AudioClip novo: o "Strip Engine Code" tirou o
- * AudioClip.Create do C# e, na libunity, o registro e a implementacao das
- * icalls por baixo dele (Construct_Internal, CreateUserSound, SetData). Nao ha
- * AssetBundle nem FMOD exportado. Entao o audio de mod toca fora da Unity:
- *
- *  - efeito: SoundPool, que decodifica (OGG, MP3, WAV...), mistura e aplica
- *    volume por lado e velocidade (o tom);
- *  - musica: MediaPlayer, em streaming, em laco.
- *
- * O nativo chama por JNI (content/sounds/AndroidAudio.cpp). Quanto e quando
- * tocar vem do jogo, por script/js/mod/audio.js: volume de efeitos, distancia ate o
- * centro da tela, volume de musica e a musica que o jogo escolheria.
- */
 object ModAudio {
     private const val TAG = "BunnyLoader"
-
-    // ------------------------------- efeitos -------------------------------
 
     private val loaded: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     private val failed: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     private val durations = ConcurrentHashMap<Int, Int>()
+
+    private val metadata by lazy {
+        Executors.newSingleThreadExecutor { task -> Thread(task, "bl-sfx-metadata").apply { isDaemon = true } }
+    }
 
     private val effects by lazy {
         SfxQueue(object : SfxQueue.Backend {
@@ -62,15 +49,13 @@ object ModAudio {
             .setContentType(content)
             .build()
 
-    /** Comeca a carregar (o SoundPool decodifica noutra thread). O id, ou 0. */
     @JvmStatic
     fun load(path: String): Int {
         val id = pool.load(path, 1)
-        if (id > 0) durations[id] = durationOf(path)
+        if (id > 0) metadata.execute { durations[id] = durationOf(path) }
         return id
     }
 
-    /** 1 pronto, 0 carregando, -1 falhou. */
     @JvmStatic
     fun state(id: Int): Int = when (id) {
         in loaded -> 1
@@ -78,11 +63,9 @@ object ModAudio {
         else -> 0
     }
 
-    /** Duracao em ms (0 se o arquivo nao disse). */
     @JvmStatic
     fun duration(id: Int): Int = durations[id] ?: 0
 
-    /** Volume por lado 0..1, velocidade 0,5..2 (2 = uma oitava acima). O stream, ou 0. */
     @JvmStatic
     fun play(id: Int, left: Float, right: Float, rate: Float): Int =
         if (id in loaded) pool.play(id, left, right, 1, 0, rate) else 0
@@ -92,7 +75,6 @@ object ModAudio {
         if (poolCreated) pool.stop(stream)
     }
 
-    /** Accept a short effect without waiting for SoundPool. Handle != native stream. */
     @JvmStatic
     fun enqueue(group: Int, id: Int, left: Float, right: Float, rate: Float, max: Int, ignore: Boolean): Int {
         if (id !in loaded) return 0
@@ -123,116 +105,53 @@ object ModAudio {
         }
     }
 
-    // ------------------------------- musica -------------------------------
+    private val players = HashMap<Int, MediaPlayer>()
 
-    private class Track(val path: String) {
-        var player: MediaPlayer? = null
-        var prepared = false
-        var failed = false
-        var volume = 0f            // o que o jogo pediu por ultimo
-        var pausedByApp = false    // tocava quando o app foi para o fundo
-    }
-
-    private val tracks = ConcurrentHashMap<Int, Track>()
-    @Volatile private var nextTrack = 1
-
-    /** Registra uma musica (nada e lido ainda). O id. */
-    @JvmStatic
-    @Synchronized
-    fun musicRegister(path: String): Int {
-        val id = nextTrack++
-        tracks[id] = Track(path)
-        return id
-    }
-
-    /**
-     * O volume da musica agora (0..1), chamado a cada quadro pelo jogo com o
-     * fade ja aplicado. Acima de 0 ela toca (prepara na primeira vez, sem
-     * travar o jogo); em 0 ela para e volta ao comeco, como a faixa do jogo.
-     */
-    @JvmStatic
-    @Synchronized
-    fun musicVolume(id: Int, volume: Float) {
-        val t = tracks[id] ?: return
-        if (t.failed) return
-        t.volume = volume
-        val p = t.player ?: if (volume > 0f) prepare(id, t) else return
-        if (!t.prepared) return
-        if (volume > 0f) {
-            p.setVolume(volume, volume)
-            if (!p.isPlaying && !t.pausedByApp) p.start()
-        } else if (p.isPlaying) {
-            p.pause()
-            p.seekTo(0)
-        }
-    }
-
-    /** -1 falhou, 0 parada, 1 preparando, 2 tocando. */
-    @JvmStatic
-    @Synchronized
-    fun musicState(id: Int): Int {
-        val t = tracks[id] ?: return -1
-        return when {
-            t.failed -> -1
-            t.player == null -> 0
-            !t.prepared -> 1
-            t.player!!.isPlaying -> 2
-            else -> 0
-        }
-    }
-
-    private fun prepare(id: Int, t: Track): MediaPlayer {
-        val p = MediaPlayer()
-        t.player = p
-        try {
-            p.setAudioAttributes(attributes(AudioAttributes.CONTENT_TYPE_MUSIC))
-            p.setDataSource(t.path)
-            p.isLooping = true
-            p.setOnPreparedListener { onPrepared(id) }
-            p.setOnErrorListener { _, what, extra ->
-                Log.e(TAG, "musica de mod ${t.path}: erro $what/$extra")
-                synchronized(this) { t.failed = true }
-                true
+    private val music: MusicQueue by lazy {
+        MusicQueue(object : MusicQueue.Backend {
+            override fun prepare(id: Int, path: String) {
+                val p = MediaPlayer()
+                players[id] = p
+                p.setAudioAttributes(attributes(AudioAttributes.CONTENT_TYPE_MUSIC))
+                p.setDataSource(path)
+                p.isLooping = true
+                p.setOnPreparedListener { music.onPrepared(id) }
+                p.setOnErrorListener { _, what, extra ->
+                    Log.e(TAG, "mod music $id ($path): error $what/$extra")
+                    music.onFailed(id)
+                    true
+                }
+                p.prepareAsync()
             }
-            p.prepareAsync()
-        } catch (e: Exception) {
-            Log.e(TAG, "musica de mod ${t.path}: ${e.message}")
-            t.failed = true
-        }
-        return p
+
+            override fun volume(id: Int, value: Float) = players.getValue(id).setVolume(value, value)
+            override fun start(id: Int) = players.getValue(id).start()
+            override fun pause(id: Int) = players.getValue(id).pause()
+            override fun rewind(id: Int) = players.getValue(id).seekTo(0)
+            override fun failed(id: Int, error: Exception) {
+                Log.e(TAG, "mod music $id: ${error.message}")
+            }
+        })
     }
 
-    @Synchronized
-    private fun onPrepared(id: Int) {
-        val t = tracks[id] ?: return
-        t.prepared = true
-        musicVolume(id, t.volume)
-    }
-
-    // ------------------------------- app -------------------------------
-
-    /** O jogo foi para o fundo: nada de mod soando por cima de outro app. */
     @JvmStatic
-    @Synchronized
+    fun musicRegister(path: String): Int = music.register(path)
+
+    @JvmStatic
+    fun musicVolume(id: Int, volume: Float) = music.setVolume(id, volume)
+
+    @JvmStatic
+    fun musicState(id: Int): Int = music.state(id)
+
+    @JvmStatic
     fun pauseAll() {
         effects.pause()
-        for (t in tracks.values) {
-            val p = t.player ?: continue
-            if (t.prepared && p.isPlaying) {
-                p.pause()
-                t.pausedByApp = true
-            }
-        }
+        music.pause()
     }
 
     @JvmStatic
-    @Synchronized
     fun resumeAll() {
         effects.resume()
-        for (t in tracks.values) {
-            if (!t.pausedByApp) continue
-            t.pausedByApp = false
-            if (t.volume > 0f) t.player?.start()
-        }
+        music.resume()
     }
 }

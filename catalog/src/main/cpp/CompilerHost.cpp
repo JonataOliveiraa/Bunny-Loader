@@ -1,7 +1,3 @@
-// O runtime .NET do app do catálogo: sobe o Mono (o mesmo pacote do app, ver
-// app/build.gradle.kts) uma vez e chama o BunnyLoader.Compiler.NativeEntry.Build
-// a cada mod C# com fontes. O Kotlin (CompilerRuntime.kt) chama daqui sempre da
-// mesma thread, a do Bridge.
 #include <android/log.h>
 #include <dirent.h>
 #include <dlfcn.h>
@@ -22,7 +18,6 @@ struct MonoImage;
 struct MonoClass;
 struct MonoMethod;
 
-// O tamanho fixo da ABI (mono/utils/mono-error.h), como no MonoApi.h do app.
 struct MonoError {
     uint16_t errorCode;
     uint16_t flags;
@@ -56,7 +51,6 @@ std::string assemblies(const std::string& dir) {
     return out;
 }
 
-/** monovm_initialize + mono_jit_init e o ponteiro do NativeEntry.Build. */
 bool start(const std::string& runtimeDir, const std::string& nativeDir) {
     void* lib = dlopen("libmonosgen-2.0.so", RTLD_NOW | RTLD_GLOBAL);
     if (!lib) {
@@ -82,7 +76,6 @@ bool start(const std::string& runtimeDir, const std::string& nativeDir) {
         return false;
     }
 
-    // A suspensão cooperativa, como no jogo: o Mono não manda sinais às threads.
     setenv("MONO_THREADS_SUSPEND", "coop", 1);
     const std::string tpa = assemblies(runtimeDir);
     const std::string nativeDirs = nativeDir + ":";
@@ -127,10 +120,8 @@ std::string utf8(JNIEnv* env, jstring value) {
     return out;
 }
 
-} // namespace
+}
 
-// O relatório volta em bytes UTF-8: o NewStringUTF só aceita o UTF-8
-// modificado do Java, e um erro do compilador pode citar qualquer caractere.
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_dev_bunnyloader_catalog_CompilerRuntime_nativeBuild(JNIEnv* env, jclass, jstring runtimeDir,
                                                          jstring nativeDir, jstring entry, jboolean force) {
