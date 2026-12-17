@@ -273,6 +273,7 @@ class ModRepository(private val context: Context) {
     private fun nativeEntry(m: ModManifest): String? = when (m.packType) {
         PackType.TEXTURE -> "@texture"
         PackType.FONT -> "@font"
+        PackType.SOUND -> "@sound"
         PackType.MOD -> entryName(m.uid)
     }
 
