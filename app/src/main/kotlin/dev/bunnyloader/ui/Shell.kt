@@ -586,8 +586,8 @@ class Shell(context: Context) {
     }
 
 
-    /** Cola ID/link da Steam Workshop: valida, baixa e importa como resource pack. */
-    fun importSteam(input: String, onResult: (Result<List<ModManifest>>) -> Unit) {
+    /** Baixa o item da Oficina Steam pelo ID do listing e importa como resource pack. */
+    private fun importSteam(id: String, onResult: (Result<List<ModManifest>>) -> Unit) {
         if (importBusy) return
         importProgress = 0f
         scope.launch {
@@ -596,7 +596,6 @@ class Shell(context: Context) {
             // usa a pasta .import compartilhada, entra na fila.
             val downloaded = withContext(Dispatchers.IO) {
                 runCatching {
-                    val id = dev.bunnyloader.mods.SteamWorkshop.parseId(input)
                     val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
                     val zip = java.io.File(sourceContext.cacheDir, "steam/$id.zip")
                     dev.bunnyloader.mods.SteamWorkshop.download(item, zip) { p ->

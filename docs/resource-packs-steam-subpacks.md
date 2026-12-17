@@ -2,8 +2,8 @@
 
 ## Caminho do usuário
 
-Pacotes → Importar pacote → colar ID ou link do item da Steam Workshop →
-Baixar da Steam. O pack entra como pacote de textura/fonte comum: liga/
+Explorar → Oficina Steam → buscar o pack pelo nome → Baixar da Steam.
+O pack entra como pacote de textura/fonte comum: liga/
 desliga, ordem de prioridade e página do pacote funcionam como nos demais,
 com link para a página da Steam.
 
@@ -43,7 +43,7 @@ Quando o item não tem `file_url`, o download usa SteamPipe anônimo:
 login anônimo, chave do depot, manifest e chunks da CDN Steam, com
 SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário.
 
-Explorar também tem a fonte **Oficina Steam**, com busca e paginação.
+A fonte **Oficina Steam** do Explorar tem busca por nome e paginação.
 A lista só mostra itens públicos do Terraria; a importação valida o
 conteúdo antes de instalar. Texturas, fontes, sons e música são
 aceitos; código é recusado. Estruturas variantes de pasta são

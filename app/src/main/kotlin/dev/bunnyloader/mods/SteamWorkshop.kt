@@ -28,8 +28,6 @@ data class Item(
         val previewUrl: String = "",
 )
 
-    fun parseId(input: String): String = SteamWorkshopIds.parse(input)
-
     fun browse(query: String, page: Int): List<Listing> =
         SteamWorkshopBrowse.browse(query, page)
 

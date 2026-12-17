@@ -646,7 +646,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     }
     var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var asking by remember { mutableStateOf(false) }
-    var steamInput by rememberSaveable { mutableStateOf("") }
     val importing = shell.importBusy
     val reportImport: (Result<List<ModManifest>>) -> Unit = { result ->
         aviso = result.fold(
@@ -706,22 +705,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                     PixelButton(tr("ChooseFile"), { asking = false; picker.launch(arrayOf("*/*")) },
                         Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
                 }
-                PixelText(tr("SteamImport"), size = Ts.Body, color = Bl.PressedText)
-                PixelText(tr("SteamImportHint"), size = Ts.Small, color = Bl.TextDim)
-                SearchField(
-                    steamInput, { steamInput = it },
-                    placeholder = tr("SteamIdPlaceholder"), clearable = false,
-                )
-                PixelButton(
-                    tr("SteamDownload"),
-                    {
-                        asking = false
-                        shell.importSteam(steamInput, reportImport)
-                    },
-                    Modifier.fillMaxWidth(),
-                    fill = Bl.TitleFill,
-                    fontSize = Ts.Body,
-                )
             }
         }
         aviso?.let { (texto, ok) ->

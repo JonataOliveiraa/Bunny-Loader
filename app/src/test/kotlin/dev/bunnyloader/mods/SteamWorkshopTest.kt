@@ -6,43 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SteamWorkshopTest {
-    @Test fun parsesIdAndLinks() {
-        assertEquals("3798222774", SteamWorkshop.parseId("3798222774"))
-        assertEquals("3798222774", SteamWorkshop.parseId(" 3798222774 "))
-        assertEquals(
-            "3798222774",
-            SteamWorkshop.parseId(
-                "https://steamcommunity.com/sharedfiles/filedetails/?id=3798222774&searchtext=x",
-            ),
-        )
-        assertEquals(
-            "3798222774",
-            SteamWorkshop.parseId(
-                "https://www.steamcommunity.com/workshop/filedetails/?id=3798222774",
-            ),
-        )
-        assertEquals(
-            "3798222774",
-            SteamWorkshop.parseId("steam://url/CommunityFilePage/3798222774"),
-        )
-    }
-
-    @Test fun rejectsOtherLinksAndIds() {
-        for (input in listOf(
-            "",
-            "abc",
-            "0",
-            "https://example.com/sharedfiles/filedetails/?id=123",
-            "https://steamcommunity.com/profiles/123",
-            "https://steamcommunity.com/sharedfiles/filedetails/?id=abc",
-            "javascript:alert(1)",
-        )) {
-            assertThrows(input, SteamWorkshop.SteamException::class.java) {
-                SteamWorkshop.parseId(input)
-            }
-        }
-    }
-
     private fun details(
         appId: Long = 105600,
         fileUrl: String = "https://steamusercontent-a.akamaihd.net/ugc/1/pack.zip",
