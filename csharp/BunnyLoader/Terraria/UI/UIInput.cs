@@ -44,6 +44,11 @@ internal static class UIInput
     static readonly List<UserInterface> registering = new();
     static bool hooked;
     static long blockUntil;
+    static long slotVisibleUntil;
+
+    internal static bool AllowInventory => Environment.TickCount64 < slotVisibleUntil;
+
+    internal static void SlotVisible() => slotVisibleUntil = Environment.TickCount64 + BlockValidMs;
     static bool blocking;
     static bool loggedBlock;
 
@@ -82,6 +87,14 @@ internal static class UIInput
             On_GUIVirtualInputController.UpdateMovementAxis += MovementAxis;
             On_GUIVirtualInputController.UpdateFireAxis += FireAxis;
             On_GUIVirtualInputController.HandleTouchCursorDown += TouchCursorDown;
+            On_GUIVirtualInputController.UpdateCursor += CursorDispatch;
+            On_GUIVirtualInputController.SecondaryUpdateCursor += SecondaryCursorDispatch;
+            On_GUIVirtualInputController.UpdateCursorMovement += CursorMovement;
+            On_GUIVirtualInputController.FilterFireAxis += FilterFire;
+            On_GUIVirtualInputController.UpdateCursorButtonControl += ButtonControl;
+            On_GUIVirtualInputController.UpdateCursorSecondaryButtonControl += SecondaryButtonControl;
+            On_GUIVirtualInputController.UpdateCursorGroupControl += GroupControl;
+            On_GUIVirtualInputController.UpdateExpandedCursorGroupControl += ExpandedGroupControl;
         });
     }
 
@@ -102,8 +115,58 @@ internal static class UIInput
         if (!BlockActive) orig(self, slot, cursorUIPosition, cursor);
     }
 
+    // Aim/fire ball and inventory button are dispatched per cursor inside
+    // the controller update, before any post-update cleanup could run
+    // (v13: walking/jump held, aim kept firing and inventory opened).
+    // Dropping the dispatch stops them at the source; the UI click reads
+    // Main.mouseLeft, not this dispatch, so FECHAR stays clickable.
+    static void CursorDispatch(On_GUIVirtualInputController.orig_UpdateCursor orig, GUIVirtualInputController self, Cursor cursor)
+    {
+        // With a visible UIItemSlot the dispatch runs so the inventory
+        // button works; ButtonControl below filters every other button.
+        if (!BlockActive || AllowInventory) orig(self, cursor);
+    }
+
+    static void SecondaryCursorDispatch(On_GUIVirtualInputController.orig_SecondaryUpdateCursor orig, GUIVirtualInputController self, Cursor cursor)
+    {
+        if (!BlockActive || AllowInventory) orig(self, cursor);
+    }
+
+    static bool ButtonAllowed(VirtualControlsHardwareConfigurationMapping_Layout.ContolType action) =>
+        !BlockActive || (AllowInventory &&
+            action == VirtualControlsHardwareConfigurationMapping_Layout.ContolType.InventoryToggle);
+
+    static void ButtonControl(On_GUIVirtualInputController.orig_UpdateCursorButtonControl orig, GUIVirtualInputController self, Vector2 cursorUIPosition, Cursor cursor, int slot, VirtualControlsHardwareConfigurationMapping_Layout.ContolType action, VirtualControlsHardwareConfigurationMapping_Layout slotConfig, bool expanded, ref float expandedSize)
+    {
+        if (ButtonAllowed(action)) orig(self, cursorUIPosition, cursor, slot, action, slotConfig, expanded, ref expandedSize);
+    }
+
+    static void SecondaryButtonControl(On_GUIVirtualInputController.orig_UpdateCursorSecondaryButtonControl orig, GUIVirtualInputController self, Vector2 cursorUIPosition, Cursor cursor, int slot, VirtualControlsHardwareConfigurationMapping_Layout.ContolType action, VirtualControlsHardwareConfigurationMapping_Layout slotConfig, bool expanded, ref float expandedSize)
+    {
+        if (ButtonAllowed(action)) orig(self, cursorUIPosition, cursor, slot, action, slotConfig, expanded, ref expandedSize);
+    }
+
+    static void GroupControl(On_GUIVirtualInputController.orig_UpdateCursorGroupControl orig, GUIVirtualInputController self, Vector2 cursorUIPosition, Cursor cursor, int slot, VirtualControlsBinding_Layout binding, VirtualControlsHardwareConfigurationMapping_Layout slotConfig, bool expanded, ref float expandedSize)
+    {
+        if (!BlockActive) orig(self, cursorUIPosition, cursor, slot, binding, slotConfig, expanded, ref expandedSize);
+    }
+
+    static void ExpandedGroupControl(On_GUIVirtualInputController.orig_UpdateExpandedCursorGroupControl orig, GUIVirtualInputController self, Vector2 cursorUIPosition, Cursor cursor, int slot, VirtualControlsBinding_Layout binding, VirtualControlsHardwareConfigurationMapping_Layout slotConfig, bool expanded, ref float expandedSize)
+    {
+        if (!BlockActive) orig(self, cursorUIPosition, cursor, slot, binding, slotConfig, expanded, ref expandedSize);
+    }
+
+    static void CursorMovement(On_GUIVirtualInputController.orig_UpdateCursorMovement orig, GUIVirtualInputController self)
+    {
+        if (!BlockActive) orig(self);
+    }
+
+    static Vector2 FilterFire(On_GUIVirtualInputController.orig_FilterFireAxis orig, GUIVirtualInputController self, Vector2 fireAxis) =>
+        BlockActive ? Vector2.Zero : orig(self, fireAxis);
+
     static void VirtualControllerUpdate(On_GUIVirtualInputController.orig_Update orig, GUIVirtualInputController self, float elapsedTime)
     {
+        bool inventoryBefore = Main.playerInventory;
         orig(self, elapsedTime);
         if (!BlockActive)
         {
@@ -112,11 +175,25 @@ internal static class UIInput
         }
         try
         {
+            // Revert an inventory toggle applied inside orig, and scrub the
+            // sustained fire state v13 left behind.
+            if (!AllowInventory) Main.playerInventory = inventoryBefore;
+            Player local = Main.LocalPlayer;
+            if (!local.IsNull) local.mouseInterface = true;
             if (!self.IsNull)
             {
                 self.InvalidateAllTouches();
                 ClearPressed(self.Pressed);
                 ClearPressed(self.WasPressed);
+                self.fireAxis = Vector2.Zero;
+                self.lastFireAxisRaw = Vector2.Zero;
+                self.grappleAxis = Vector2.Zero;
+                self.fireAxisActive = self.fireAxisFiring = self.fireButtonFiring = false;
+                self.wasFireAxisActive = self.wasFireButtonFiring = false;
+                self.grappleAxisActive = self.grappleAxisPressed = self.grappleFired = false;
+                self.UseButtonPressed = self.InventoryToggle = self.anyActive = false;
+                self.pulseLeft = self.pulseRight = false;
+                self.pulseLeftTime = self.pulseRightTime = 0;
             }
         }
         catch (Exception e) { ItemHooks.Report("TouchControls (block)", e); }
