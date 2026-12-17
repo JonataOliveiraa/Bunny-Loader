@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Terraria.GameContent.UI.Elements;
 using Terraria.ModLoader.Core;
 
 namespace Terraria.UI;
@@ -26,10 +27,21 @@ internal static class UIInput
 
     const int MaxEvents = 32;
 
+    // Full-screen input region: the game's own way to keep touches away from
+    // its touch controls (same rect the config menu popup registers).
+    internal static readonly Microsoft.Xna.Framework.Rectangle FullScreenRegion =
+        new(-4000, -4000, 12000, 12000);
+
+    // A suppress request stays valid only briefly; the mod renews it every
+    // frame while its UI is open. If renewals stop for any reason (UI closed,
+    // mod error, mod disabled), the block lapses by itself.
+    const long SuppressValidMs = 150;
+
     static readonly List<Touch> events = new();
     static readonly HashSet<UserInterface> drawn = new();
     static readonly List<UserInterface> registering = new();
     static bool hooked;
+    static long suppressUntil;
 
     internal static int Sequence { get; private set; }
 
@@ -42,6 +54,17 @@ internal static class UIInput
     internal static void Drawn(UserInterface ui)
     {
         drawn.Add(ui);
+        EnsureHooked();
+    }
+
+    internal static void SuppressTouchControls()
+    {
+        suppressUntil = Environment.TickCount64 + SuppressValidMs;
+        EnsureHooked();
+    }
+
+    static void EnsureHooked()
+    {
         if (hooked) return;
         hooked = true;
         ItemHooks.Once("UIInput", () => On_Main.DrawInterface += DrawInterface);
@@ -84,6 +107,15 @@ internal static class UIInput
             if (events.Count > MaxEvents) events.RemoveAt(0);
         }
         Current = new Touch(Sequence, left, right, Main.mouseX, Main.mouseY);
+        if (Environment.TickCount64 < suppressUntil)
+        {
+            try
+            {
+                GUIInputRegionManager manager = GUIInputRegionManager.Instance;
+                if (!manager.IsNull) manager.RegisterInputRegion(FullScreenRegion);
+            }
+            catch (Exception e) { ItemHooks.Report("TouchControls (suppress)", e); }
+        }
         if (drawn.Count == 0) return;
         registering.AddRange(drawn);
         drawn.Clear();

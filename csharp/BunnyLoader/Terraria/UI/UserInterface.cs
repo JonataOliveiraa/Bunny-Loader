@@ -53,6 +53,16 @@ public class UserInterface
 
     public Vector2 MousePosition;
     public bool IsVisible;
+
+    /// <summary>
+    /// Opt-in: while true and a state is open, the game's touch controls
+    /// (move/aim/jump buttons and touches behind this UI) are blocked, so
+    /// touches only reach this interface. The block is renewed every frame
+    /// this UI draws and lapses by itself when the state closes, the UI
+    /// stops drawing, or the mod is disabled, so controls can never stay
+    /// blocked. Default false keeps the previous behavior.
+    /// </summary>
+    public bool BlockGameTouchControls { get; set; }
     UIElement? lastElementHover;
     long clickDisabledUntil;
     bool isStateDirty;
@@ -205,6 +215,11 @@ public class UserInterface
         if (currentState == null) return;
         GUIInputRegionManager manager = GUIInputRegionManager.Instance;
         if (manager.IsNull) return;
+        if (BlockGameTouchControls)
+        {
+            manager.RegisterInputRegion(UIInput.FullScreenRegion);
+            return;
+        }
         foreach (UIElement element in currentState.Children)
         {
             if (element.IgnoresMouseInteraction) continue;
