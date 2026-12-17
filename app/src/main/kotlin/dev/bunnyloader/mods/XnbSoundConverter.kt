@@ -34,11 +34,7 @@ internal object XnbSoundConverter {
         require(data.size in 11..MAX_BYTES) { "XNB de som com tamanho inválido" }
         require(data[0] == 'X'.code.toByte() && data[1] == 'N'.code.toByte() &&
             data[2] == 'B'.code.toByte()) { "não é um arquivo XNB" }
-        require(data[4].toInt() == 5) { "XNB versão ${data[4]} (esperado 5)" }
-        require(data[5].toInt() and 0xC0 == 0) {
-            "XNB comprimido; descomprima antes (ex.: com xnbcli)"
-        }
-        val r = Reader(data, 10)
+        val r = Reader(XnbDecompressor.body(data), 0)
         val readers = List(r.var7()) { r.text().also { r.i32() } }
         require(readers.firstOrNull()?.contains("SoundEffectReader") == true) {
             "XNB não é um efeito sonoro"

@@ -196,11 +196,7 @@ internal object TexturePackFiles {
             if (packFile != null) {
                 val rel = dir.relativeTo(root).path.replace(File.separatorChar, '/')
                     .ifEmpty { "." }
-                val pc = runCatching {
-                    json.parseToJsonElement(
-                        packFile.readText().removePrefix("\uFEFF"),
-                    ).jsonObject
-                }.getOrNull()
+                val pc = runCatching { parsePackJson(packFile.readText()) }.getOrNull()
                 fun text(key: String) =
                     (pc?.get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
                 val version = pc?.get("Version") as? JsonObject
@@ -246,7 +242,7 @@ internal object TexturePackFiles {
         if (Catalog.MANIFESTS.any { File(root, it).isFile }) return null
         normalize(root)
         val source = File(root, "pack.json").takeIf { it.isFile } ?: return null
-        val pc = json.parseToJsonElement(source.readText().removePrefix("\uFEFF")).jsonObject
+        val pc = parsePackJson(source.readText())
         fun text(key: String) = (pc[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val name = text("Name")
         val author = text("Author")
@@ -264,7 +260,7 @@ internal object TexturePackFiles {
         require(major >= 0 && minor >= 0) { "versão inválida em pack.json" }
         val workshopFile = File(root, "workshop.json")
         val declared = workshopFile.takeIf { it.isFile }?.let {
-            runCatching { json.parseToJsonElement(it.readText()).jsonObject["SteamEntryId"]?.jsonPrimitive?.content }
+            runCatching { parsePackJson(it.readText())["SteamEntryId"]?.jsonPrimitive?.content }
                 .getOrNull()?.takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) }
         }
         if (steamId != null && declared != null) {
@@ -309,6 +305,86 @@ internal object TexturePackFiles {
         }
         File(root, "manifest.json").writeText(json.encodeToString(manifest))
         return manifest
+    }
+
+
+    /**
+     * Workshop authors sometimes save pack.json from a word processor, which
+     * swaps straight quotes for curly ones. Accept that, single quotes,
+     * comments and trailing commas instead of refusing the whole pack.
+     */
+    internal fun parsePackJson(text: String): JsonObject {
+        val clean = text.removePrefix("\uFEFF")
+        return runCatching { json.parseToJsonElement(clean).jsonObject }
+            .getOrElse { json.parseToJsonElement(repairJson(clean)).jsonObject }
+    }
+
+    private fun repairJson(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            when {
+                c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E' -> {
+                    val close = if (c == '"') '"' else '\u201D'
+                    out.append('"')
+                    i++
+                    while (i < text.length && text[i] != close) {
+                        when (val ch = text[i]) {
+                            '\\' -> {
+                                if (i + 1 < text.length) {
+                                    out.append(ch).append(text[i + 1])
+                                    i += 2
+                                } else i++
+                            }
+                            '"' -> { out.append("\\\""); i++ }
+                            '\n' -> { out.append("\\n"); i++ }
+                            '\r' -> { out.append("\\r"); i++ }
+                            '\t' -> { out.append("\\t"); i++ }
+                            else -> { out.append(ch); i++ }
+                        }
+                    }
+                    out.append('"')
+                    if (i < text.length) i++
+                }
+                c == '\'' || c == '\u2018' || c == '\u2019' -> {
+                    val close = if (c == '\'') '\'' else '\u2019'
+                    out.append('"')
+                    i++
+                    while (i < text.length && text[i] != close) {
+                        val ch = text[i]
+                        when {
+                            ch == '\\' && i + 1 < text.length && text[i + 1] == close -> {
+                                out.append(close); i += 2
+                            }
+                            ch == '"' -> { out.append("\\\""); i++ }
+                            ch == '\n' -> { out.append("\\n"); i++ }
+                            ch == '\r' -> { out.append("\\r"); i++ }
+                            ch == '\t' -> { out.append("\\t"); i++ }
+                            else -> { out.append(ch); i++ }
+                        }
+                    }
+                    out.append('"')
+                    if (i < text.length) i++
+                }
+                c == '/' && i + 1 < text.length && text[i + 1] == '/' -> {
+                    while (i < text.length && text[i] != '\n') i++
+                }
+                c == '/' && i + 1 < text.length && text[i + 1] == '*' -> {
+                    i += 2
+                    while (i + 1 < text.length && !(text[i] == '*' && text[i + 1] == '/')) i++
+                    i = minOf(i + 2, text.length)
+                }
+                c == ',' -> {
+                    var j = i + 1
+                    while (j < text.length && text[j].isWhitespace()) j++
+                    if (j >= text.length || text[j] !in "}]") out.append(c)
+                    i++
+                }
+                else -> { out.append(c); i++ }
+            }
+        }
+        return out.toString()
     }
 
     private fun convertPcFonts(root: File): Boolean {

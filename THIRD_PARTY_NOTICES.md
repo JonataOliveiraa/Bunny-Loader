@@ -151,13 +151,15 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-### unzstd and XZ for Java
+### unzstd, XZ for Java and LZX
 
 The pure-Java zstd decoder vendored under `app/src/main/java/com/qyntrax/unzstd`
 is unzstd (https://github.com/qyntrax/unzstd), licensed under the Apache
 License 2.0; its files keep their license headers. LZMA decompression uses
 XZ for Java (`org.tukaani:xz`, https://tukaani.org/xz/java.html), which is
-in the public domain.
+in the public domain. The LZX decoder in `XnbDecompressor.kt` is a Kotlin
+port of FNA's LzxDecoder.cs (Copyright 2003-2004 Stuart Caie, Copyright
+2011 Ali Scissons), released under a dual MSPL/LGPL license.
 
 ### Android Jetpack, Kotlin and kotlinx
 

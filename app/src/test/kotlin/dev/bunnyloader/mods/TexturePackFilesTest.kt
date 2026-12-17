@@ -39,6 +39,18 @@ class TexturePackFilesTest {
         assertEquals(m.uid, TexturePackFiles.convertPcPack(dir)!!.uid)
     }
 
+    @Test fun acceptsCurlyQuotesInPackJson() = temporary { dir ->
+        File(dir, "Content/Images").mkdirs()
+        File(dir, "Content/Images/Item_1.png").writeBytes(byteArrayOf(1))
+        File(dir, "pack.json").writeText(
+            "{\u201CName\u201D: \u201C[c/ffa311:Staff]\u201D, \u201CAuthor\u201D: \u2018A\u2019,}",
+        )
+        val m = TexturePackFiles.convertPcPack(dir)!!
+        assertEquals("[c/ffa311:Staff]", m.name)
+        assertEquals("A", m.author)
+        assertEquals("[c/ffa311:Staff]", TexturePackFiles.discoverSubpacks(dir).single().name)
+    }
+
     @Test fun preservesBunnyManifestAndFindsWrappedRoot() = temporary { dir ->
         val nested = File(dir, "Pack/Inside").apply { mkdirs() }
         File(nested, "manifest.json").writeText("original")

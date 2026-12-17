@@ -179,9 +179,7 @@ internal object XnbFontConverter {
         require(data.size > 10 && data[0] == 'X'.code.toByte() && data[1] == 'N'.code.toByte() && data[2] == 'B'.code.toByte()) {
             "not an XNB file"
         }
-        require(data[4].toInt() == 5) { "XNB version ${data[4]} (expected 5)" }
-        require(data[5].toInt() and 0xC0 == 0) { "compressed XNB; decompress it first (e.g. with xnbcli)" }
-        val r = Reader(data, 10)
+        val r = Reader(XnbDecompressor.body(data), 0)
         val readers = List(r.var7()) { r.text().also { r.i32() } }
         require(readers.firstOrNull()?.contains("DynamicSpriteFontReader") == true) { "not a ReLogic DynamicSpriteFont" }
         r.var7()
