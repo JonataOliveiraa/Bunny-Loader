@@ -88,4 +88,27 @@ internal object TexturePackFiles {
         }
         return hasFonts(root)
     }
+
+    val SOUND_EXTENSIONS get() = ResourcePackLayout.SOUND_EXTENSIONS
+
+    fun sounds(dir: File): File? = ResourcePackLayout.sounds(dir)
+    fun music(dir: File): File? = ResourcePackLayout.music(dir)
+    fun hasSounds(dir: File): Boolean = ResourcePackLayout.hasSounds(dir)
+    fun normalize(root: File) = ResourcePackNormalize.normalize(root)
+
+    data class Subpack(
+        val dir: File,
+        val relPath: String,
+        val name: String,
+        val author: String,
+        val version: String,
+    )
+
+    fun discoverSubpacks(root: File): List<Subpack> =
+        ResourcePackSubpacks.discover(root)
+
+    internal fun parsePackJson(text: String) = ResourcePackJson.parse(text)
+
+    fun installSteamIcon(root: File, preview: ByteArray?): Boolean =
+        ResourcePackIcon.installSteamIcon(root, preview)
 }
