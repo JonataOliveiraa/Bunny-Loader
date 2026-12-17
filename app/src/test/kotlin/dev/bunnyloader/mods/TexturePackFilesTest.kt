@@ -14,10 +14,10 @@ class TexturePackFilesTest {
     }
 
     @Test fun texturesNeedImagesAndNoScript() = temporary { dir ->
-        assertFalse(TexturePackFiles.hasImages(dir))
+        assertFalse(ResourcePackLayout.hasImages(dir))
         File(dir, "Images").mkdirs()
         File(dir, "Images/NPC_125.png").writeBytes(byteArrayOf(1))
-        assertTrue(TexturePackFiles.hasImages(dir))
+        assertTrue(ResourcePackLayout.hasImages(dir))
     }
 
     @Test fun convertsPcMetadataAndKeepsIdentityAcrossVersions() = temporary { dir ->
@@ -25,7 +25,7 @@ class TexturePackFilesTest {
         File(dir, "Content/Images/NPC_125.png").writeBytes(byteArrayOf(1))
         File(dir, "pack.json").writeText("""{"Name":"Pack","Author":"TdT","Description":"Sprites","Version":{"major":1,"minor":12}}""")
         File(dir, "workshop.json").writeText("""{"SteamEntryId":3798222774}""")
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals("Pack", m.name)
         assertEquals("TdT", m.author)
         assertEquals("1.12.0", m.version)
@@ -36,7 +36,7 @@ class TexturePackFilesTest {
         assertEquals(m, Json.decodeFromString<ModManifest>(File(dir, "manifest.json").readText()))
         File(dir, "manifest.json").delete()
         File(dir, "pack.json").writeText("""{"Name":"Renamed","Author":"TdT","Version":{"major":2,"minor":0}}""")
-        assertEquals(m.uid, TexturePackFiles.convertPcPack(dir)!!.uid)
+        assertEquals(m.uid, ResourcePackConvert.convertPcPack(dir)!!.uid)
     }
 
     @Test fun acceptsCurlyQuotesInPackJson() = temporary { dir ->
@@ -45,24 +45,24 @@ class TexturePackFilesTest {
         File(dir, "pack.json").writeText(
             "{\u201CName\u201D: \u201C[c/ffa311:Staff]\u201D, \u201CAuthor\u201D: \u2018A\u2019,}",
         )
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals("[c/ffa311:Staff]", m.name)
         assertEquals("A", m.author)
-        assertEquals("[c/ffa311:Staff]", TexturePackFiles.discoverSubpacks(dir).single().name)
+        assertEquals("[c/ffa311:Staff]", ResourcePackSubpacks.discover(dir).single().name)
     }
 
     @Test fun preservesBunnyManifestAndFindsWrappedRoot() = temporary { dir ->
         val nested = File(dir, "Pack/Inside").apply { mkdirs() }
         File(nested, "manifest.json").writeText("original")
         File(nested, "pack.json").writeText("invalid")
-        assertEquals(nested, TexturePackFiles.importRoot(dir))
-        assertNull(TexturePackFiles.convertPcPack(nested))
+        assertEquals(nested, ResourcePackLayout.importRoot(dir))
+        assertNull(ResourcePackConvert.convertPcPack(nested))
         assertEquals("original", File(nested, "manifest.json").readText())
     }
 
     @Test fun rejectsPcPackWithoutImages() = temporary { dir ->
         File(dir, "pack.json").writeText("""{"Name":"Empty"}""")
-        assertThrows(IllegalArgumentException::class.java) { TexturePackFiles.convertPcPack(dir) }
+        assertThrows(IllegalArgumentException::class.java) { ResourcePackConvert.convertPcPack(dir) }
         assertFalse(File(dir, "manifest.json").exists())
     }
 
@@ -71,7 +71,7 @@ class TexturePackFilesTest {
         File(dir, "Content/Images/Item_1.png").writeBytes(byteArrayOf(1))
         File(dir, "pack.json").writeText("""{"Name":"Pack","Description":"First line
 Second line","Version":{"major":1,"minor":12}}""")
-        assertEquals("First line\nSecond line", TexturePackFiles.convertPcPack(dir)!!.description)
+        assertEquals("First line\nSecond line", ResourcePackConvert.convertPcPack(dir)!!.description)
     }
 
     private fun subpack(dir: File, name: String) {
@@ -88,22 +88,22 @@ Second line","Version":{"major":1,"minor":12}}""")
         // pack.json dentro de Content não é subpack
         File(dir, "Base/Content/pack.json").writeText("""{"Name":"Fake"}""")
         File(dir, "readme.txt").writeText("oi")
-        val found = TexturePackFiles.discoverSubpacks(dir)
+        val found = ResourcePackSubpacks.discover(dir)
         assertEquals(listOf("Base", "Optional/Dark"), found.map { it.relPath })
         assertEquals(listOf("Base", "Dark"), found.map { it.name })
     }
 
     @Test fun singlePackDiscoveryIsJustItself() = temporary { dir ->
         subpack(dir, "Solo")
-        val found = TexturePackFiles.discoverSubpacks(dir)
+        val found = ResourcePackSubpacks.discover(dir)
         assertEquals(listOf("."), found.map { it.relPath })
     }
 
     @Test fun subpacksOfSameSteamItemGetDistinctStableUids() = temporary { dir ->
         val a = File(dir, "A").also { subpack(it, "A") }
         val b = File(dir, "B").also { subpack(it, "B") }
-        val ma = TexturePackFiles.convertPcPack(a, identitySuffix = "A", steamId = "123")!!
-        val mb = TexturePackFiles.convertPcPack(b, identitySuffix = "B", steamId = "123")!!
+        val ma = ResourcePackConvert.convertPcPack(a, identitySuffix = "A", steamId = "123")!!
+        val mb = ResourcePackConvert.convertPcPack(b, identitySuffix = "B", steamId = "123")!!
         assertTrue(ma.uid != mb.uid)
         // workshop.json gravado com o ID confirmado e link da Steam
         assertTrue(File(a, "workshop.json").readText().contains("123"))
@@ -112,7 +112,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(a, "manifest.json").delete()
         assertEquals(
             ma.uid,
-            TexturePackFiles.convertPcPack(a, identitySuffix = "A", steamId = "123")!!.uid,
+            ResourcePackConvert.convertPcPack(a, identitySuffix = "A", steamId = "123")!!.uid,
         )
     }
 
@@ -120,7 +120,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "assets/content/images/nested").mkdirs()
         File(dir, "assets/content/images/nested/Item_1.PNG").writeBytes(byteArrayOf(1))
         File(dir, "Pack.JSON").writeText("""{"Name":"Variant","Author":"A"}""")
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals(PackType.TEXTURE, m.packType)
         assertTrue(File(dir, "Images/nested/Item_1.PNG").isFile)
     }
@@ -129,7 +129,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "sprites").mkdirs()
         File(dir, "sprites/Item_2.png").writeBytes(byteArrayOf(2))
         File(dir, "pack.json").writeText("""{"Name":"Loose"}""")
-        assertEquals(PackType.TEXTURE, TexturePackFiles.convertPcPack(dir)!!.packType)
+        assertEquals(PackType.TEXTURE, ResourcePackConvert.convertPcPack(dir)!!.packType)
         assertTrue(File(dir, "Images/sprites/Item_2.png").isFile)
     }
 
@@ -138,7 +138,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "content/images/Item_1.png").writeBytes(byteArrayOf(1))
         File(dir, "evil.cs").writeText("class Evil {}")
         File(dir, "pack.json").writeText("""{"Name":"Evil"}""")
-        assertThrows(IllegalArgumentException::class.java) { TexturePackFiles.convertPcPack(dir) }
+        assertThrows(IllegalArgumentException::class.java) { ResourcePackConvert.convertPcPack(dir) }
         assertFalse(File(dir, "manifest.json").exists())
     }
 
@@ -146,7 +146,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         subpack(dir, "Pack")
         File(dir, "workshop.json").writeText("""{"SteamEntryId":999}""")
         assertThrows(IllegalArgumentException::class.java) {
-            TexturePackFiles.convertPcPack(dir, steamId = "123")
+            ResourcePackConvert.convertPcPack(dir, steamId = "123")
         }
     }
 
@@ -177,10 +177,10 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "Content/Music").mkdirs()
         File(dir, "Content/Music/Music_1.ogg").writeBytes(byteArrayOf(1))
         File(dir, "pack.json").writeText("{\"Name\":\"Sons\",\"Author\":\"A\"}")
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals(PackType.SOUND, m.packType)
         assertEquals("sound", m.type)
-        assertTrue(TexturePackFiles.hasSounds(dir))
+        assertTrue(ResourcePackLayout.hasSounds(dir))
         val wav = File(dir, "Sounds/Item_1.wav")
         assertTrue(wav.isFile)
         assertEquals("RIFF", String(wav.readBytes().copyOfRange(0, 4)))
@@ -193,11 +193,11 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "Content/Music/Music_6.ogg").writeBytes(byteArrayOf(1))
         File(dir, "icon.png").writeBytes(byteArrayOf(2))
         File(dir, "pack.json").writeText("{\"Name\":\"Menu Music\",\"Author\":\"A\"}")
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals(PackType.SOUND, m.packType)
         assertEquals("sound", m.type)
         assertEquals("Sons", m.category)
-        assertFalse(TexturePackFiles.hasImages(dir))
+        assertFalse(ResourcePackLayout.hasImages(dir))
         assertTrue(File(dir, "icon.png").isFile)
     }
 
@@ -207,7 +207,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "content/sounds").mkdirs()
         File(dir, "content/sounds/Menu_Tick.wav").writeBytes(byteArrayOf(1))
         File(dir, "pack.json").writeText("{\"Name\":\"Misto\"}")
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals(PackType.SOUND, m.packType)
         assertEquals("sound+texture", m.type)
         assertEquals(setOf(PackType.SOUND, PackType.TEXTURE), m.packTypes)
@@ -221,7 +221,7 @@ Second line","Version":{"major":1,"minor":12}}""")
         File(dir, "Content/Music").mkdirs()
         File(dir, "Content/Music/Music_3.mp3").writeBytes(byteArrayOf(1))
         File(dir, "pack.json").writeText("{\"Name\":\"Solto\"}")
-        val m = TexturePackFiles.convertPcPack(dir)!!
+        val m = ResourcePackConvert.convertPcPack(dir)!!
         assertEquals(PackType.SOUND, m.packType)
         assertTrue(File(dir, "Sounds/extras/Grab.ogg").isFile)
         assertTrue(File(dir, "Music/Music_3.mp3").isFile)
@@ -231,17 +231,17 @@ Second line","Version":{"major":1,"minor":12}}""")
         val png = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=",
         )
-        assertTrue(TexturePackFiles.installSteamIcon(dir, png))
+        assertTrue(ResourcePackIcon.installSteamIcon(dir, png))
         assertArrayEquals(png, File(dir, "icon.png").readBytes())
         // Reimport/backfill não sobrescreve ícone válido já presente.
         val other = png.copyOf().also { it[it.lastIndex] = 0 }
-        assertFalse(TexturePackFiles.installSteamIcon(dir, other))
+        assertFalse(ResourcePackIcon.installSteamIcon(dir, other))
         assertArrayEquals(png, File(dir, "icon.png").readBytes())
         // Ícone quebrado é substituído; preview inválido não instala nada.
         File(dir, "icon.png").writeBytes(byteArrayOf(1, 2, 3))
-        assertTrue(TexturePackFiles.installSteamIcon(dir, png))
+        assertTrue(ResourcePackIcon.installSteamIcon(dir, png))
         File(dir, "icon.png").delete()
-        assertFalse(TexturePackFiles.installSteamIcon(dir, byteArrayOf(1, 2, 3)))
+        assertFalse(ResourcePackIcon.installSteamIcon(dir, byteArrayOf(1, 2, 3)))
         assertFalse(File(dir, "icon.png").exists())
     }
 }

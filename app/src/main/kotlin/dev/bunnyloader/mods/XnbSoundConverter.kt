@@ -28,7 +28,7 @@ internal object XnbSoundConverter {
         require(data.size in 11..MAX_BYTES) { "XNB de som com tamanho inválido" }
         require(data[0] == 'X'.code.toByte() && data[1] == 'N'.code.toByte() &&
             data[2] == 'B'.code.toByte()) { "não é um arquivo XNB" }
-        val r = Reader(XnbDecompressor.body(data), 0)
+        val r = XnbReader(XnbDecompressor.body(data), "XNB truncado", "comprimento XNB inválido")
         val readers = List(r.var7()) { r.text().also { r.i32() } }
         require(readers.firstOrNull()?.contains("SoundEffectReader") == true) {
             "XNB não é um efeito sonoro"
@@ -70,37 +70,4 @@ internal object XnbSoundConverter {
 
     private fun u32(data: ByteArray, at: Int): Int =
         ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).getInt(at)
-
-    private class Reader(val data: ByteArray, var pos: Int) {
-        private val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-
-        fun take(n: Int): ByteArray {
-            require(n >= 0 && pos + n <= data.size) { "XNB truncado" }
-            return data.copyOfRange(pos, pos + n).also { pos += n }
-        }
-
-        fun u8(): Int {
-            require(pos < data.size) { "XNB truncado" }
-            return data[pos++].toInt() and 0xFF
-        }
-
-        fun i32(): Int {
-            require(pos + 4 <= data.size) { "XNB truncado" }
-            return buffer.getInt(pos).also { pos += 4 }
-        }
-
-        fun var7(): Int {
-            var value = 0
-            var shift = 0
-            while (true) {
-                val b = u8()
-                value = value or ((b and 0x7F) shl shift)
-                shift += 7
-                if (b and 0x80 == 0) return value
-                require(shift < 35) { "comprimento XNB inválido" }
-            }
-        }
-
-        fun text(): String = String(take(var7()), Charsets.UTF_8)
-    }
 }

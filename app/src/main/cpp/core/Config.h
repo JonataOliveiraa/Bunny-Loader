@@ -26,10 +26,6 @@ inline bool entryHasKind(const std::string& entry, const char* kind) {
     return false;
 }
 
-inline bool isResourcePackEntry(const std::string& entry) {
-    return !entry.empty() && entry[0] == '@';
-}
-
 struct Config {
     std::string gameLibDir;
     std::string modsDir;

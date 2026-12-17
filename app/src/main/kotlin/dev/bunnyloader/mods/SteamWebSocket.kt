@@ -5,18 +5,10 @@ import java.io.IOException
 import java.security.SecureRandom
 import java.util.Base64
 
-private fun ByteArrayOutputStream.writeInt32Le(value: Int) {
-    write(value and 0xFF)
-    write((value shr 8) and 0xFF)
-    write((value shr 16) and 0xFF)
-    write((value shr 24) and 0xFF)
-}
-
 internal class SteamWebSocket(host: String, port: Int) {
     private val socket = SteamPipeSupport.socketFactory(host, port)
     private val input = socket.getInputStream()
     private val output = socket.getOutputStream()
-    private var buffered = ByteArray(0)
     private val random = SecureRandom()
 
     init {
@@ -55,10 +47,12 @@ internal class SteamWebSocket(host: String, port: Int) {
         SteamPipeSupport.fail("a Steam recusou a conexão para baixar o pack")
     }
 
-    fun send(payload: ByteArray) {
+    fun send(payload: ByteArray) = sendFrame(0x82, payload)
+
+    private fun sendFrame(firstByte: Int, payload: ByteArray) {
         val mask = ByteArray(4).also { random.nextBytes(it) }
         val out = ByteArrayOutputStream()
-        out.write(0x82)
+        out.write(firstByte)
         when {
             payload.size < 126 -> out.write(0x80 or payload.size)
             payload.size < 65_536 -> {
@@ -111,7 +105,7 @@ internal class SteamWebSocket(host: String, port: Int) {
             }
             when (opcode) {
                 8 -> SteamPipeSupport.fail("a Steam fechou a conexão durante o download do pack")
-                9 -> sendPong(data)
+                9 -> sendFrame(0x8A, data)
                 10 -> Unit
                 else -> {
                     message.write(data)
@@ -121,28 +115,9 @@ internal class SteamWebSocket(host: String, port: Int) {
         }
     }
 
-    private fun sendPong(payload: ByteArray) {
-        val mask = ByteArray(4).also { random.nextBytes(it) }
-        val out = ByteArrayOutputStream()
-        out.write(0x8A)
-        out.write(0x80 or payload.size)
-        out.write(mask)
-        for (i in payload.indices) {
-            out.write(payload[i].toInt() xor mask[i % 4].toInt())
-        }
-        output.write(out.toByteArray())
-        output.flush()
-    }
-
     private fun readExact(count: Int): ByteArray {
         val out = ByteArray(count)
         var read = 0
-        if (buffered.isNotEmpty()) {
-            val take = minOf(count, buffered.size)
-            buffered.copyInto(out, 0, 0, take)
-            buffered = buffered.copyOfRange(take, buffered.size)
-            read = take
-        }
         while (read < count) {
             val n = input.read(out, read, count - read)
             if (n < 0) throw IOException("conexão com a Steam caiu")

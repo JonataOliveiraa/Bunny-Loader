@@ -1,10 +1,8 @@
 package dev.bunnyloader.mods
 
 import java.net.HttpURLConnection
-import java.net.URI
 import java.net.URLEncoder
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 
 internal object SteamWorkshopBrowse {
     private val EXCLUDED_BROWSE_TAGS = listOf(
@@ -42,7 +40,7 @@ internal object SteamWorkshopBrowse {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 throw SteamWorkshop.SteamException("a Steam respondeu ${conn.responseCode} ao listar a Oficina")
             }
-            conn.inputStream.use { SteamWorkshopSupport.readCapped(it, SteamWorkshopSupport.MAX_BROWSE_BYTES) }
+            conn.inputStream.use { SteamPipeSupport.readCapped(it, SteamWorkshopSupport.MAX_BROWSE_BYTES) }
                 ?.decodeToString()
                 ?: throw SteamWorkshop.SteamException("a lista da Oficina veio grande demais")
         } finally {
@@ -64,46 +62,22 @@ internal object SteamWorkshopBrowse {
         return out.toList()
     }
 
-    private fun fetchListings(ids: List<String>): List<SteamWorkshop.Listing> {
-        val body = buildString {
-            append("itemcount=").append(ids.size)
-            ids.forEachIndexed { index, id ->
-                append("&publishedfileids%5B").append(index).append("%5D=")
-                    .append(URLEncoder.encode(id, "UTF-8"))
-            }
-        }
-        val conn = SteamWorkshopSupport.connect(SteamWorkshopSupport.DETAILS_URL)
-        try {
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            conn.outputStream.use { it.write(body.encodeToByteArray()) }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                throw SteamWorkshop.SteamException("a Steam respondeu ${conn.responseCode} ao consultar a Oficina")
-            }
-            val bytes = conn.inputStream.use { SteamWorkshopSupport.readCapped(it, SteamWorkshopSupport.MAX_DETAILS_BYTES * 4) }
-                ?: throw SteamWorkshop.SteamException("a resposta da Steam veio grande demais")
-            return parseListings(bytes.decodeToString(), ids.toSet())
-        } finally {
-            conn.disconnect()
-        }
-    }
+    private fun fetchListings(ids: List<String>): List<SteamWorkshop.Listing> = parseListings(
+        SteamWorkshopSupport.fetchDetails(ids, SteamWorkshopSupport.MAX_DETAILS_BYTES * 4) {
+            "a Steam respondeu $it ao consultar a Oficina"
+        },
+        ids.toSet(),
+    )
 
     internal fun parseListings(text: String, requested: Set<String>): List<SteamWorkshop.Listing> {
-        val root = runCatching { SteamWorkshopSupport.json.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: throw SteamWorkshop.SteamException("a Steam respondeu num formato que este app não lê")
-        val response = root["response"] as? JsonObject ?: return emptyList()
+        val response = SteamWorkshopSupport.responseObject(text) ?: return emptyList()
         val details = response["publishedfiledetails"] as? kotlinx.serialization.json.JsonArray
             ?: return emptyList()
         val byId = LinkedHashMap<String, SteamWorkshop.Listing>()
         for (element in details) {
             val detail = element as? JsonObject ?: continue
             val id = SteamWorkshopSupport.stringOf(detail["publishedfileid"])
-            if (id !in requested || SteamWorkshopSupport.longOf(detail["result"]) != 1L) continue
-            if (SteamWorkshopSupport.longOf(detail["consumer_app_id"]) != SteamWorkshop.TERRARIA_APP_ID) continue
-            if (SteamWorkshopSupport.longOf(detail["banned"]) == 1L) continue
-            val visibility = detail["visibility"]?.let { SteamWorkshopSupport.longOf(it) }
-            if (visibility != null && visibility != 0L) continue
+            if (id !in requested || SteamWorkshopSupport.invalidReason(detail) != null) continue
             val size = SteamWorkshopSupport.longOf(detail["file_size"])
             if (size <= 0 || size > SteamWorkshop.MAX_DOWNLOAD_BYTES) continue
             val tags = (detail["tags"] as? kotlinx.serialization.json.JsonArray)
@@ -126,19 +100,15 @@ internal object SteamWorkshopBrowse {
 
     internal fun checkedPreviewUrl(raw: String): String {
         if (raw.isBlank()) return ""
-        val uri = runCatching { URI(raw.trim()) }.getOrNull()
-            ?: throw SteamWorkshop.SteamException("preview inválido")
-        val host = uri.host?.lowercase()
-        val allowed = host != null && (
-            host == "images.steamusercontent.com" ||
-                host.endsWith(".steamusercontent.com") ||
-                host == "steamstatic.com" || host.endsWith(".steamstatic.com")
-            )
-        if (!allowed || uri.userInfo != null ||
-            (uri.port != -1 && uri.port != 80 && uri.port != 443)
-        ) throw SteamWorkshop.SteamException("preview fora da CDN da Steam")
-        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
-        return "https://$host${uri.rawPath.orEmpty()}$query"
+        return SteamWorkshopSupport.checkedCdnUrl(
+            raw,
+            allowed = {
+                it.endsWith(".steamusercontent.com") ||
+                    SteamWorkshopSupport.isHostOrSubdomain(it, "steamstatic.com")
+            },
+            parseError = "preview inválido",
+            rejectError = { "preview fora da CDN da Steam" },
+        )
     }
 
         fun downloadPreview(url: String): ByteArray? {
@@ -148,7 +118,7 @@ internal object SteamWorkshopBrowse {
         return try {
             conn.setRequestProperty("Accept", "image/*")
             if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-            conn.inputStream.use { SteamWorkshopSupport.readCapped(it, SteamWorkshopSupport.MAX_PREVIEW_BYTES) }
+            conn.inputStream.use { SteamPipeSupport.readCapped(it, SteamWorkshopSupport.MAX_PREVIEW_BYTES) }
         } catch (_: Exception) {
             null
         } finally {

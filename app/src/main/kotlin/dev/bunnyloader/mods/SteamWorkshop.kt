@@ -33,25 +33,10 @@ data class Item(
     fun browse(query: String, page: Int): List<Listing> =
         SteamWorkshopBrowse.browse(query, page)
 
-    internal fun parseBrowseIds(html: String): List<String> =
-        SteamWorkshopBrowse.parseBrowseIds(html)
-
-    internal fun parseListings(text: String, requested: Set<String>): List<Listing> =
-        SteamWorkshopBrowse.parseListings(text, requested)
-
-    internal fun checkedPreviewUrl(raw: String): String =
-        SteamWorkshopBrowse.checkedPreviewUrl(raw)
-
     fun downloadPreview(url: String): ByteArray? =
         SteamWorkshopBrowse.downloadPreview(url)
 
     fun fetchItem(id: String): Item = SteamWorkshopDetails.fetch(id)
-
-    fun parseDetails(text: String, requestedId: String): Item =
-        SteamWorkshopDetails.parse(text, requestedId)
-
-    fun checkedFileUrl(raw: String): String =
-        SteamWorkshopDetails.checkedFileUrl(raw)
 
     fun download(item: Item, dest: File, onProgress: (Float) -> Unit = {}) =
         SteamWorkshopDownload.download(item, dest, onProgress)

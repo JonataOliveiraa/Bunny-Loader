@@ -19,10 +19,9 @@ class XnbDecompressorTest {
         return out.toByteArray()
     }
 
-    @Test fun decompressesLz4Body() {
-        val body = ByteArray(300) { (it * 7).toByte() }
-        // Literal-only LZ4 in two sequences is not valid without a match,
-        // so encode the whole body as one literal run.
+    // Literal-only LZ4 in two sequences is not valid without a match,
+    // so encode the whole body as one literal run.
+    private fun lz4Literal(body: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(0xF0)
         var rest = body.size - 15
@@ -32,7 +31,12 @@ class XnbDecompressorTest {
         }
         out.write(rest)
         out.write(body)
-        assertArrayEquals(body, XnbDecompressor.body(xnb(0x40, out.toByteArray(), body.size)))
+        return out.toByteArray()
+    }
+
+    @Test fun decompressesLz4Body() {
+        val body = ByteArray(300) { (it * 7).toByte() }
+        assertArrayEquals(body, XnbDecompressor.body(xnb(0x40, lz4Literal(body), body.size)))
     }
 
     @Test fun decompressesLzxUncompressedBlock() {
@@ -57,16 +61,7 @@ class XnbDecompressorTest {
 
     @Test fun readsCompressedFont() {
         val body = fontBody()
-        val payload = ByteArrayOutputStream()
-        payload.write(0xF0)
-        var rest = body.size - 15
-        while (rest >= 255) {
-            payload.write(255)
-            rest -= 255
-        }
-        payload.write(rest)
-        payload.write(body)
-        val font = XnbFontConverter.read(xnb(0x40, payload.toByteArray(), body.size))
+        val font = XnbFontConverter.read(xnb(0x40, lz4Literal(body), body.size))
         assertEquals(1, font.glyphs.size)
         assertEquals('A'.code, font.glyphs[0].code)
     }

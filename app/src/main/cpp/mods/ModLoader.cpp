@@ -66,7 +66,7 @@ void loadAll(const std::string& modsDir, const std::vector<ModSpec>& enabled) {
 
     std::vector<LoadedMod> listed;
     for (const auto& spec : enabled) {
-        if (isResourcePackEntry(spec.entry)) continue;
+        if (!spec.entry.empty() && spec.entry[0] == '@') continue; // resource pack: sem código para carregar
         const std::string& id = spec.id;
         LoadedMod mod;
         mod.id = id;

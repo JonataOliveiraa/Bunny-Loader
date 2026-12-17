@@ -7,8 +7,10 @@ internal object ResourcePackLayout {
     const val TAG = "BunnyLoader"
     val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
-    fun images(dir: File): File? = childIgnoreCase(dir, "Images")
-        ?: childIgnoreCase(dir, "Content")?.let { childIgnoreCase(it, "Images") }
+    private fun kindDir(dir: File, name: String): File? = childIgnoreCase(dir, name)
+        ?: childIgnoreCase(dir, "Content")?.let { childIgnoreCase(it, name) }
+
+    fun images(dir: File): File? = kindDir(dir, "Images")
 
     private val PREVIEW_NAMES = setOf("icon", "preview", "thumbnail", "cover", "banner")
 
@@ -20,8 +22,7 @@ internal object ResourcePackLayout {
         it.isFile && it.extension.equals("png", ignoreCase = true) && !isPreviewImage(it)
     } == true
 
-    fun fonts(dir: File): File? = childIgnoreCase(dir, "Fonts")
-        ?: childIgnoreCase(dir, "Content")?.let { childIgnoreCase(it, "Fonts") }
+    fun fonts(dir: File): File? = kindDir(dir, "Fonts")
 
     fun hasFonts(dir: File): Boolean = fonts(dir)?.listFiles()?.any {
         it.isFile && it.extension.equals("json", ignoreCase = true)
@@ -29,14 +30,25 @@ internal object ResourcePackLayout {
 
     val SOUND_EXTENSIONS = setOf("wav", "ogg", "mp3")
 
-    fun sounds(dir: File): File? = childIgnoreCase(dir, "Sounds")
-        ?: childIgnoreCase(dir, "Content")?.let { childIgnoreCase(it, "Sounds") }
+    fun sounds(dir: File): File? = kindDir(dir, "Sounds")
 
-    fun music(dir: File): File? = childIgnoreCase(dir, "Music")
-        ?: childIgnoreCase(dir, "Content")?.let { childIgnoreCase(it, "Music") }
+    fun music(dir: File): File? = kindDir(dir, "Music")
 
-        fun hasSounds(dir: File): Boolean = listOfNotNull(sounds(dir), music(dir)).any { folder ->
+    fun hasSounds(dir: File): Boolean = listOfNotNull(sounds(dir), music(dir)).any { folder ->
         folder.walkTopDown().any { it.isFile && it.extension.lowercase() in SOUND_EXTENSIONS }
+    }
+
+    /** Tipos presentes, som primeiro (capa não vira textura). */
+    fun kinds(sounds: Boolean, images: Boolean, fonts: Boolean): List<String> = buildList {
+        if (sounds) add("sound")
+        if (images) add("texture")
+        if (fonts) add("font")
+    }
+
+    fun category(primary: String): String = when (primary) {
+        "sound" -> "Sons"
+        "texture" -> "Texturas"
+        else -> "Fontes"
     }
 
     fun childIgnoreCase(dir: File, name: String): File? =

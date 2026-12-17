@@ -1,37 +1,17 @@
 package dev.bunnyloader.mods
 
-import java.net.HttpURLConnection
-import java.net.URI
-import java.net.URLEncoder
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 
 internal object SteamWorkshopDetails {
-    fun fetch(id: String): SteamWorkshop.Item {
-        val body = "itemcount=1&publishedfileids%5B0%5D=" +
-            URLEncoder.encode(id, "UTF-8")
-        val conn = SteamWorkshopSupport.connect(SteamWorkshopSupport.DETAILS_URL)
-        try {
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            conn.outputStream.use { it.write(body.encodeToByteArray()) }
-            val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
-                throw SteamWorkshop.SteamException("a Steam respondeu $code ao consultar o item $id")
-            }
-            val bytes = conn.inputStream.use { SteamWorkshopSupport.readCapped(it, SteamWorkshopSupport.MAX_DETAILS_BYTES) }
-                ?: throw SteamWorkshop.SteamException("a resposta da Steam veio grande demais")
-            return parse(bytes.decodeToString(), id)
-        } finally {
-            conn.disconnect()
-        }
-    }
+    fun fetch(id: String): SteamWorkshop.Item = parse(
+        SteamWorkshopSupport.fetchDetails(listOf(id), SteamWorkshopSupport.MAX_DETAILS_BYTES) {
+            "a Steam respondeu $it ao consultar o item $id"
+        },
+        id,
+    )
 
     fun parse(text: String, requestedId: String): SteamWorkshop.Item {
-        val root = runCatching { SteamWorkshopSupport.json.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: throw SteamWorkshop.SteamException("a Steam respondeu num formato que este app não lê")
-        val response = root["response"] as? JsonObject
+        val response = SteamWorkshopSupport.responseObject(text)
             ?: throw SteamWorkshop.SteamException("a Steam não devolveu os detalhes do item $requestedId")
         if (SteamWorkshopSupport.longOf(response["result"]) != 1L) {
             throw SteamWorkshop.SteamException("a Steam não encontrou o item $requestedId")
@@ -43,21 +23,8 @@ internal object SteamWorkshopDetails {
         if (id != requestedId) {
             throw SteamWorkshop.SteamException("a Steam devolveu outro item ($id) em vez do $requestedId")
         }
-        if (SteamWorkshopSupport.longOf(detail["result"]) != 1L) {
-            throw SteamWorkshop.SteamException("item $id não encontrado ou privado na Steam Workshop")
-        }
-        val appId = SteamWorkshopSupport.longOf(detail["consumer_app_id"])
-        if (appId != SteamWorkshop.TERRARIA_APP_ID) {
-            throw SteamWorkshop.SteamException(
-                "este item não é do Terraria (app $appId); só resource packs do Terraria entram",
-            )
-        }
-        if (SteamWorkshopSupport.longOf(detail["banned"]) == 1L) {
-            throw SteamWorkshop.SteamException("este item foi banido na Steam Workshop")
-        }
-        val visibility = detail["visibility"]?.let { SteamWorkshopSupport.longOf(it) }
-        if (visibility != null && visibility != 0L) {
-            throw SteamWorkshop.SteamException("este item não é público na Steam Workshop")
+        SteamWorkshopSupport.invalidReason(detail)?.let {
+            throw SteamWorkshop.SteamException(it)
         }
         val fileUrl = SteamWorkshopSupport.stringOf(detail["file_url"])
         val manifestId = SteamWorkshopSupport.unsignedLongOf(detail["hcontent_file"])
@@ -90,22 +57,14 @@ internal object SteamWorkshopDetails {
         )
     }
 
-        fun checkedFileUrl(raw: String): String {
-        val uri = runCatching { URI(raw.trim()) }.getOrNull()
-            ?: throw SteamWorkshop.SteamException("a Steam devolveu um endereço de download inválido")
-        val scheme = uri.scheme?.lowercase()
-        val host = uri.host?.lowercase()
-        val allowedHost = host != null && (
-            host == "steamusercontent-a.akamaihd.net" ||
-                host == "steamusercontent.com" || host.endsWith(".steamusercontent.com") ||
-                host == "steamstatic.com" || host.endsWith(".steamstatic.com")
-            )
-        if ((scheme != "https" && scheme != "http") || !allowedHost ||
-            uri.userInfo != null || (uri.port != -1 && uri.port != 80 && uri.port != 443)
-        ) {
-            throw SteamWorkshop.SteamException("endereço de download fora da CDN da Steam recusado: $host")
-        }
-        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
-        return "https://$host${uri.rawPath.orEmpty()}$query"
-    }
+    fun checkedFileUrl(raw: String): String = SteamWorkshopSupport.checkedCdnUrl(
+        raw,
+        allowed = {
+            it == "steamusercontent-a.akamaihd.net" ||
+                SteamWorkshopSupport.isHostOrSubdomain(it, "steamusercontent.com", "steamstatic.com")
+        },
+        parseError = "a Steam devolveu um endereço de download inválido",
+        rejectError = { "endereço de download fora da CDN da Steam recusado: $it" },
+        checkScheme = true,
+    )
 }

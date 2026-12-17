@@ -7,6 +7,11 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 internal object ResourcePackIcon {
+    private val PNG_MAGIC = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
+
+    private fun isPng(bytes: ByteArray): Boolean =
+        bytes.size >= PNG_MAGIC.size && bytes.copyOfRange(0, PNG_MAGIC.size).contentEquals(PNG_MAGIC)
+
     fun installSteamIcon(root: File, preview: ByteArray?): Boolean {
         if (preview == null || preview.isEmpty() || !root.isDirectory) return false
         val existing = Catalog.ICONS.map { File(root, it) }.firstOrNull { it.isFile }
@@ -32,9 +37,7 @@ internal object ResourcePackIcon {
 
     private fun isDecodableImage(bytes: ByteArray): Boolean {
         if (bytes.size < 12) return false
-        val png = bytes.copyOfRange(0, 8).contentEquals(
-            byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10),
-        )
+        val png = isPng(bytes)
         val jpeg = bytes[0] == (-1).toByte() && bytes[1] == (-40).toByte()
         val gif = bytes.decodeToString(0, 6) in setOf("GIF87a", "GIF89a")
         val webp = bytes.decodeToString(0, 4) == "RIFF" &&
@@ -45,10 +48,7 @@ internal object ResourcePackIcon {
 
         private fun previewPng(preview: ByteArray): ByteArray? = runCatching {
         if (!isDecodableImage(preview)) return@runCatching null
-        if (preview.copyOfRange(0, 8).contentEquals(
-                byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10),
-            )
-        ) return@runCatching preview
+        if (isPng(preview)) return@runCatching preview
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(preview, 0, preview.size, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0)

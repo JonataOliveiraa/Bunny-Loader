@@ -23,17 +23,17 @@ class SteamPipeTest {
     }
 
     @Test fun protoRoundTrip() {
-        val bytes = SteamPipe.Proto.writer()
+        val bytes = SteamProto.writer()
             .varint(1, 105600)
             .fixed64(10, 4547282046461278747L)
             .string(12, "ContentServerDirectory.GetManifestRequestCode#1")
             .build()
-        val fields = SteamPipe.Proto.parse(bytes)
-        assertEquals(105600L, SteamPipe.Proto.long(fields, 1))
-        assertEquals(4547282046461278747L, SteamPipe.Proto.fixed64(fields, 10))
+        val fields = SteamProto.parse(bytes)
+        assertEquals(105600L, SteamProto.long(fields, 1))
+        assertEquals(4547282046461278747L, SteamProto.long(fields, 10))
         assertEquals(
             "ContentServerDirectory.GetManifestRequestCode#1",
-            SteamPipe.Proto.string(fields, 12),
+            SteamProto.string(fields, 12),
         )
     }
 
@@ -42,48 +42,26 @@ class SteamPipeTest {
         // a CDN respondia 404 em todos os hosts com o sinal na URL.
         val codeBits = "17697761555329988299".toULong().toLong()
         assertTrue(codeBits < 0)
-        assertEquals("17697761555329988299", SteamPipe.unsigned(codeBits))
-        assertEquals("4547282046461278747", SteamPipe.unsigned(4547282046461278747L))
+        assertEquals("17697761555329988299", SteamPipeSupport.unsigned(codeBits))
+        assertEquals("4547282046461278747", SteamPipeSupport.unsigned(4547282046461278747L))
     }
 
     @Test fun cdnHostAllowlist() {
-        assertTrue(SteamPipe.isSteamCdnHost("cache2-iev-giga.steamcontent.com"))
-        assertTrue(SteamPipe.isSteamCdnHost("cdn.steamstatic.com"))
-        assertFalse(SteamPipe.isSteamCdnHost("steamcontent.com.evil.example.com"))
-        assertFalse(SteamPipe.isSteamCdnHost("evilsteamcontent.com"))
+        assertTrue(SteamCdn.isSteamCdnHost("cache2-iev-giga.steamcontent.com"))
+        assertTrue(SteamCdn.isSteamCdnHost("cdn.steamstatic.com"))
+        assertFalse(SteamCdn.isSteamCdnHost("steamcontent.com.evil.example.com"))
+        assertFalse(SteamCdn.isSteamCdnHost("evilsteamcontent.com"))
     }
 
     private fun manifestFixture(): ByteArray {
         // Payload: um arquivo com um chunk; metadata: depot/gid/tamanho.
-        fun fieldBytes(number: Int, bytes: ByteArray): ByteArray {
-            val out = ByteArrayOutputStream()
-            fun varint(value: Long) {
-                var v = value
-                while (true) {
-                    val b = (v and 0x7F).toInt()
-                    v = v ushr 7
-                    if (v == 0L) { out.write(b); return }
-                    out.write(b or 0x80)
-                }
-            }
-            varint((number.toLong() shl 3) or 2)
-            varint(bytes.size.toLong())
-            out.write(bytes)
-            return out.toByteArray()
-        }
         val sha = MessageDigest.getInstance("SHA-1").digest("hello".encodeToByteArray())
-        val chunk = ByteArrayOutputStream().apply {
-            write(fieldBytes(1, sha))
-            write(SteamPipe.Proto.writer().varint(3, 0).varint(4, 5).varint(5, 100).build())
-        }.toByteArray()
-        val file = ByteArrayOutputStream().apply {
-            write(fieldBytes(1, "Content\\pack.json".encodeToByteArray()))
-            write(SteamPipe.Proto.writer().varint(2, 5).varint(3, 0).build())
-            write(fieldBytes(5, sha))
-            write(fieldBytes(6, chunk))
-        }.toByteArray()
-        val payload = fieldBytes(1, file)
-        val metadata = SteamPipe.Proto.writer()
+        val chunk = SteamProto.writer().bytes(1, sha)
+            .varint(3, 0).varint(4, 5).varint(5, 100).build()
+        val file = SteamProto.writer().bytes(1, "Content\\pack.json".encodeToByteArray())
+            .varint(2, 5).varint(3, 0).bytes(5, sha).bytes(6, chunk).build()
+        val payload = SteamProto.writer().bytes(1, file).build()
+        val metadata = SteamProto.writer()
             .varint(1, 105600).varint(2, 4547282046461278747L)
             .varint(4, 0).varint(5, 5).build()
         val out = ByteArrayOutputStream()
@@ -95,7 +73,7 @@ class SteamPipeTest {
     }
 
     @Test fun parsesManifest() {
-        val manifest = SteamPipe.parseManifest(manifestFixture())
+        val manifest = SteamManifest.parse(manifestFixture())
         assertEquals(105600L, manifest.depotId)
         assertEquals(4547282046461278747L, manifest.gid)
         assertEquals(5L, manifest.totalOriginal)
@@ -120,7 +98,7 @@ class SteamPipeTest {
     @Test fun decryptsChunk() {
         val key = ByteArray(32) { (it * 7).toByte() }
         val plain = "conteudo do chunk".encodeToByteArray()
-        assertArrayEquals(plain, SteamPipe.decryptChunk(encryptChunk(plain, key), key))
+        assertArrayEquals(plain, SteamChunk.decrypt(encryptChunk(plain, key), key))
     }
 
     private fun crcBytes(data: ByteArray): ByteArray {
@@ -145,7 +123,7 @@ class SteamPipeTest {
             }
             write("zsv".encodeToByteArray())
         }.toByteArray()
-        assertArrayEquals(data, SteamPipe.decompressChunk(plain, data.size))
+        assertArrayEquals(data, SteamChunk.decompress(plain, data.size))
     }
 
     @Test fun decompressesVzLzmaChunk() {
@@ -165,7 +143,7 @@ class SteamPipeTest {
             le32(this, data.size)
             write("zv".encodeToByteArray())
         }.toByteArray()
-        assertArrayEquals(data, SteamPipe.decompressChunk(plain, data.size))
+        assertArrayEquals(data, SteamChunk.decompress(plain, data.size))
     }
 
     @Test fun decompressesZipAndRawChunks() {
@@ -176,7 +154,7 @@ class SteamPipeTest {
             zip.write(data)
             zip.closeEntry()
         }
-        assertArrayEquals(data, SteamPipe.decompressChunk(zipped.toByteArray(), data.size))
-        assertArrayEquals(data, SteamPipe.decompressChunk(data, data.size))
+        assertArrayEquals(data, SteamChunk.decompress(zipped.toByteArray(), data.size))
+        assertArrayEquals(data, SteamChunk.decompress(data, data.size))
     }
 }

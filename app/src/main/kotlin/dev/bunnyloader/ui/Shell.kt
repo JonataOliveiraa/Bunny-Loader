@@ -467,23 +467,16 @@ class Shell(context: Context) {
         private set
     private var pendingResult: ((Result<List<ModManifest>>) -> Unit)? = null
 
-    private val importBusy: Boolean
+    val importBusy: Boolean
         get() = importProgress != null || pendingUpdate != null || pendingSubpacks != null
 
     fun importPackage(uri: Uri, onResult: (Result<List<ModManifest>>) -> Unit) {
         if (importBusy) return
         importProgress = 0f
         scope.launch {
-            var shown = -1
             val staged = installLock.withLock {
                 withContext(Dispatchers.IO) {
-                    repo.stage(uri) { p ->
-                        val pct = (p * 100).toInt()
-                        if (pct != shown) {
-                            shown = pct
-                            scope.launch { if (importProgress != null) importProgress = p }
-                        }
-                    }
+                    repo.stage(uri, progressReporter())
                 }
             }
             handleStaged(staged, onResult)
@@ -598,14 +591,7 @@ class Shell(context: Context) {
         if (importBusy) return
         importProgress = 0f
         scope.launch {
-            var shown = -1
-            fun progress(p: Float) {
-                val pct = (p * 100).toInt()
-                if (pct != shown) {
-                    shown = pct
-                    scope.launch { if (importProgress != null) importProgress = p }
-                }
-            }
+            val progress = progressReporter()
             // Download fora do installLock (pode demorar); só o stage, que
             // usa a pasta .import compartilhada, entra na fila.
             val downloaded = withContext(Dispatchers.IO) {
@@ -641,6 +627,18 @@ class Shell(context: Context) {
                 }
             }
             handleStaged(staged, onResult)
+        }
+    }
+
+    // Reporter de progresso: só publica quando o percentual muda.
+    private fun progressReporter(): (Float) -> Unit {
+        var shown = -1
+        return { p ->
+            val pct = (p * 100).toInt()
+            if (pct != shown) {
+                shown = pct
+                scope.launch { if (importProgress != null) importProgress = p }
+            }
         }
     }
 

@@ -14,11 +14,6 @@
 package com.qyntrax.unzstd;
 
 import static com.qyntrax.unzstd.Util.checkState;
-import static java.lang.Math.min;
-import static java.lang.Math.toIntExact;
-
-import java.util.Objects;
-import java.util.StringJoiner;
 
 // Kept as a plain class (not a record): fields are read directly by the
 // decompressors, and the port stays Java 8-compatible for broad Android support.
@@ -37,47 +32,5 @@ class FrameHeader {
         this.contentSize = contentSize;
         this.dictionaryId = dictionaryId;
         this.hasChecksum = hasChecksum;
-    }
-
-    public int computeRequiredOutputBufferLookBackSize() {
-        if (contentSize < 0) {
-            return windowSize;
-        }
-        if (windowSize < 0) {
-            return toIntExact(contentSize);
-        }
-        return toIntExact(min(windowSize, contentSize));
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        FrameHeader that = (FrameHeader) o;
-        return headerSize == that.headerSize &&
-                windowSize == that.windowSize &&
-                contentSize == that.contentSize &&
-                dictionaryId == that.dictionaryId &&
-                hasChecksum == that.hasChecksum;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(headerSize, windowSize, contentSize, dictionaryId, hasChecksum);
-    }
-
-    @Override
-    public String toString() {
-        return new StringJoiner(", ", FrameHeader.class.getSimpleName() + "[", "]")
-                .add("headerSize=" + headerSize)
-                .add("windowSize=" + windowSize)
-                .add("contentSize=" + contentSize)
-                .add("dictionaryId=" + dictionaryId)
-                .add("hasChecksum=" + hasChecksum)
-                .toString();
     }
 }

@@ -83,11 +83,7 @@ internal object SteamWorkshopDownload {
                 }
                 break
             }
-            dest.delete()
-            if (!part.renameTo(dest)) {
-                part.copyTo(dest, overwrite = true)
-                part.delete()
-            }
+            SteamWorkshopSupport.movePart(part, dest)
         } catch (e: Exception) {
             part.delete()
             throw e

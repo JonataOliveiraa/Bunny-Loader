@@ -324,12 +324,6 @@ class ZstdFrameDecompressor {
                 hasChecksum);
     }
 
-    public static long getDecompressedSize(final Object inputBase, final long inputAddress, final long inputLimit) {
-        long input = inputAddress;
-        input += verifyMagic(inputBase, input, inputLimit);
-        return readFrameHeader(inputBase, input, inputLimit).contentSize;
-    }
-
     static int verifyMagic(Object inputBase, long inputAddress, long inputLimit) {
         verify(inputLimit - inputAddress >= 4, inputAddress, "Not enough input bytes");
 

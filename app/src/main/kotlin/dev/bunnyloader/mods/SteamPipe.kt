@@ -6,25 +6,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 internal object SteamPipe {
-    internal var socketFactory
-        get() = SteamPipeSupport.socketFactory
-        set(value) { SteamPipeSupport.socketFactory = value }
-
-    internal fun unsigned(value: Long): String = SteamPipeSupport.unsigned(value)
-    internal fun isSteamCdnHost(host: String): Boolean = SteamCdn.isSteamCdnHost(host)
-    internal val Proto get() = SteamProto
-
-    internal fun parseManifest(
-        data: ByteArray,
-        depotKey: ByteArray? = null,
-    ): SteamManifest.Manifest = SteamManifest.parse(data, depotKey)
-
-    internal fun decryptChunk(encrypted: ByteArray, depotKey: ByteArray): ByteArray =
-        SteamChunk.decrypt(encrypted, depotKey)
-
-    internal fun decompressChunk(plain: ByteArray, expectedSize: Int): ByteArray =
-        SteamChunk.decompress(plain, expectedSize)
-
     fun downloadWorkshopZip(
         appId: Long,
         manifestId: Long,
@@ -113,11 +94,7 @@ internal object SteamPipe {
                         }
                     }
                 }
-                dest.delete()
-                if (!part.renameTo(dest)) {
-                    part.copyTo(dest, overwrite = true)
-                    part.delete()
-                }
+                SteamWorkshopSupport.movePart(part, dest)
             } catch (e: Exception) {
                 part.delete()
                 throw e

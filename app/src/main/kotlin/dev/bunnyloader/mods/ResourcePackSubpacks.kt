@@ -1,32 +1,32 @@
 package dev.bunnyloader.mods
 
 import java.io.File
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 
 internal object ResourcePackSubpacks {
-    fun discover(root: File): List<TexturePackFiles.Subpack> {
-        val found = mutableListOf<TexturePackFiles.Subpack>()
+    data class Subpack(
+        val dir: File,
+        val relPath: String,
+        val name: String,
+        val author: String,
+        val version: String,
+    )
+
+    fun discover(root: File): List<Subpack> {
+        val found = mutableListOf<Subpack>()
         fun visit(dir: File, depth: Int) {
             val packFile = ResourcePackLayout.fileIgnoreCase(dir, "pack.json")
             if (packFile != null) {
                 val rel = dir.relativeTo(root).path.replace(File.separatorChar, '/')
                     .ifEmpty { "." }
                 val pc = runCatching { ResourcePackJson.parse(packFile.readText()) }.getOrNull()
-                fun text(key: String) =
-                    (pc?.get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
-                val version = pc?.get("Version") as? JsonObject
-                val major = (version?.get("major") as? JsonPrimitive)?.intOrNull ?: 1
-                val minor = (version?.get("minor") as? JsonPrimitive)?.intOrNull ?: 0
-                found += TexturePackFiles.Subpack(
+                val (major, minor) = ResourcePackJson.version(pc)
+                found += Subpack(
                     dir = dir,
                     relPath = rel,
-                    name = text("Name").ifBlank {
+                    name = ResourcePackJson.text(pc, "Name").ifBlank {
                         if (rel == ".") root.name else dir.name
                     },
-                    author = text("Author"),
+                    author = ResourcePackJson.text(pc, "Author"),
                     version = "$major.$minor.0",
                 )
             }
@@ -40,8 +40,8 @@ internal object ResourcePackSubpacks {
         }
         if (root.isDirectory) visit(root, 0)
         return found.sortedWith(
-            compareBy<TexturePackFiles.Subpack> { if (it.relPath == ".") 0 else 1 }
+            compareBy<Subpack> { if (it.relPath == ".") 0 else 1 }
                 .thenBy { it.relPath.lowercase() },
         )
-}
+    }
 }

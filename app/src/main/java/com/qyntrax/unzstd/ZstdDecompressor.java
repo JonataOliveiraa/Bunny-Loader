@@ -17,14 +17,8 @@ import static com.qyntrax.unzstd.Util.ARRAY_BYTE_BASE_OFFSET;
 import static java.lang.String.format;
 import static java.util.Objects.requireNonNull;
 
-public class ZstdDecompressor
-        implements Decompressor {
+public class ZstdDecompressor {
     private final ZstdFrameDecompressor decompressor = new ZstdFrameDecompressor();
-
-    public static long getDecompressedSize(byte[] input, int offset, int length) {
-        int baseAddress = ARRAY_BYTE_BASE_OFFSET + offset;
-        return ZstdFrameDecompressor.getDecompressedSize(input, baseAddress, baseAddress + length);
-    }
 
     private static void verifyRange(byte[] data, int offset, int length) {
         requireNonNull(data, "data is null");
@@ -33,7 +27,6 @@ public class ZstdDecompressor
         }
     }
 
-    @Override
     public int decompress(byte[] input, int inputOffset, int inputLength, byte[] output, int outputOffset, int maxOutputLength)
             throws MalformedInputException {
         verifyRange(input, inputOffset, inputLength);

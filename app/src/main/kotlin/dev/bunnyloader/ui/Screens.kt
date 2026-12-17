@@ -366,13 +366,18 @@ private fun SourceTab(text: String, selected: Boolean, modifier: Modifier, onCli
 }
 
 @Composable
-private fun SteamExplore(shell: Shell, query: String, modifier: Modifier = Modifier) {
-    val state = shell.steamListState
+private fun ImportDialogs(shell: Shell) {
     shell.importProgress?.let { ImportProgressDialog(it) }
     shell.pendingUpdate?.let { pkg ->
         UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
     }
     shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell::answerSubpacks) }
+}
+
+@Composable
+private fun SteamExplore(shell: Shell, query: String, modifier: Modifier = Modifier) {
+    val state = shell.steamListState
+    ImportDialogs(shell)
 
     LaunchedEffect(query) {
         delay(450)
@@ -442,8 +447,7 @@ private fun SteamRow(item: dev.bunnyloader.mods.SteamWorkshop.Listing, shell: Sh
     val preview by produceState(shell.steamPreview(item), item.id) {
         if (value == null) value = shell.loadSteamPreview(item)
     }
-    val importing = shell.importProgress != null || shell.pendingUpdate != null ||
-        shell.pendingSubpacks != null
+    val importing = shell.importBusy
     PixelCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -583,11 +587,14 @@ private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun SearchField(
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
+    placeholder: String = tr("SearchPlaceholder"), clearable: Boolean = true,
+) {
     Box(modifier.fillMaxWidth().pixelPanel(fill = Bl.Select, raised = false)
         .padding(horizontal = 12.dp, vertical = 10.dp)) {
         if (value.isEmpty()) {
-            PixelText(tr("SearchPlaceholder"), size = Ts.Body, color = Bl.TextMuted)
+            PixelText(placeholder, size = Ts.Body, color = Bl.TextMuted)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
@@ -600,7 +607,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
                 cursorBrush = SolidColor(Bl.PressedText),
                 modifier = Modifier.weight(1f),
             )
-            if (value.isNotEmpty()) {
+            if (clearable && value.isNotEmpty()) {
                 Box(Modifier.semantics { contentDescription = tr("ClearSearch") }
                     .pixelClickable { onChange("") }.padding(4.dp)) {
                     PixelIcon(R.drawable.ic_fechar, 18.dp)
@@ -640,8 +647,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var asking by remember { mutableStateOf(false) }
     var steamInput by rememberSaveable { mutableStateOf("") }
-    val importing = shell.importProgress != null || shell.pendingUpdate != null ||
-        shell.pendingSubpacks != null
+    val importing = shell.importBusy
     val reportImport: (Result<List<ModManifest>>) -> Unit = { result ->
         aviso = result.fold(
             onSuccess = { installed ->
@@ -663,13 +669,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     ) { uri ->
         if (uri != null) shell.importPackage(uri, reportImport)
     }
-    shell.importProgress?.let { ImportProgressDialog(it) }
-    shell.pendingUpdate?.let { pkg ->
-        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
-    }
-    shell.pendingSubpacks?.let { pkg ->
-        SubpackDialog(pkg, shell::answerSubpacks)
-    }
+    ImportDialogs(shell)
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -708,22 +708,10 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                 }
                 PixelText(tr("SteamImport"), size = Ts.Body, color = Bl.PressedText)
                 PixelText(tr("SteamImportHint"), size = Ts.Small, color = Bl.TextDim)
-                Box(Modifier.fillMaxWidth().pixelPanel(fill = Bl.Select, raised = false)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    if (steamInput.isEmpty()) {
-                        PixelText(tr("SteamIdPlaceholder"), size = Ts.Body, color = Bl.TextMuted)
-                    }
-                    BasicTextField(
-                        value = steamInput,
-                        onValueChange = { steamInput = it },
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontFamily = PixelFont, fontSize = Ts.Body.sp, color = Bl.Text,
-                        ),
-                        cursorBrush = SolidColor(Bl.PressedText),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                SearchField(
+                    steamInput, { steamInput = it },
+                    placeholder = tr("SteamIdPlaceholder"), clearable = false,
+                )
                 PixelButton(
                     tr("SteamDownload"),
                     {

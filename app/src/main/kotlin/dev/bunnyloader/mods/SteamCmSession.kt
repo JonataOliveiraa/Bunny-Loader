@@ -2,11 +2,8 @@ package dev.bunnyloader.mods
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.SecureRandom
 import java.util.zip.GZIPInputStream
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -31,18 +28,18 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
         const val PROTOCOL_VERSION = 65580
         const val ANON_STEAM_ID = (1L shl 56) or (10L shl 52)
         fun open(): SteamCmSession {
-            val text = httpGetText(SteamPipeSupport.CM_LIST_URL)
+            val text = SteamCdn.httpGet(SteamPipeSupport.CM_LIST_URL, SteamPipeSupport.MAX_JSON_BYTES)
+                ?.decodeToString()
                 ?: SteamPipeSupport.fail("a Steam não devolveu a lista de servidores de conexão")
-            val root = runCatching { Json.parseToJsonElement(text) as? JsonObject }
-                .getOrNull() ?: SteamPipeSupport.fail("a Steam respondeu num formato que este app não lê")
-            val endpoints = ((root["response"] as? JsonObject)
+            val endpoints = (SteamWorkshopSupport.responseObject(text)
                 ?.get("serverlist") as? JsonArray)
                 ?.mapNotNull { entry ->
                     ((entry as? JsonObject)?.get("endpoint") as? JsonPrimitive)
                         ?.contentOrNull
                 }?.filter { endpoint ->
-                    val host = endpoint.substringBeforeLast(':').lowercase()
-                    host == "steamserver.net" || host.endsWith(".steamserver.net")
+                    SteamWorkshopSupport.isHostOrSubdomain(
+                        endpoint.substringBeforeLast(':').lowercase(), "steamserver.net",
+                    )
                 }?.take(6)
                 ?: SteamPipeSupport.fail("a Steam não devolveu a lista de servidores de conexão")
             var lastError: Exception? = null
@@ -59,20 +56,6 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
             }
             SteamPipeSupport.fail("não consegui conectar na Steam para baixar o pack" +
                 (lastError?.message?.let { " ($it)" } ?: ""))
-        }
-
-        private fun httpGetText(url: String): String? {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            try {
-                conn.connectTimeout = SteamPipeSupport.CONNECT_TIMEOUT_MS
-                conn.readTimeout = SteamPipeSupport.READ_TIMEOUT_MS
-                conn.setRequestProperty("User-Agent", "BunnyLoader")
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-                return conn.inputStream.use { SteamPipeSupport.readCapped(it, SteamPipeSupport.MAX_JSON_BYTES) }
-                    ?.decodeToString()
-            } finally {
-                conn.disconnect()
-            }
         }
     }
 
@@ -92,7 +75,7 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
         if (result != 1L) {
             SteamPipeSupport.fail("a Steam recusou a conexão anônima para baixar o pack (erro $result)")
         }
-        steamId = SteamProto.fixed64(header, 1).takeIf { it != 0L } ?: steamId
+        steamId = SteamProto.long(header, 1).takeIf { it != 0L } ?: steamId
         sessionId = SteamProto.long(header, 2).toInt()
     }
 
@@ -166,7 +149,7 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
             for ((emsg, header, body) in unpack(packet)) {
                 if (emsg != wantEmsg) continue
                 if (jobTarget != null &&
-                    SteamProto.fixed64(header, 11) != jobTarget
+                    SteamProto.long(header, 11) != jobTarget
                 ) continue
                 return Triple(emsg, header, body)
             }

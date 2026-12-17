@@ -98,7 +98,7 @@ internal object SteamManifest {
         val payloadBytes = payload ?: SteamPipeSupport.fail("o manifest do pack veio sem conteúdo")
         val meta = metadata?.let { SteamProto.parse(it) } ?: emptyList()
         val filenamesEncrypted = SteamProto.long(meta, 4) == 1L
-        val files = SteamProto.all(payloadBytes).filter { it.first == 1 }.map { (_, raw) ->
+        val files = SteamProto.parse(payloadBytes).filter { it.first == 1 }.map { (_, raw) ->
             val fields = SteamProto.parse(raw as ByteArray)
             var name = SteamProto.string(fields, 1)
             if (filenamesEncrypted) name = decryptFilename(name, depotKey)

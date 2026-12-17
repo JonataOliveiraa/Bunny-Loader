@@ -1,6 +1,9 @@
 package dev.bunnyloader.mods
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 
 internal object ResourcePackJson {
@@ -10,44 +13,46 @@ internal object ResourcePackJson {
             .getOrElse { ResourcePackLayout.json.parseToJsonElement(repairJson(clean)).jsonObject }
     }
 
+    fun text(pc: JsonObject?, key: String): String =
+        (pc?.get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+    fun version(pc: JsonObject?): Pair<Int, Int> {
+        val version = pc?.get("Version") as? JsonObject
+        val major = (version?.get("major") as? JsonPrimitive)?.intOrNull ?: 1
+        val minor = (version?.get("minor") as? JsonPrimitive)?.intOrNull ?: 0
+        return major to minor
+    }
+
     private fun repairJson(text: String): String {
         val out = StringBuilder(text.length)
         var i = 0
         while (i < text.length) {
             val c = text[i]
             when {
-                c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E' -> {
-                    val close = if (c == '"') '"' else '\u201D'
-                    out.append('"')
-                    i++
-                    while (i < text.length && text[i] != close) {
-                        when (val ch = text[i]) {
-                            '\\' -> {
-                                if (i + 1 < text.length) {
-                                    out.append(ch).append(text[i + 1])
-                                    i += 2
-                                } else i++
-                            }
-                            '"' -> { out.append("\\\""); i++ }
-                            '\n' -> { out.append("\\n"); i++ }
-                            '\r' -> { out.append("\\r"); i++ }
-                            '\t' -> { out.append("\\t"); i++ }
-                            else -> { out.append(ch); i++ }
-                        }
+                c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E' ||
+                    c == '\'' || c == '\u2018' || c == '\u2019' -> {
+                    // Aspas duplas (retas ou curvas): barra escapa o próximo
+                    // caractere como está. Aspas simples: barra só escapa o
+                    // fechamento; o resto é texto comum.
+                    val double = c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E'
+                    val close = when {
+                        c == '"' -> '"'
+                        double -> '\u201D'
+                        c == '\'' -> '\''
+                        else -> '\u2019'
                     }
-                    out.append('"')
-                    if (i < text.length) i++
-                }
-                c == '\'' || c == '\u2018' || c == '\u2019' -> {
-                    val close = if (c == '\'') '\'' else '\u2019'
                     out.append('"')
                     i++
                     while (i < text.length && text[i] != close) {
                         val ch = text[i]
                         when {
-                            ch == '\\' && i + 1 < text.length && text[i + 1] == close -> {
+                            ch == '\\' && double && i + 1 < text.length -> {
+                                out.append(ch).append(text[i + 1]); i += 2
+                            }
+                            ch == '\\' && !double && i + 1 < text.length && text[i + 1] == close -> {
                                 out.append(close); i += 2
                             }
+                            ch == '\\' && double -> i++
                             ch == '"' -> { out.append("\\\""); i++ }
                             ch == '\n' -> { out.append("\\n"); i++ }
                             ch == '\r' -> { out.append("\\r"); i++ }

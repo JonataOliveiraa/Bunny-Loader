@@ -70,14 +70,13 @@ internal object SteamChunk {
     }
 
         fun decompress(plain: ByteArray, expectedSize: Int): ByteArray {
-        fun magic(vararg bytes: Int): Boolean =
-            plain.size >= bytes.size && bytes.indices.all { plain[it] == bytes[it].toByte() }
+        fun hasMagic(magic: String): Boolean =
+            plain.size >= magic.length && magic.indices.all { plain[it] == magic[it].code.toByte() }
+        fun hasTrailer(trailer: String): Boolean =
+            trailer.indices.all { plain[plain.size - trailer.length + it] == trailer[it].code.toByte() }
         return when {
-            magic('V'.code, 'S'.code, 'Z'.code) -> {
-                if (plain.size < 8 + 15 || plain[3] != 'a'.code.toByte() ||
-                    plain[plain.size - 3] != 'z'.code.toByte() ||
-                    plain[plain.size - 2] != 's'.code.toByte() ||
-                    plain[plain.size - 1] != 'v'.code.toByte()
+            hasMagic("VSZ") -> {
+                if (plain.size < 8 + 15 || !hasMagic("VSZa") || !hasTrailer("zsv")
                 ) SteamPipeSupport.fail("chunk zstd do pack veio num formato que este app não lê")
                 val out = ByteArray(expectedSize)
                 val frameLength = plain.size - 8 - 15
@@ -90,10 +89,8 @@ internal object SteamChunk {
                 checkCrc(out, plain, plain.size - 15)
                 out
             }
-            magic('V'.code, 'Z'.code) -> {
-                if (plain.size < 7 + 5 + 10 || plain[2] != 'a'.code.toByte() ||
-                    plain[plain.size - 2] != 'z'.code.toByte() ||
-                    plain[plain.size - 1] != 'v'.code.toByte()
+            hasMagic("VZ") -> {
+                if (plain.size < 7 + 5 + 10 || !hasMagic("VZa") || !hasTrailer("zv")
                 ) SteamPipeSupport.fail("chunk LZMA do pack veio num formato que este app não lê")
                 val props = plain[7]
                 val dictSize = SteamPipeSupport.int32Le(plain, 8)
@@ -108,7 +105,7 @@ internal object SteamChunk {
                 checkCrc(out, plain, plain.size - 10)
                 out
             }
-            magic('P'.code, 'K'.code) -> {
+            hasMagic("PK") -> {
                 ZipInputStream(ByteArrayInputStream(plain)).use { zip ->
                     if (zip.nextEntry == null) SteamPipeSupport.fail("chunk zip do pack veio vazio")
                     SteamPipeSupport.readCapped(zip, expectedSize.toLong())
@@ -125,11 +122,5 @@ internal object SteamChunk {
         val crc = CRC32().apply { update(data) }.value
         if (crc != expected) SteamPipeSupport.fail("chunk do pack não confere com o CRC do manifest")
     }
-
-    private fun SteamPipeSupport.int32Le(bytes: ByteArray, offset: Int): Int =
-        (bytes[offset].toInt() and 0xFF) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
-            ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 3].toInt() and 0xFF) shl 24)
 
 }

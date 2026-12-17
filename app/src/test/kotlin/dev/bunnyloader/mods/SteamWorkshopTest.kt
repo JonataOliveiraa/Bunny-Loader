@@ -61,7 +61,7 @@ class SteamWorkshopTest {
     }]}}"""
 
     @Test fun acceptsTerrariaItemAndUpgradesHttpCdn() {
-        val item = SteamWorkshop.parseDetails(details(), "3798222774")
+        val item = SteamWorkshopDetails.parse(details(), "3798222774")
         assertEquals("Pack", item.title)
         assertEquals(12345L, item.fileSize)
         assertTrue(item.fileUrl.startsWith("https://steamusercontent-a.akamaihd.net/"))
@@ -69,7 +69,7 @@ class SteamWorkshopTest {
             "https://images.steamusercontent.com/ugc/1/preview.jpg",
             item.previewUrl,
         )
-        val upgraded = SteamWorkshop.parseDetails(
+        val upgraded = SteamWorkshopDetails.parse(
             details(fileUrl = "http://cloud-3.steamusercontent.com/ugc/1/pack.zip"),
             "3798222774",
         )
@@ -80,7 +80,7 @@ class SteamWorkshopTest {
     }
 
     @Test fun acceptsMissingFileUrlWithManifestForSteamPipe() {
-        val item = SteamWorkshop.parseDetails(
+        val item = SteamWorkshopDetails.parse(
             details(fileUrl = "", hcontent = "\"4547282046461278747\""),
             "3798222774",
         )
@@ -103,14 +103,14 @@ class SteamWorkshopTest {
         )
         for (body in cases) {
             assertThrows(body, SteamWorkshop.SteamException::class.java) {
-                SteamWorkshop.parseDetails(body, "3798222774")
+                SteamWorkshopDetails.parse(body, "3798222774")
             }
         }
         assertThrows(SteamWorkshop.SteamException::class.java) {
-            SteamWorkshop.parseDetails(details(), "111")
+            SteamWorkshopDetails.parse(details(), "111")
         }
         assertThrows(SteamWorkshop.SteamException::class.java) {
-            SteamWorkshop.parseDetails("not json", "3798222774")
+            SteamWorkshopDetails.parse("not json", "3798222774")
         }
     }
 
@@ -122,7 +122,7 @@ class SteamWorkshopTest {
             <a href="https://example.com/sharedfiles/filedetails/?id=333">other</a>
         """.trimIndent()
         // IDs só viram item depois da validação em lote; host do HTML não importa.
-        assertEquals(listOf("111", "222", "333"), SteamWorkshop.parseBrowseIds(html))
+        assertEquals(listOf("111", "222", "333"), SteamWorkshopBrowse.parseBrowseIds(html))
         val body = """{"response":{"result":1,"publishedfiledetails":[
           {"publishedfileid":"111","result":1,"consumer_app_id":105600,"title":"Font Pack",
            "file_size":"1234","subscriptions":"55","visibility":0,"banned":0,
@@ -135,13 +135,13 @@ class SteamWorkshopTest {
           {"publishedfileid":"333","result":1,"consumer_app_id":550,"title":"Other game",
            "file_size":"1234","visibility":0,"banned":0,"tags":[]}
         ]}}"""
-        val listings = SteamWorkshop.parseListings(body, setOf("111", "222", "333"))
+        val listings = SteamWorkshopBrowse.parseListings(body, setOf("111", "222", "333"))
         assertEquals(1, listings.size)
         assertEquals("Font Pack", listings.single().title)
         assertEquals(55L, listings.single().subscriptions)
         assertTrue(listings.single().previewUrl.startsWith("https://images.steamusercontent.com/"))
         assertThrows(SteamWorkshop.SteamException::class.java) {
-            SteamWorkshop.checkedPreviewUrl("https://steamusercontent.com.evil.example.com/x.jpg")
+            SteamWorkshopBrowse.checkedPreviewUrl("https://steamusercontent.com.evil.example.com/x.jpg")
         }
     }
 }

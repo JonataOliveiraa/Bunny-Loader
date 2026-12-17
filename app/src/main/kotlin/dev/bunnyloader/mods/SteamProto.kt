@@ -5,26 +5,17 @@ import java.io.ByteArrayOutputStream
 internal object SteamProto {
     class Writer {
         private val out = ByteArrayOutputStream()
-        fun varint(field: Int, value: Long): Writer {
-            writeVarint(((field.toLong() shl 3) or 0))
-            writeVarint(value)
-            return this
+        fun varint(field: Int, value: Long): Writer = apply { tag(field, 0); writeVarint(value) }
+        fun fixed64(field: Int, value: Long): Writer = apply {
+            tag(field, 1)
+            for (shift in 0 until 64 step 8) out.write(((value shr shift) and 0xFF).toInt())
         }
-        fun fixed64(field: Int, value: Long): Writer {
-            writeVarint(((field.toLong() shl 3) or 1))
-            for (shift in 0 until 64 step 8) {
-                out.write(((value shr shift) and 0xFF).toInt())
-            }
-            return this
+        fun bytes(field: Int, value: ByteArray): Writer = apply {
+            tag(field, 2); writeVarint(value.size.toLong()); out.write(value)
         }
-        fun string(field: Int, value: String): Writer {
-            val bytes = value.encodeToByteArray()
-            writeVarint(((field.toLong() shl 3) or 2))
-            writeVarint(bytes.size.toLong())
-            out.write(bytes)
-            return this
-        }
+        fun string(field: Int, value: String): Writer = bytes(field, value.encodeToByteArray())
         fun build(): ByteArray = out.toByteArray()
+        private fun tag(field: Int, wire: Int) = writeVarint((field.toLong() shl 3) or wire.toLong())
         private fun writeVarint(value: Long) {
             var v = value
             while (true) {
@@ -56,21 +47,21 @@ internal object SteamProto {
             }
             SteamPipeSupport.fail("resposta da Steam num formato que este app não lê")
         }
+        fun readFixed(count: Int): Long? {
+            if (offset + count > bytes.size) return null
+            var value = 0L
+            for (i in 0 until count) {
+                value = value or ((bytes[offset + i].toLong() and 0xFF) shl (8 * i))
+            }
+            offset += count
+            return value
+        }
         while (offset < bytes.size) {
             val tag = readVarint()
             val field = (tag shr 3).toInt()
             when ((tag and 7).toInt()) {
                 0 -> out += field to readVarint()
-                1 -> {
-                    if (offset + 8 > bytes.size) break
-                    var value = 0L
-                    for (i in 0 until 8) {
-                        value = value or
-                            ((bytes[offset + i].toLong() and 0xFF) shl (8 * i))
-                    }
-                    offset += 8
-                    out += field to value
-                }
+                1 -> out += field to (readFixed(8) ?: break)
                 2 -> {
                     val length = readVarint()
                     if (length < 0 || offset + length > bytes.size) {
@@ -79,28 +70,15 @@ internal object SteamProto {
                     out += field to bytes.copyOfRange(offset, offset + length.toInt())
                     offset += length.toInt()
                 }
-                5 -> {
-                    if (offset + 4 > bytes.size) break
-                    var value = 0L
-                    for (i in 0 until 4) {
-                        value = value or
-                            ((bytes[offset + i].toLong() and 0xFF) shl (8 * i))
-                    }
-                    offset += 4
-                    out += field to value
-                }
+                5 -> out += field to (readFixed(4) ?: break)
                 else -> SteamPipeSupport.fail("resposta da Steam num formato que este app não lê")
             }
         }
         return out
     }
 
-    fun all(bytes: ByteArray): List<Pair<Int, Any>> = parse(bytes)
-
     fun long(fields: List<Pair<Int, Any>>, field: Int): Long =
         fields.firstOrNull { it.first == field }?.second as? Long ?: 0L
-
-    fun fixed64(fields: List<Pair<Int, Any>>, field: Int): Long = long(fields, field)
 
     fun bytes(fields: List<Pair<Int, Any>>, field: Int): ByteArray =
         fields.firstOrNull { it.first == field }?.second as? ByteArray ?: ByteArray(0)

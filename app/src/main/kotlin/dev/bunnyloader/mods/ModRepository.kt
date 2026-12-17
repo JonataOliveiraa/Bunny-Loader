@@ -74,18 +74,14 @@ class ModRepository(private val context: Context) {
      */
     private fun reclassify(dir: File, manifest: ModManifest): ModManifest {
         if (manifest.packType == PackType.MOD) return manifest
-        val kinds = buildList {
-            if (TexturePackFiles.hasSounds(dir)) add("sound")
-            if (TexturePackFiles.hasImages(dir)) add("texture")
-            if (TexturePackFiles.hasFonts(dir)) add("font")
-        }
+        val kinds = ResourcePackLayout.kinds(
+            ResourcePackLayout.hasSounds(dir),
+            ResourcePackLayout.hasImages(dir),
+            ResourcePackLayout.hasFonts(dir),
+        )
         if (kinds.isEmpty()) return manifest
         val type = kinds.joinToString("+")
-        val category = when (kinds.first()) {
-            "sound" -> "Sons"
-            "texture" -> "Texturas"
-            else -> "Fontes"
-        }
+        val category = ResourcePackLayout.category(kinds.first())
         if (manifest.type == type && manifest.category == category) return manifest
         val fixed = manifest.copy(type = type, category = category)
         runCatching {
@@ -184,14 +180,14 @@ class ModRepository(private val context: Context) {
             }
             onProgress(UNZIP_SHARE)
 
-            val root = TexturePackFiles.importRoot(temp)
+            val root = ResourcePackLayout.importRoot(temp)
             // Pacote Bunny (manifest na raiz) segue como sempre. Sem manifest,
             // vários pack.json = subpacks para escolher; um só = pack comum,
             // mesmo que ele esteja numa subpasta com arquivos extras ao lado.
             val subpacks = if (Catalog.MANIFESTS.any { File(root, it).isFile }) {
                 emptyList()
             } else {
-                TexturePackFiles.discoverSubpacks(root)
+                ResourcePackSubpacks.discover(root)
             }
             if (subpacks.size > 1) {
                 return@runCatching stageSubpacks(
@@ -199,8 +195,8 @@ class ModRepository(private val context: Context) {
                 )
             }
             val packRoot = subpacks.singleOrNull()?.dir ?: root
-            TexturePackFiles.convertPcPack(packRoot, steamId = steamId)
-            if (steamId != null) TexturePackFiles.installSteamIcon(packRoot, steamPreview)
+            ResourcePackConvert.convertPcPack(packRoot, steamId = steamId)
+            if (steamId != null) ResourcePackIcon.installSteamIcon(packRoot, steamPreview)
 
             val manifest = readManifest(packRoot)
                 ?: error("pacote sem ${Catalog.MANIFESTS.first()}")
@@ -212,7 +208,7 @@ class ModRepository(private val context: Context) {
             // Backfill já no reimport: mesmo se o usuário cancelar a
             // atualização, o pack instalado sem ícone ganha o preview.
             if (steamId != null && installedDir != null) {
-                TexturePackFiles.installSteamIcon(installedDir, steamPreview)
+                ResourcePackIcon.installSteamIcon(installedDir, steamPreview)
             }
             StagedPackage(manifest, installed, packRoot, temp)
         } catch (e: Throwable) {
@@ -248,11 +244,11 @@ class ModRepository(private val context: Context) {
             }
         }
         if (manifest.packType == PackType.TEXTURE) {
-            require(TexturePackFiles.hasImages(root)) { "pacote de textura sem PNGs em Images/" }
+            require(ResourcePackLayout.hasImages(root)) { "pacote de textura sem PNGs em Images/" }
         } else if (manifest.packType == PackType.FONT) {
-            require(TexturePackFiles.hasFonts(root)) { "pacote de fonte sem .json em Fonts/" }
+            require(ResourcePackLayout.hasFonts(root)) { "pacote de fonte sem .json em Fonts/" }
         } else if (manifest.packType == PackType.SOUND) {
-            require(TexturePackFiles.hasSounds(root)) {
+            require(ResourcePackLayout.hasSounds(root)) {
                 "pacote de som sem .wav/.ogg/.mp3 em Sounds/ ou Music/"
             }
         } else {
@@ -269,7 +265,7 @@ class ModRepository(private val context: Context) {
     private fun stageSubpacks(
         root: File,
         temp: File,
-        subpacks: List<TexturePackFiles.Subpack>,
+        subpacks: List<ResourcePackSubpacks.Subpack>,
         validate: (ModManifest) -> Unit,
         steamId: String?,
         resourcePackOnly: Boolean,
@@ -281,10 +277,10 @@ class ModRepository(private val context: Context) {
         // nunca no subpack filho já convertido.
         for (sub in subpacks.sortedByDescending { it.relPath.count { c -> c == '/' } }) {
             runCatching {
-                val manifest = TexturePackFiles.convertPcPack(
+                val manifest = ResourcePackConvert.convertPcPack(
                     sub.dir, identitySuffix = sub.relPath, steamId = steamId,
                 ) ?: error("subpack sem pack.json válido")
-                if (steamId != null) TexturePackFiles.installSteamIcon(sub.dir, steamPreview)
+                if (steamId != null) ResourcePackIcon.installSteamIcon(sub.dir, steamPreview)
                 checkManifest(sub.dir, manifest, resourcePackOnly = true)
                 validate(manifest)
                 manifest
@@ -306,7 +302,7 @@ class ModRepository(private val context: Context) {
         // escolha for cancelada depois.
         if (steamId != null) {
             for (manifest in manifests.values) {
-                dirOf(manifest.uid)?.let { TexturePackFiles.installSteamIcon(it, steamPreview) }
+                dirOf(manifest.uid)?.let { ResourcePackIcon.installSteamIcon(it, steamPreview) }
             }
         }
         val first = subpacks.firstNotNullOfOrNull { manifests[it.relPath] }
@@ -487,11 +483,11 @@ class ModRepository(private val context: Context) {
     fun nativeEntry(m: ModManifest): String? {
         if (m.packType == PackType.MOD) return entryName(m.uid)
         val dir = dirOf(m.uid)
-        val kinds = buildList {
-            if (dir != null && TexturePackFiles.hasSounds(dir)) add("sound")
-            if (dir != null && TexturePackFiles.hasImages(dir)) add("texture")
-            if (dir != null && TexturePackFiles.hasFonts(dir)) add("font")
-        }.ifEmpty {
+        val kinds = ResourcePackLayout.kinds(
+            dir != null && ResourcePackLayout.hasSounds(dir),
+            dir != null && ResourcePackLayout.hasImages(dir),
+            dir != null && ResourcePackLayout.hasFonts(dir),
+        ).ifEmpty {
             listOf(when (m.packType) {
                 PackType.SOUND -> "sound"
                 PackType.FONT -> "font"
@@ -507,11 +503,11 @@ class ModRepository(private val context: Context) {
 
     private fun entryOf(dir: File): File? {
         val m = readManifest(dir) ?: return null
-        if (m.packType == PackType.TEXTURE) return TexturePackFiles.images(dir)?.takeIf { TexturePackFiles.hasImages(dir) }
-        if (m.packType == PackType.FONT) return TexturePackFiles.fonts(dir)?.takeIf { TexturePackFiles.hasFonts(dir) }
+        if (m.packType == PackType.TEXTURE) return ResourcePackLayout.images(dir)?.takeIf { ResourcePackLayout.hasImages(dir) }
+        if (m.packType == PackType.FONT) return ResourcePackLayout.fonts(dir)?.takeIf { ResourcePackLayout.hasFonts(dir) }
         if (m.packType == PackType.SOUND) {
-            return (TexturePackFiles.sounds(dir) ?: TexturePackFiles.music(dir))
-                ?.takeIf { TexturePackFiles.hasSounds(dir) }
+            return (ResourcePackLayout.sounds(dir) ?: ResourcePackLayout.music(dir))
+                ?.takeIf { ResourcePackLayout.hasSounds(dir) }
         }
         return m.entryNames.firstNotNullOfOrNull { name ->
             resolvePackagePath(dir.path, true, name)?.let(::File)?.takeIf { it.isFile }
