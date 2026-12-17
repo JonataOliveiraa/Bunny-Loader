@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria.Audio;
@@ -15,6 +16,20 @@ namespace Terraria.GameContent.UI.Elements;
 /// tempo. Enquanto um slot está visível numa janela com
 /// BlockGameTouchControls, o botão do inventário é liberado (andar,
 /// mirar e pular continuam bloqueados).
+///
+/// É um slot de inventário comum, não um slot de acessório/equipamento.
+/// Um slot de acessório nativo, bonito e junto dos slots normais do jogo,
+/// fica para uma etapa futura.
+///
+/// O gesto é processado na fase de desenho da interface, antes do
+/// inventário nativo desenhar: é nessa fase que o jogo resolve o
+/// arrastar-e-soltar dele e devolve para a origem um item solto fora de
+/// um slot conhecido. Processar só no Update (como na v14) chegava um
+/// frame tarde: o slot ficava verde durante o arrasto, mas ao soltar o
+/// jogo já tinha devolvido o item pro inventário e o mouseItem estava
+/// vazio. Soltando aqui, antes do desenho nativo, o que sobrar na mão
+/// (troca ou resto de stack) ainda volta pra origem pelo caminho do
+/// próprio jogo.
 /// </summary>
 public class UIItemSlot : UIElement
 {
@@ -32,18 +47,37 @@ public class UIItemSlot : UIElement
     }
 
     public UIItemSlot(Item[] items, int index)
+        : this(CheckedItems(items, index), index, true) { }
+
+    static Item[] CheckedItems(Item[] items, int index)
+    {
+        if (items == null) throw new ArgumentNullException(nameof(items));
+        if ((uint)index >= (uint)items.Length)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "UIItemSlot index is outside the items array");
+        return items;
+    }
+
+    // Construtor auxiliar: valida antes de capturar o array, pra erro
+    // de uso sair nomeado na criação e não no meio de um arrasto.
+    UIItemSlot(Item[] items, int index, bool validated)
         : this(() => items[index], item => items[index] = item) { }
 
     public Item Item
     {
-        get => Normalize(getItem());
-        set => setItem(Normalize(value));
+        get => SafeGet();
+        set => TrySet(Normalize(value), SafeGet());
     }
 
     public bool IsEmpty => Item.IsAir;
 
     public Func<Item, bool>? CanAcceptItem { get; set; }
-    public int MaxStack { get; set; }
+
+    int maxStack;
+    public int MaxStack
+    {
+        get => maxStack;
+        set => maxStack = Math.Max(0, value);
+    }
     public bool AllowPlace { get; set; } = true;
     public bool AllowTake { get; set; } = true;
     public bool AllowSwap { get; set; } = true;
@@ -55,9 +89,60 @@ public class UIItemSlot : UIElement
 
     static Item Normalize(Item item)
     {
-        if (item.IsNull) return new Item();
-        if (!item.IsAir && item.stack <= 0) item.TurnToAir();
-        return item;
+        try
+        {
+            if (item.IsNull) return new Item();
+            if (!item.IsAir && item.stack <= 0) item.TurnToAir();
+            return item;
+        }
+        catch (Exception e)
+        {
+            ItemHooks.Report("UIItemSlot.Normalize", e);
+            return new Item();
+        }
+    }
+
+    // Callback do mod nunca derruba o jogo nem some/duplica item:
+    // get que lança lê como vazio (log nomeado), set que lança aborta
+    // a transferência e tenta restaurar o valor anterior.
+    Item SafeGet()
+    {
+        try { return Normalize(getItem()); }
+        catch (Exception e)
+        {
+            ItemHooks.Report("UIItemSlot.getItem", e);
+            return new Item();
+        }
+    }
+
+    bool TrySet(Item value, Item rollback)
+    {
+        try
+        {
+            setItem(value);
+            return true;
+        }
+        catch (Exception e)
+        {
+            ItemHooks.Report("UIItemSlot.setItem", e);
+            try { setItem(rollback); }
+            catch (Exception e2) { ItemHooks.Report("UIItemSlot.setItem (rollback)", e2); }
+            return false;
+        }
+    }
+
+    static Item? SafeClone(Item item)
+    {
+        try
+        {
+            Item clone = item.Clone();
+            return clone.IsNull ? null : Normalize(clone);
+        }
+        catch (Exception e)
+        {
+            ItemHooks.Report("UIItemSlot.Clone", e);
+            return null;
+        }
     }
 
     int Limit(Item item)
@@ -71,19 +156,31 @@ public class UIItemSlot : UIElement
     {
         if (item.IsAir) return true;
         if (CanAcceptItem == null) return true;
-        try { return CanAcceptItem(item); }
+        // Cópia pro callback: ele não pode mutar o item da mão/slot.
+        Item? probe = SafeClone(item);
+        if (probe == null) return false;
+        try { return CanAcceptItem(probe.Value); }
         catch (Exception e) { ItemHooks.Report("UIItemSlot.CanAcceptItem", e); return false; }
     }
 
     void Changed(Item before, Item after)
     {
+        // Cada handler isolado e com cópias: callback que lança ou
+        // muta o item não afeta a transferência já feita nem os outros.
+        Item beforeCopy = SafeClone(before) ?? new Item();
+        Item afterCopy = SafeClone(after) ?? new Item();
+        try { OnItemChanged?.Invoke(beforeCopy, afterCopy); }
+        catch (Exception e) { ItemHooks.Report("UIItemSlot.OnItemChanged", e); }
         try
         {
-            OnItemChanged?.Invoke(before, after);
-            if (!after.IsAir && (before.IsAir || before.type != after.type)) OnItemPlaced?.Invoke(after);
-            if (before.IsAir == false && after.IsAir) OnItemTaken?.Invoke(before);
+            if (!after.IsAir && (before.IsAir || before.type != after.type)) OnItemPlaced?.Invoke(afterCopy);
         }
-        catch (Exception e) { ItemHooks.Report("UIItemSlot.OnItemChanged", e); }
+        catch (Exception e) { ItemHooks.Report("UIItemSlot.OnItemPlaced", e); }
+        try
+        {
+            if (!before.IsAir && after.IsAir) OnItemTaken?.Invoke(beforeCopy);
+        }
+        catch (Exception e) { ItemHooks.Report("UIItemSlot.OnItemTaken", e); }
     }
 
     // Transferência atômica: valida tudo antes de escrever qualquer coisa.
@@ -97,7 +194,7 @@ public class UIItemSlot : UIElement
         if (hand.IsAir)
         {
             if (slot.IsAir || !AllowTake) return false;
-            setItem(new Item());
+            if (!TrySet(new Item(), slot)) return false;
             Main.mouseItem = slot;
             Changed(slot, new Item());
             return true;
@@ -109,16 +206,18 @@ public class UIItemSlot : UIElement
             int move = Math.Min(hand.stack, Limit(hand));
             if (move == hand.stack)
             {
-                setItem(hand);
+                if (!TrySet(hand, slot)) return false;
                 Main.mouseItem = new Item();
             }
             else
             {
-                Item placed = hand.Clone();
-                placed.stack = move;
-                placed.favorited = false;
+                Item? placed = SafeClone(hand);
+                if (placed == null) return false;
+                Item placedItem = placed.Value;
+                placedItem.stack = move;
+                placedItem.favorited = false;
+                if (!TrySet(placedItem, slot)) return false;
                 hand.stack -= move;
-                setItem(placed);
                 Main.mouseItem = hand;
             }
             Changed(slot, Item);
@@ -130,9 +229,14 @@ public class UIItemSlot : UIElement
             int room = Limit(slot) - slot.stack;
             if (room <= 0) return false;
             int move = Math.Min(room, hand.stack);
+            int slotBefore = slot.stack;
             slot.stack += move;
+            if (!TrySet(slot, slot))
+            {
+                slot.stack = slotBefore;
+                return false;
+            }
             hand.stack -= move;
-            setItem(slot);
             if (hand.stack <= 0) hand.TurnToAir();
             Main.mouseItem = hand;
             Changed(slot, slot);
@@ -141,7 +245,7 @@ public class UIItemSlot : UIElement
 
         if (!AllowTake || !AllowSwap) return false;
         if (hand.stack > Limit(hand)) return false;
-        setItem(hand);
+        if (!TrySet(hand, slot)) return false;
         Main.mouseItem = slot;
         Changed(slot, hand);
         return true;
@@ -153,12 +257,19 @@ public class UIItemSlot : UIElement
         if (slot.IsAir || slot.stack <= 1 || !AllowTake) return false;
         if (!Normalize(Main.mouseItem).IsAir) return false;
         int half = (slot.stack + 1) / 2;
-        Item taken = slot.Clone();
-        taken.stack = half;
-        taken.favorited = false;
+        Item? taken = SafeClone(slot);
+        if (taken == null) return false;
+        Item takenItem = taken.Value;
+        takenItem.stack = half;
+        takenItem.favorited = false;
+        int slotBefore = slot.stack;
         slot.stack -= half;
-        setItem(slot);
-        Main.mouseItem = taken;
+        if (!TrySet(slot, slot))
+        {
+            slot.stack = slotBefore;
+            return false;
+        }
+        Main.mouseItem = takenItem;
         Changed(slot, slot);
         return true;
     }
@@ -170,68 +281,277 @@ public class UIItemSlot : UIElement
         if (slot.IsAir || !AllowTake) return false;
         Player player = Main.LocalPlayer;
         if (player.IsNull) return false;
-        Item leftover = player.GetItem(slot, GetItemSettings.InventoryEntityToPlayerInventorySettings, false);
-        setItem(Normalize(leftover));
+        Item leftover = Normalize(player.GetItem(slot, GetItemSettings.InventoryEntityToPlayerInventorySettings, false));
+        if (!TrySet(leftover, leftover))
+        {
+            // O jogo já moveu o que coube; o resto fica na mão em vez
+            // de voltar pro slot e duplicar.
+            if (!leftover.IsAir && Normalize(Main.mouseItem).IsAir) Main.mouseItem = leftover;
+            return false;
+        }
         Changed(slot, Item);
         return true;
     }
 
+    // ---- gesto (fase de desenho da interface, ver resumo da classe) ----
+
+    const float DragThresholdPx = 10f;
+    const long LongPressMs = 400;
+    const long DoubleTapMs = 500;
+    const long VisibleValidMs = 250;
+
+    static readonly List<WeakReference<UIItemSlot>> visibleSlots = new();
+    static readonly object visibleGate = new();
+    static bool nativeWasDown;
+    static UIItemSlot? dragOrigin;
+    static bool dragReleasePending;
+
     bool pressInside;
     bool pressConsumed;
+    bool draggingFromSlot;
+    bool movedOutside;
+    float pressX, pressY;
     long pressStartMs;
-    long lastTapMs;
+    long lastPickMs;
+    nint lastPickedPointer;
+    long visibleUntilMs;
+
+    void RegisterVisible()
+    {
+        visibleUntilMs = Environment.TickCount64 + VisibleValidMs;
+        UIInput.EnsureHooked();
+        lock (visibleGate)
+        {
+            foreach (WeakReference<UIItemSlot> weak in visibleSlots)
+                if (weak.TryGetTarget(out UIItemSlot? slot) && slot == this)
+                    return;
+            visibleSlots.Add(new WeakReference<UIItemSlot>(this));
+        }
+    }
+
+    static List<UIItemSlot> VisibleSlots()
+    {
+        long now = Environment.TickCount64;
+        var slots = new List<UIItemSlot>();
+        lock (visibleGate)
+        {
+            for (int i = visibleSlots.Count - 1; i >= 0; i--)
+            {
+                if (!visibleSlots[i].TryGetTarget(out UIItemSlot? slot) || now > slot.visibleUntilMs)
+                    visibleSlots.RemoveAt(i);
+                else
+                    slots.Add(slot);
+            }
+        }
+        return slots;
+    }
+
+    // Chamado pelo UIInput no hook de DrawInterface, ANTES do desenho
+    // nativo da interface (que é quem resolve o drop do inventário).
+    internal static void ProcessBeforeNativeInterface()
+    {
+        try
+        {
+            List<UIItemSlot> slots = VisibleSlots();
+            bool down = Main.mouseLeft;
+            var point = new Vector2(Main.mouseX, Main.mouseY);
+            if (down && !nativeWasDown)
+            {
+                foreach (UIItemSlot slot in slots) slot.Press(point);
+            }
+            else if (down)
+            {
+                foreach (UIItemSlot slot in slots) slot.Hold(point);
+            }
+            else if (!down && nativeWasDown)
+            {
+                Release(point, slots);
+            }
+            nativeWasDown = down;
+        }
+        catch (Exception e) { ItemHooks.Report("UIItemSlot (gesture)", e); }
+    }
+
+    // Chamado depois do desenho nativo: se o arrasto saiu deste slot e
+    // foi solto fora dele, o inventário nativo já colocou/trocou/juntou.
+    // O que sobrou na mão (item trocado ou resto de stack) volta pra
+    // origem, como num slot comum; se o jogo não colocou em lugar
+    // nenhum, o item inteiro volta pra origem em vez de ficar perdido
+    // na mão. Nada some e nada duplica: é sempre o mesmo mouseItem.
+    internal static void ProcessAfterNativeInterface()
+    {
+        if (!dragReleasePending) return;
+        dragReleasePending = false;
+        UIItemSlot? origin = dragOrigin;
+        dragOrigin = null;
+        if (origin == null) return;
+        try { origin.ReturnLeftover(); }
+        catch (Exception e) { ItemHooks.Report("UIItemSlot (drop return)", e); }
+    }
+
+    void ReturnLeftover()
+    {
+        Item hand = Normalize(Main.mouseItem);
+        if (hand.IsAir) return;
+        Item slot = Item;
+        if (!slot.IsAir && !Item.CanStack(slot, hand)) return; // fica na mão
+        if (Interact()) SoundEngine.PlaySound(12);
+    }
+
+    void Press(Vector2 point)
+    {
+        pressInside = ContainsPoint(point);
+        pressConsumed = false;
+        draggingFromSlot = false;
+        movedOutside = false;
+        pressX = point.X;
+        pressY = point.Y;
+        pressStartMs = Environment.TickCount64;
+    }
+
+    void Hold(Vector2 point)
+    {
+        if (!pressInside) return;
+        if (!ContainsPoint(point)) movedOutside = true;
+        if (pressConsumed) return;
+
+        long now = Environment.TickCount64;
+        if (now - pressStartMs >= LongPressMs && Normalize(Main.mouseItem).IsAir && TakeHalf())
+        {
+            pressConsumed = true;
+            draggingFromSlot = true;
+            dragOrigin = this;
+            SoundEngine.PlaySound(12);
+            return;
+        }
+
+        float dx = point.X - pressX, dy = point.Y - pressY;
+        bool dragging = movedOutside || dx * dx + dy * dy > DragThresholdPx * DragThresholdPx;
+        if (!dragging) return;
+        // Arrastar pra fora pega o item na hora, igual ao inventário
+        // nativo: soltar sobre um slot do inventário coloca/troca/junta
+        // pelo caminho do jogo. Com item já na mão, o arrasto é dele e
+        // este slot não interfere.
+        if (!Normalize(Main.mouseItem).IsAir || Item.IsAir || !AllowTake) return;
+        if (Interact())
+        {
+            pressConsumed = true;
+            draggingFromSlot = true;
+            dragOrigin = this;
+            SoundEngine.PlaySound(12);
+        }
+    }
+
+    static void Release(Vector2 point, List<UIItemSlot> slots)
+    {
+        UIItemSlot? target = null;
+        foreach (UIItemSlot slot in slots)
+            if (slot.ContainsPoint(point))
+                target = slot; // último desenhado fica por cima
+
+        UIItemSlot? origin = dragOrigin;
+        long now = Environment.TickCount64;
+
+        if (target != null && !(target.pressInside && target.pressConsumed))
+        {
+            Item handBefore = Normalize(Main.mouseItem);
+            bool doubleTap = target.pressInside && target.Item.IsAir && !handBefore.IsAir
+                && handBefore.Pointer == target.lastPickedPointer
+                && now - target.lastPickMs <= DoubleTapMs;
+            bool changed = doubleTap ? target.TransferHandToInventory() : target.Interact();
+            if (changed)
+            {
+                SoundEngine.PlaySound(12);
+                Item handAfter = Normalize(Main.mouseItem);
+                if (handBefore.IsAir && !handAfter.IsAir)
+                {
+                    target.lastPickedPointer = handAfter.Pointer;
+                    target.lastPickMs = now;
+                }
+                // Arrastou de um slot de mod pra outro: troca/resto
+                // volta pro slot de origem na hora.
+                if (origin != null && origin != target)
+                {
+                    // Origem fechou/desativou no meio: resto fica na
+                    // mão, não some dentro de mod fechado.
+                    if (slots.Contains(origin)) origin.ReturnLeftover();
+                    dragOrigin = null;
+                }
+            }
+            else if (origin != null && origin != target)
+            {
+                // Não aceitou: o item volta inteiro pra origem.
+                if (slots.Contains(origin)) origin.ReturnLeftover();
+                dragOrigin = null;
+            }
+        }
+        else if (origin != null && slots.Contains(origin) && (origin.movedOutside || !origin.ContainsPoint(point)))
+        {
+            // Soltou fora do slot de origem: deixa o inventário nativo
+            // resolver neste frame e confere o resto depois do desenho.
+            dragReleasePending = true;
+        }
+        else if (origin != null && !slots.Contains(origin))
+        {
+            // Janela fechou/desativou no meio do arrasto: o inventário
+            // nativo ainda pode colocar; o resto fica na mão.
+            dragOrigin = null;
+        }
+        else
+        {
+            // Soltou dentro da origem depois de pegar (toque longo ou
+            // arrasto curto): o item fica na mão, pra tocar e colocar.
+            dragOrigin = null;
+        }
+
+        foreach (UIItemSlot slot in slots)
+        {
+            slot.pressInside = false;
+            slot.pressConsumed = false;
+            slot.draggingFromSlot = false;
+            slot.movedOutside = false;
+        }
+    }
+
+    // Dois toques: o primeiro pega, o segundo manda pro inventário.
+    bool TransferHandToInventory()
+    {
+        Item hand = Normalize(Main.mouseItem);
+        if (hand.IsAir) return false;
+        Player player = Main.LocalPlayer;
+        if (player.IsNull) return false;
+        Item leftover = player.GetItem(hand, GetItemSettings.InventoryEntityToPlayerInventorySettings, false);
+        Main.mouseItem = Normalize(leftover);
+        return true;
+    }
 
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
         UIInput.SlotVisible();
-        try { Gesture(); }
-        catch (Exception e) { ItemHooks.Report("UIItemSlot (gesture)", e); }
+        RegisterVisible();
     }
-
-    void Gesture()
-    {
-        bool down = Main.mouseLeft;
-        bool over = ContainsPoint(new Vector2(Main.mouseX, Main.mouseY));
-        long now = Environment.TickCount64;
-
-        if (down && !pressInside && over && !wasDown)
-        {
-            pressInside = true;
-            pressConsumed = false;
-            pressStartMs = now;
-        }
-        if (down && pressInside && !pressConsumed && now - pressStartMs >= 400)
-        {
-            if (TakeHalf()) { pressConsumed = true; SoundEngine.PlaySound(12); }
-        }
-        if (!down && wasDown)
-        {
-            if (over && !pressConsumed)
-            {
-                bool doubleTap = now - lastTapMs <= 500;
-                lastTapMs = now;
-                if (doubleTap && Normalize(Main.mouseItem).IsAir && TransferToInventory())
-                    SoundEngine.PlaySound(12);
-                else if (Interact())
-                    SoundEngine.PlaySound(12);
-            }
-            pressInside = false;
-            pressConsumed = false;
-        }
-        wasDown = down;
-    }
-
-    bool wasDown;
 
     protected override void DrawSelf(SpriteBatch spriteBatch)
     {
+        try { DrawSlot(spriteBatch); }
+        catch (Exception e) { ItemHooks.Report("UIItemSlot.Draw", e); }
+    }
+
+    void DrawSlot(SpriteBatch spriteBatch)
+    {
+        RegisterVisible();
         CalculatedStyle d = GetDimensions();
+        if (!float.IsFinite(d.X) || !float.IsFinite(d.Y) || !float.IsFinite(d.Width) || !float.IsFinite(d.Height)
+            || d.Width <= 0f || d.Height <= 0f)
+            return;
         var rect = new Rectangle((int)d.X, (int)d.Y, (int)d.Width, (int)d.Height);
         Item item = Item;
         Item hand = Normalize(Main.mouseItem);
         Color color = Main.inventoryBack;
-        if (!hand.IsAir)
+        // Verde/vermelho só com o arrasto por cima deste slot: é o
+        // sinal de "soltar aqui coloca" / "aqui não aceita".
+        if (!hand.IsAir && ContainsPoint(new Vector2(Main.mouseX, Main.mouseY)))
             color = AllowPlace && Accepts(hand) ? new Color(90, 200, 90, 200) : new Color(200, 80, 80, 200);
         Texture2D back = TextureAssets.InventoryBack.Value;
         if (!back.IsNull) spriteBatch.Draw(back, rect, color);

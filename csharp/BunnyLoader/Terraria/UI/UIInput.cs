@@ -64,6 +64,7 @@ internal static class UIInput
 
     internal static void Drawn(UserInterface ui)
     {
+        if (ui == null) return;
         drawn.Add(ui);
         if (ui.BlockGameTouchControls && ui.CurrentState != null)
             blockUntil = Environment.TickCount64 + BlockValidMs;
@@ -76,7 +77,7 @@ internal static class UIInput
         EnsureHooked();
     }
 
-    static void EnsureHooked()
+    internal static void EnsureHooked()
     {
         if (hooked) return;
         hooked = true;
@@ -236,7 +237,22 @@ internal static class UIInput
     {
         try { CaptureTouch(); }
         catch (Exception e) { ItemHooks.Report("UserInterface (touch)", e); }
-        orig(self, gameTime);
+        // UIItemSlot drops must be resolved BEFORE the native interface
+        // draw: that draw is where the game resolves its own inventory
+        // drag-and-drop and returns an item dropped outside a known slot
+        // to its origin. Handling the release in Update (v14) ran a
+        // frame later, after the item was already back in the inventory.
+        UIItemSlot.ProcessBeforeNativeInterface();
+        try { orig(self, gameTime); }
+        finally
+        {
+            // After the native draw, a drag that started in a mod slot and
+            // was released over the inventory has been placed/swapped/merged
+            // by the game; whatever is left in hand returns to the mod slot.
+            // Finally: even if the native draw throws, the pending drop
+            // is finalized this frame instead of sticking to a later one.
+            UIItemSlot.ProcessAfterNativeInterface();
+        }
         // Regions must be registered AFTER the game's interface draw, like
         // the config menu popup does during its own draw: registering before
         // orig let the game's draw clear them before the next update ever
