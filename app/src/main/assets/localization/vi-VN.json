@@ -30,6 +30,12 @@
   "ImportPackageFormat": "Gói là tệp .bl, .bmod hoặc .zip có manifest.json và thư mục content/.",
   "Cancel": "Hủy",
   "ChooseFile": "Chọn tệp",
+  "SteamDownload": "Tải từ Steam",
+  "SubpacksTitle": "Chọn gói con",
+  "SubpacksHint": "Gói này có nhiều gói tài nguyên. Mỗi gói được chọn sẽ cài thành gói riêng theo thứ tự ưu tiên này.",
+  "SubpackInstalled": "đã cài",
+  "InstallSelected": "Cài mục đã chọn",
+  "InstalledMany": "Đã cài %1$s gói",
   "ReorderHint": "Giữ và kéo trong cùng một nhóm. Gói được bật đầu tiên sẽ tải trước.",
   "ClearSearchToReorder": "Xóa tìm kiếm để sắp xếp lại.",
   "ReadingPackages": "Đang đọc các gói...",
@@ -149,6 +155,7 @@
   "ContinueInBackground": "Tiếp tục chạy nền",
   "NotNow": "Để sau",
   "Textures": "Kết cấu",
+  "Sounds": "Sounds",
   "Fonts": "Phông chữ",
   "Other": "Khác",
   "OtherFeminine": "Khác",
@@ -432,5 +439,11 @@
   "Author": "Tác giả",
   "CompilingMod": "Đang biên dịch %1$s...",
   "CompileFailed": "Không biên dịch được mod",
-  "OpenGameAnyway": "Vẫn mở"
+  "OpenGameAnyway": "Vẫn mở",
+  "SteamWorkshop": "Steam Workshop",
+  "SteamWorkshopHint": "Public Terraria textures and fonts, no login. Import validates content before installing.",
+  "SteamLoading": "Loading Steam Workshop...",
+  "SteamNoResults": "No public packs found.",
+  "TexturesFonts": "Textures/Fonts",
+  "SteamImported": "%1$s imported from Steam."
 }

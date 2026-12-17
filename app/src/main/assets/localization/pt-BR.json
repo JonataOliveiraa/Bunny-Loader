@@ -30,6 +30,12 @@
   "ImportPackageFormat": "O pacote é um .bl, .bmod ou .zip com manifest.json e a pasta content/.",
   "Cancel": "Cancelar",
   "ChooseFile": "Escolher arquivo",
+  "SteamDownload": "Baixar da Steam",
+  "SubpacksTitle": "Escolher subpacks",
+  "SubpacksHint": "Este pacote tem vários resource packs. Cada um marcado instala como pacote próprio, nesta ordem de prioridade.",
+  "SubpackInstalled": "já instalado",
+  "InstallSelected": "Instalar marcados",
+  "InstalledMany": "%1$s pacotes instalados",
   "ReorderHint": "Segure e arraste dentro do mesmo grupo. Primeiro ligado carrega primeiro.",
   "ClearSearchToReorder": "Para mover, limpe a busca.",
   "ReadingPackages": "Lendo pacotes...",
@@ -149,6 +155,7 @@
   "ContinueInBackground": "Continuar em segundo plano",
   "NotNow": "Agora não",
   "Textures": "Texturas",
+  "Sounds": "Sons",
   "Fonts": "Fontes",
   "Other": "Outros",
   "OtherFeminine": "Outras",
@@ -432,5 +439,11 @@
   "Author": "Autor",
   "CompilingMod": "Compilando %1$s...",
   "CompileFailed": "O mod não compilou",
-  "OpenGameAnyway": "Abrir assim mesmo"
+  "OpenGameAnyway": "Abrir assim mesmo",
+  "SteamWorkshop": "Oficina Steam",
+  "SteamWorkshopHint": "Texturas e fontes públicas do Terraria, sem login. A importação valida o conteúdo antes de instalar.",
+  "SteamLoading": "Carregando Oficina Steam...",
+  "SteamNoResults": "Nenhum pack público encontrado.",
+  "TexturesFonts": "Texturas/Fontes",
+  "SteamImported": "%1$s importado da Steam."
 }

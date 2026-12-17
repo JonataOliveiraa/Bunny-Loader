@@ -446,6 +446,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("org.tukaani:xz:1.9")
 
     val unityClasses = file("libs/unity-classes.jar")
     if (unityClasses.isFile) implementation(files(unityClasses))

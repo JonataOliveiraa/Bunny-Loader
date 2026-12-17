@@ -214,7 +214,7 @@ bool restore() {
 std::vector<Pack> packsOf(const std::string& root, const std::vector<ModSpec>& enabled) {
     std::vector<Pack> packs;
     for (const auto& spec : enabled) {
-        if (spec.entry == "@texture") packs.push_back({spec.id, root + "/" + spec.id + "/Images"});
+        if (entryHasKind(spec.entry, "texture")) packs.push_back({spec.id, root + "/" + spec.id + "/Images"});
     }
     return packs;
 }

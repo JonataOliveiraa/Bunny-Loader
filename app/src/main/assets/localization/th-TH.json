@@ -30,6 +30,12 @@
   "ImportPackageFormat": "แพ็กเกจคือไฟล์ .bl, .bmod หรือ .zip ที่มี manifest.json และโฟลเดอร์ content/",
   "Cancel": "ยกเลิก",
   "ChooseFile": "เลือกไฟล์",
+  "SteamDownload": "ดาวน์โหลดจาก Steam",
+  "SubpacksTitle": "เลือกแพ็กย่อย",
+  "SubpacksHint": "แพ็กนี้มีหลายแพ็กทรัพยากร แต่ละอันที่เลือกจะติดตั้งเป็นแพ็กของตัวเองตามลำดับความสำคัญนี้",
+  "SubpackInstalled": "ติดตั้งแล้ว",
+  "InstallSelected": "ติดตั้งที่เลือก",
+  "InstalledMany": "ติดตั้ง %1$s แพ็กแล้ว",
   "ReorderHint": "กดค้างแล้วลากภายในกลุ่มเดียวกัน แพ็กเกจที่เปิดใช้อันแรกจะโหลดก่อน",
   "ClearSearchToReorder": "ล้างการค้นหาเพื่อจัดลำดับใหม่",
   "ReadingPackages": "กำลังอ่านแพ็กเกจ...",
@@ -149,6 +155,7 @@
   "ContinueInBackground": "ทำงานต่อเบื้องหลัง",
   "NotNow": "ไว้ทีหลัง",
   "Textures": "เท็กซ์เจอร์",
+  "Sounds": "Sounds",
   "Fonts": "ฟอนต์",
   "Other": "อื่นๆ",
   "OtherFeminine": "อื่นๆ",
@@ -432,5 +439,11 @@
   "Author": "ผู้สร้าง",
   "CompilingMod": "กำลังคอมไพล์ %1$s...",
   "CompileFailed": "คอมไพล์ม็อดไม่สำเร็จ",
-  "OpenGameAnyway": "เปิดต่อไป"
+  "OpenGameAnyway": "เปิดต่อไป",
+  "SteamWorkshop": "Steam Workshop",
+  "SteamWorkshopHint": "Public Terraria textures and fonts, no login. Import validates content before installing.",
+  "SteamLoading": "Loading Steam Workshop...",
+  "SteamNoResults": "No public packs found.",
+  "TexturesFonts": "Textures/Fonts",
+  "SteamImported": "%1$s imported from Steam."
 }

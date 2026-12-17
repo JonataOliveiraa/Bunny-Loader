@@ -2,8 +2,6 @@ package dev.bunnyloader.mods
 
 import android.graphics.Bitmap
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -131,57 +129,11 @@ internal object XnbFontConverter {
 
     private fun unpremultiply(c: Int, a: Int) = minOf(255, (c * 255 + a / 2) / a)
 
-    private class Reader(val data: ByteArray, var pos: Int) {
-        private val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-
-        fun take(n: Int): ByteArray {
-            require(n >= 0 && pos + n <= data.size) { "truncated XNB" }
-            return data.copyOfRange(pos, pos + n).also { pos += n }
-        }
-
-        fun u8(): Int {
-            require(pos < data.size) { "truncated XNB" }
-            return data[pos++].toInt() and 0xFF
-        }
-
-        fun i32(): Int {
-            require(pos + 4 <= data.size) { "truncated XNB" }
-            return buffer.getInt(pos).also { pos += 4 }
-        }
-
-        fun f32(): Float = java.lang.Float.intBitsToFloat(i32())
-
-        fun var7(): Int {
-            var value = 0
-            var shift = 0
-            while (true) {
-                val b = u8()
-                value = value or ((b and 0x7F) shl shift)
-                shift += 7
-                if (b and 0x80 == 0) return value
-                require(shift < 35) { "bad XNB length" }
-            }
-        }
-
-        fun text(): String = String(take(var7()), Charsets.UTF_8)
-
-        fun char(): Int {
-            require(pos < data.size) { "truncated XNB" }
-            val first = data[pos].toInt() and 0xFF
-            val n = if (first < 0x80) 1 else if (first < 0xE0) 2 else if (first < 0xF0) 3 else 4
-            return String(take(n), Charsets.UTF_8).codePointAt(0)
-        }
-
-        fun count(): Int = i32().also { require(it in 0..0x10000) { "bad XNB list size" } }
-    }
-
     fun read(data: ByteArray): Font {
         require(data.size > 10 && data[0] == 'X'.code.toByte() && data[1] == 'N'.code.toByte() && data[2] == 'B'.code.toByte()) {
             "not an XNB file"
         }
-        require(data[4].toInt() == 5) { "XNB version ${data[4]} (expected 5)" }
-        require(data[5].toInt() and 0xC0 == 0) { "compressed XNB; decompress it first (e.g. with xnbcli)" }
-        val r = Reader(data, 10)
+        val r = XnbReader(XnbDecompressor.body(data), "truncated XNB", "bad XNB length")
         val readers = List(r.var7()) { r.text().also { r.i32() } }
         require(readers.firstOrNull()?.contains("DynamicSpriteFontReader") == true) { "not a ReLogic DynamicSpriteFont" }
         r.var7()

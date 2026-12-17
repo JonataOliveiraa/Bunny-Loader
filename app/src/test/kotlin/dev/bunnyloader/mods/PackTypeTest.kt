@@ -22,6 +22,16 @@ class PackTypeTest {
         }
     }
 
+    @Test fun soundsAndMixedPacks() {
+        for (t in listOf("sound", "Sounds", "som", "SONS", "audio", "music")) {
+            assertEquals(t, PackType.SOUND, PackType.of(t))
+        }
+        assertEquals(PackType.SOUND, PackType.of("texture+sound"))
+        assertEquals(setOf(PackType.TEXTURE, PackType.SOUND), PackType.kinds("texture+sound"))
+        assertEquals(PackType.SOUND, PackType.of("font+sound"))
+        assertEquals(PackType.FONT, PackType.of("font"))
+    }
+
     @Test fun manifestReadsTheTypeField() {
         val json = Json { ignoreUnknownKeys = true }
         val m = json.decodeFromString<ModManifest>("""{"id":"a","name":"A","version":"1","type":"textura"}""")

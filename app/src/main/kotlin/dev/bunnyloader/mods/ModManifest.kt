@@ -45,6 +45,8 @@ data class ModManifest(
 
     val packType: PackType get() = PackType.of(type)
 
+    val packTypes: Set<PackType> get() = PackType.kinds(type)
+
     val credits: List<Author>
         get() = authors.filter { it.name.isNotBlank() }.ifEmpty {
             if (author.isBlank()) emptyList() else listOf(Author(author))
