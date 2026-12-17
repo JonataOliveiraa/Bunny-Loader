@@ -83,6 +83,26 @@ public class UIItemSlot : UIElement
     public bool AllowSwap { get; set; } = true;
     public bool ShowTooltip { get; set; } = true;
 
+    /// <summary>
+    /// Fundo do slot. Null usa o fundo de inventário do jogo
+    /// (Main.inventoryBack), como um slot comum.
+    /// </summary>
+    public Color? BackgroundColor { get; set; }
+
+    /// <summary>
+    /// Tipo de item desenhado apagado quando o slot está vazio, pra
+    /// indicar o que ele aceita (ex.: só minério). 0 = sem placeholder.
+    /// Não é um item de verdade: não dá pra pegar nem conta como conteúdo.
+    /// </summary>
+    public int PlaceholderItemType { get; set; }
+
+    /// <summary>
+    /// Manda o item do slot pro inventário do jogador; o que não couber
+    /// fica no slot. Mesmo gesto dos dois toques, chamável pelo mod
+    /// (ex.: botão "guardar tudo" da janela).
+    /// </summary>
+    public bool TryTransferToInventory() => TransferToInventory();
+
     public event Action<Item, Item>? OnItemChanged;
     public event Action<Item>? OnItemPlaced;
     public event Action<Item>? OnItemTaken;
@@ -152,15 +172,32 @@ public class UIItemSlot : UIElement
         return Math.Max(1, limit);
     }
 
+    // O desenho pergunta Accepts todo frame com o arrasto por cima;
+    // cachear por ponteiro+tipo+stack evita clone+callback a 60/s.
+    nint acceptsPointer;
+    int acceptsType, acceptsStack;
+    bool acceptsResult;
+
     bool Accepts(Item item)
     {
         if (item.IsAir) return true;
         if (CanAcceptItem == null) return true;
+        if (item.Pointer == acceptsPointer && item.type == acceptsType && item.stack == acceptsStack)
+            return acceptsResult;
         // Cópia pro callback: ele não pode mutar o item da mão/slot.
         Item? probe = SafeClone(item);
-        if (probe == null) return false;
-        try { return CanAcceptItem(probe.Value); }
-        catch (Exception e) { ItemHooks.Report("UIItemSlot.CanAcceptItem", e); return false; }
+        bool result;
+        if (probe == null) result = false;
+        else
+        {
+            try { result = CanAcceptItem(probe.Value); }
+            catch (Exception e) { ItemHooks.Report("UIItemSlot.CanAcceptItem", e); result = false; }
+        }
+        acceptsPointer = item.Pointer;
+        acceptsType = item.type;
+        acceptsStack = item.stack;
+        acceptsResult = result;
+        return result;
     }
 
     void Changed(Item before, Item after)
@@ -188,6 +225,9 @@ public class UIItemSlot : UIElement
     internal bool Interact()
     {
         Item slot = Item;
+        // Snapshot antes de mutar: eventos recebem o antes de verdade,
+        // inclusive em junção de stack (slot.stack muda no mesmo objeto).
+        Item before = SafeClone(slot) ?? new Item();
         Item hand = Normalize(Main.mouseItem);
         if (slot.Pointer != 0 && slot.Pointer == hand.Pointer) return false; // aliasing do mod
 
@@ -196,7 +236,7 @@ public class UIItemSlot : UIElement
             if (slot.IsAir || !AllowTake) return false;
             if (!TrySet(new Item(), slot)) return false;
             Main.mouseItem = slot;
-            Changed(slot, new Item());
+            Changed(before, new Item());
             return true;
         }
         if (!AllowPlace || !Accepts(hand)) return false;
@@ -220,7 +260,7 @@ public class UIItemSlot : UIElement
                 hand.stack -= move;
                 Main.mouseItem = hand;
             }
-            Changed(slot, Item);
+            Changed(before, Item);
             return true;
         }
 
@@ -239,7 +279,7 @@ public class UIItemSlot : UIElement
             hand.stack -= move;
             if (hand.stack <= 0) hand.TurnToAir();
             Main.mouseItem = hand;
-            Changed(slot, slot);
+            Changed(before, slot);
             return true;
         }
 
@@ -247,13 +287,14 @@ public class UIItemSlot : UIElement
         if (hand.stack > Limit(hand)) return false;
         if (!TrySet(hand, slot)) return false;
         Main.mouseItem = slot;
-        Changed(slot, hand);
+        Changed(before, hand);
         return true;
     }
 
     internal bool TakeHalf()
     {
         Item slot = Item;
+        Item before = SafeClone(slot) ?? new Item();
         if (slot.IsAir || slot.stack <= 1 || !AllowTake) return false;
         if (!Normalize(Main.mouseItem).IsAir) return false;
         int half = (slot.stack + 1) / 2;
@@ -270,7 +311,7 @@ public class UIItemSlot : UIElement
             return false;
         }
         Main.mouseItem = takenItem;
-        Changed(slot, slot);
+        Changed(before, slot);
         return true;
     }
 
@@ -278,6 +319,7 @@ public class UIItemSlot : UIElement
     internal bool TransferToInventory()
     {
         Item slot = Item;
+        Item before = SafeClone(slot) ?? new Item();
         if (slot.IsAir || !AllowTake) return false;
         Player player = Main.LocalPlayer;
         if (player.IsNull) return false;
@@ -289,7 +331,7 @@ public class UIItemSlot : UIElement
             if (!leftover.IsAir && Normalize(Main.mouseItem).IsAir) Main.mouseItem = leftover;
             return false;
         }
-        Changed(slot, Item);
+        Changed(before, Item);
         return true;
     }
 
@@ -316,10 +358,17 @@ public class UIItemSlot : UIElement
     nint lastPickedPointer;
     long visibleUntilMs;
 
+    long registeredUntilMs;
+
     void RegisterVisible()
     {
-        visibleUntilMs = Environment.TickCount64 + VisibleValidMs;
+        long now = Environment.TickCount64;
+        visibleUntilMs = now + VisibleValidMs;
         UIInput.EnsureHooked();
+        // Já registrado e ainda válido: só renova, sem varrer a lista
+        // (grade com muitos slots desenhando todo frame).
+        if (now < registeredUntilMs) return;
+        registeredUntilMs = visibleUntilMs;
         lock (visibleGate)
         {
             foreach (WeakReference<UIItemSlot> weak in visibleSlots)
@@ -538,9 +587,15 @@ public class UIItemSlot : UIElement
         catch (Exception e) { ItemHooks.Report("UIItemSlot.Draw", e); }
     }
 
+    Item placeholderItem;
+    int placeholderType;
+
     void DrawSlot(SpriteBatch spriteBatch)
     {
         RegisterVisible();
+        // Janela que desenha sem Update (layer próprio) também mantém
+        // o botão do inventário liberado enquanto o slot está visível.
+        UIInput.SlotVisible();
         CalculatedStyle d = GetDimensions();
         if (!float.IsFinite(d.X) || !float.IsFinite(d.Y) || !float.IsFinite(d.Width) || !float.IsFinite(d.Height)
             || d.Width <= 0f || d.Height <= 0f)
@@ -548,25 +603,39 @@ public class UIItemSlot : UIElement
         var rect = new Rectangle((int)d.X, (int)d.Y, (int)d.Width, (int)d.Height);
         Item item = Item;
         Item hand = Normalize(Main.mouseItem);
-        Color color = Main.inventoryBack;
+        Color color = BackgroundColor ?? Main.inventoryBack;
         // Verde/vermelho só com o arrasto por cima deste slot: é o
         // sinal de "soltar aqui coloca" / "aqui não aceita".
         if (!hand.IsAir && ContainsPoint(new Vector2(Main.mouseX, Main.mouseY)))
             color = AllowPlace && Accepts(hand) ? new Color(90, 200, 90, 200) : new Color(200, 80, 80, 200);
         Texture2D back = TextureAssets.InventoryBack.Value;
         if (!back.IsNull) spriteBatch.Draw(back, rect, color);
+        var center = new Vector2(d.X + d.Width / 2f, d.Y + d.Height / 2f);
         if (!item.IsAir)
         {
-            var center = new Vector2(d.X + d.Width / 2f, d.Y + d.Height / 2f);
             ItemSlot.DrawItemIcon(item, 0, spriteBatch, center, d.Width / 52f, 32f, Color.White);
             if (item.stack > 1)
                 Utils.DrawBorderString(spriteBatch, item.stack.ToString(),
                     new Vector2(d.X + 6f, d.Y + d.Height - 22f), Color.White, d.Width / 52f);
-            if (ShowTooltip && ContainsPoint(new Vector2(Main.mouseX, Main.mouseY)))
+            // Tooltip só com a mão vazia: arrastando outro item por
+            // cima, quem manda no hover é o item da mão.
+            if (ShowTooltip && hand.IsAir && ContainsPoint(new Vector2(Main.mouseX, Main.mouseY)))
             {
                 Main.HoverItem = item;
                 Main.mouseText = true;
             }
+        }
+        else if (PlaceholderItemType > 0)
+        {
+            if (placeholderType != PlaceholderItemType || placeholderItem.IsNull)
+            {
+                placeholderType = PlaceholderItemType;
+                placeholderItem = new Item();
+                placeholderItem.SetDefaults(PlaceholderItemType, default);
+            }
+            if (!placeholderItem.IsAir)
+                ItemSlot.DrawItemIcon(placeholderItem, 0, spriteBatch, center, d.Width / 52f, 32f,
+                    new Color(255, 255, 255, 90));
         }
     }
 }
