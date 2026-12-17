@@ -17,6 +17,12 @@ namespace Terraria.GameContent.UI.Elements;
 /// BlockGameTouchControls, o botão do inventário é liberado (andar,
 /// mirar e pular continuam bloqueados).
 ///
+/// Semântica de toque igual à do inventário nativo mobile: tocar no
+/// slot só seleciona e mostra as informações do item — o item fica
+/// parado, e tocar de novo não manda ele pra lugar nenhum. O item só
+/// sai do slot arrastando (ou com toque longo, que pega metade do
+/// stack pra arrastar). Tocar fora do slot limpa a seleção.
+///
 /// É um slot de inventário comum, não um slot de acessório/equipamento.
 /// Um slot de acessório nativo, bonito e junto dos slots normais do jogo,
 /// fica para uma etapa futura.
@@ -98,10 +104,30 @@ public class UIItemSlot : UIElement
 
     /// <summary>
     /// Manda o item do slot pro inventário do jogador; o que não couber
-    /// fica no slot. Mesmo gesto dos dois toques, chamável pelo mod
-    /// (ex.: botão "guardar tudo" da janela).
+    /// fica no slot. Chamável pelo mod (ex.: botão "guardar tudo" da
+    /// janela); nenhum gesto de toque faz isso sozinho.
     /// </summary>
     public bool TryTransferToInventory() => TransferToInventory();
+
+    /// <summary>
+    /// Slot selecionado pelo toque: fica destacado e mostrando as
+    /// informações do item até tocar fora, arrastar o item ou o slot
+    /// sair da tela. Só um slot de mod fica selecionado por vez.
+    /// </summary>
+    public bool IsSelected => SelectedSlot() == this;
+
+    public void Select()
+    {
+        if (Item.IsAir) { if (IsSelected) ClearSelection(); return; }
+        selectedSlot = new WeakReference<UIItemSlot>(this);
+    }
+
+    public static void ClearSelection() => selectedSlot = null;
+
+    static WeakReference<UIItemSlot>? selectedSlot;
+
+    static UIItemSlot? SelectedSlot() =>
+        selectedSlot != null && selectedSlot.TryGetTarget(out UIItemSlot? slot) ? slot : null;
 
     public event Action<Item, Item>? OnItemChanged;
     public event Action<Item>? OnItemPlaced;
@@ -339,7 +365,6 @@ public class UIItemSlot : UIElement
 
     const float DragThresholdPx = 10f;
     const long LongPressMs = 400;
-    const long DoubleTapMs = 500;
     const long VisibleValidMs = 250;
 
     static readonly List<WeakReference<UIItemSlot>> visibleSlots = new();
@@ -354,8 +379,6 @@ public class UIItemSlot : UIElement
     bool movedOutside;
     float pressX, pressY;
     long pressStartMs;
-    long lastPickMs;
-    nint lastPickedPointer;
     long visibleUntilMs;
 
     long registeredUntilMs;
@@ -387,7 +410,12 @@ public class UIItemSlot : UIElement
             for (int i = visibleSlots.Count - 1; i >= 0; i--)
             {
                 if (!visibleSlots[i].TryGetTarget(out UIItemSlot? slot) || now > slot.visibleUntilMs)
+                {
                     visibleSlots.RemoveAt(i);
+                    // Janela fechou/desativou: seleção não ressuscita
+                    // quando o slot voltar a desenhar.
+                    if (slot != null && SelectedSlot() == slot) ClearSelection();
+                }
                 else
                     slots.Add(slot);
             }
@@ -406,7 +434,15 @@ public class UIItemSlot : UIElement
             var point = new Vector2(Main.mouseX, Main.mouseY);
             if (down && !nativeWasDown)
             {
-                foreach (UIItemSlot slot in slots) slot.Press(point);
+                bool anyInside = false;
+                foreach (UIItemSlot slot in slots)
+                {
+                    slot.Press(point);
+                    anyInside |= slot.pressInside;
+                }
+                // Tocar fora (inventário nativo, outra janela, mundo)
+                // limpa a seleção: as informações do outro toque mandam.
+                if (!anyInside) ClearSelection();
             }
             else if (down)
             {
@@ -456,6 +492,19 @@ public class UIItemSlot : UIElement
         pressX = point.X;
         pressY = point.Y;
         pressStartMs = Environment.TickCount64;
+        // Toque seleciona e mostra as informações, igual ao inventário
+        // nativo: o item não sai do slot por tocar. Com item já na mão
+        // o toque é pra colocar/trocar/juntar (resolvido ao soltar),
+        // então a seleção só muda no fim do gesto.
+        if (pressInside && Normalize(Main.mouseItem).IsAir)
+        {
+            if (Item.IsAir) ClearSelection();
+            else Select();
+        }
+        else if (pressInside)
+        {
+            ClearSelection();
+        }
     }
 
     void Hold(Vector2 point)
@@ -467,6 +516,7 @@ public class UIItemSlot : UIElement
         long now = Environment.TickCount64;
         if (now - pressStartMs >= LongPressMs && Normalize(Main.mouseItem).IsAir && TakeHalf())
         {
+            ClearSelection();
             pressConsumed = true;
             draggingFromSlot = true;
             dragOrigin = this;
@@ -484,6 +534,7 @@ public class UIItemSlot : UIElement
         if (!Normalize(Main.mouseItem).IsAir || Item.IsAir || !AllowTake) return;
         if (Interact())
         {
+            ClearSelection();
             pressConsumed = true;
             draggingFromSlot = true;
             dragOrigin = this;
@@ -499,33 +550,48 @@ public class UIItemSlot : UIElement
                 target = slot; // último desenhado fica por cima
 
         UIItemSlot? origin = dragOrigin;
-        long now = Environment.TickCount64;
 
-        if (target != null && !(target.pressInside && target.pressConsumed))
+        if (target != null && target.pressInside && !target.pressConsumed)
         {
-            Item handBefore = Normalize(Main.mouseItem);
-            bool doubleTap = target.pressInside && target.Item.IsAir && !handBefore.IsAir
-                && handBefore.Pointer == target.lastPickedPointer
-                && now - target.lastPickMs <= DoubleTapMs;
-            bool changed = doubleTap ? target.TransferHandToInventory() : target.Interact();
+            // Toque no slot (sem arrastar pra fora): com a mão vazia só
+            // seleciona e mostra as informações — tocar de novo no
+            // mesmo slot não manda o item pro inventário. Com item na
+            // mão, o toque coloca/troca/junta, como tocar num slot do
+            // inventário segurando um item.
+            if (Normalize(Main.mouseItem).IsAir)
+            {
+                if (target.Item.IsAir) ClearSelection();
+                else target.Select();
+            }
+            else if (target.Interact())
+            {
+                SoundEngine.PlaySound(12);
+                // Colocou e a mão esvaziou: o slot fica selecionado
+                // mostrando o item que acabou de entrar. Troca/resto
+                // na mão limpa, quem manda é o item da mão.
+                if (Normalize(Main.mouseItem).IsAir && !target.Item.IsAir) target.Select();
+                else ClearSelection();
+            }
+            dragOrigin = null;
+        }
+        else if (target != null && !(target.pressInside && target.pressConsumed))
+        {
+            // Soltou um arrasto (do inventário ou de outro slot) aqui.
+            bool changed = target.Interact();
             if (changed)
             {
                 SoundEngine.PlaySound(12);
-                Item handAfter = Normalize(Main.mouseItem);
-                if (handBefore.IsAir && !handAfter.IsAir)
-                {
-                    target.lastPickedPointer = handAfter.Pointer;
-                    target.lastPickMs = now;
-                }
-                // Arrastou de um slot de mod pra outro: troca/resto
-                // volta pro slot de origem na hora.
                 if (origin != null && origin != target)
                 {
-                    // Origem fechou/desativou no meio: resto fica na
-                    // mão, não some dentro de mod fechado.
+                    // Arrastou de um slot de mod pra outro: troca/resto
+                    // volta pro slot de origem na hora. Origem
+                    // fechou/desativou no meio: resto fica na mão, não
+                    // some dentro de mod fechado.
                     if (slots.Contains(origin)) origin.ReturnLeftover();
                     dragOrigin = null;
                 }
+                if (Normalize(Main.mouseItem).IsAir && !target.Item.IsAir) target.Select();
+                else ClearSelection();
             }
             else if (origin != null && origin != target)
             {
@@ -562,18 +628,6 @@ public class UIItemSlot : UIElement
         }
     }
 
-    // Dois toques: o primeiro pega, o segundo manda pro inventário.
-    bool TransferHandToInventory()
-    {
-        Item hand = Normalize(Main.mouseItem);
-        if (hand.IsAir) return false;
-        Player player = Main.LocalPlayer;
-        if (player.IsNull) return false;
-        Item leftover = player.GetItem(hand, GetItemSettings.InventoryEntityToPlayerInventorySettings, false);
-        Main.mouseItem = Normalize(leftover);
-        return true;
-    }
-
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
@@ -602,6 +656,7 @@ public class UIItemSlot : UIElement
             return;
         var rect = new Rectangle((int)d.X, (int)d.Y, (int)d.Width, (int)d.Height);
         Item item = Item;
+        if (item.IsAir && IsSelected) ClearSelection();
         Item hand = Normalize(Main.mouseItem);
         Color color = BackgroundColor ?? Main.inventoryBack;
         // Verde/vermelho só com o arrasto por cima deste slot: é o
@@ -617,9 +672,26 @@ public class UIItemSlot : UIElement
             if (item.stack > 1)
                 Utils.DrawBorderString(spriteBatch, item.stack.ToString(),
                     new Vector2(d.X + 6f, d.Y + d.Height - 22f), Color.White, d.Width / 52f);
-            // Tooltip só com a mão vazia: arrastando outro item por
-            // cima, quem manda no hover é o item da mão.
-            if (ShowTooltip && hand.IsAir && ContainsPoint(new Vector2(Main.mouseX, Main.mouseY)))
+            // Selecionado pelo toque: destaque na borda e informações
+            // do item visíveis até tocar fora ou arrastar — igual ao
+            // slot selecionado do inventário nativo. Tooltip só com a
+            // mão vazia: arrastando outro item por cima, quem manda no
+            // hover é o item da mão.
+            if (IsSelected)
+            {
+                Texture2D pixel = TextureAssets.MagicPixel.Value;
+                if (!pixel.IsNull)
+                {
+                    var border = new Color(255, 220, 90, 255);
+                    int t = 3;
+                    spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Y, rect.Width, t), border);
+                    spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Bottom - t, rect.Width, t), border);
+                    spriteBatch.Draw(pixel, new Rectangle(rect.X, rect.Y, t, rect.Height), border);
+                    spriteBatch.Draw(pixel, new Rectangle(rect.Right - t, rect.Y, t, rect.Height), border);
+                }
+            }
+            if (ShowTooltip && hand.IsAir
+                && (IsSelected || ContainsPoint(new Vector2(Main.mouseX, Main.mouseY))))
             {
                 Main.HoverItem = item;
                 Main.mouseText = true;
