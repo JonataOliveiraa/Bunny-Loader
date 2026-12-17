@@ -4,16 +4,10 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Resource pack de PC guarda efeito em arquivos .xnb em Content/Sounds (SoundEffect
- * do XNA: WAVEFORMATEX + PCM). O Android toca wav/ogg/mp3 pelo SoundPool,
- * então a importação converte o XNB para .wav uma vez, aqui.
- */
 internal object XnbSoundConverter {
     private const val MAX_BYTES = 64 * 1024 * 1024
 
-    /** Converte os .xnb da pasta; devolve quantos viraram .wav e as falhas. */
-    fun convertFolder(folder: File): Pair<Int, List<String>> {
+        fun convertFolder(folder: File): Pair<Int, List<String>> {
         var converted = 0
         val failures = mutableListOf<String>()
         val files = folder.walkTopDown()
