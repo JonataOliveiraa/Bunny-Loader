@@ -3252,7 +3252,27 @@ public class CheatBridge {
         }
         return null;
     }
+    private static java.util.List<String> errorModNames(String text) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (text == null) return names;
+        for (String line : text.split("\n")) {
+            String name = bracketName(line);
+            if (name != null && !names.contains(name)) names.add(name);
+        }
+        return names;
+    }
     private static String errorTitle(String text) {
+        java.util.List<String> names = errorModNames(text);
+        if (!names.isEmpty()) {
+            StringBuilder title = new StringBuilder();
+            int shown = Math.min(names.size(), 3);
+            for (int i = 0; i < shown; i++) {
+                if (title.length() > 0) title.append(", ");
+                title.append(names.get(i));
+            }
+            if (names.size() > shown) title.append(" +").append(names.size() - shown);
+            return title + (names.size() > 1 ? " — mod errors" : " — mod error");
+        }
         String mod = errorModName(text);
         if (mod != null) return mod + " — mod error";
         if (text != null) for (String line : text.split("\n")) {
@@ -3263,14 +3283,18 @@ public class CheatBridge {
     private static String errorBody(String text) {
         if (text == null) return "";
         String[] lines = text.split("\n", -1);
-        for (int i = lines.length - 1; i >= 0; i--) {
+        boolean several = errorModNames(text).size() > 1;
+        for (int i = 0; i < lines.length; i++) {
             if (bracketName(lines[i]) == null) continue;
-            lines[i] = stripTags(lines[i]);
             StringBuilder body = new StringBuilder();
             for (int j = i; j < lines.length; j++) {
-                if (body.length() == 0 && lines[j].trim().length() == 0) continue;
+                String name = bracketName(lines[j]);
+                String line = name != null
+                    ? (several ? name + ": " + stripTags(lines[j]) : stripTags(lines[j]))
+                    : lines[j];
+                if (body.length() == 0 && line.trim().length() == 0) continue;
                 if (body.length() > 0) body.append('\n');
-                body.append(lines[j]);
+                body.append(line);
             }
             String out = body.toString().trim();
             if (out.length() > 0) return out;
