@@ -89,7 +89,7 @@ public static unsafe class WallLoader
         byte* key = Host.Utf8(name.Key ?? wall.FullName);
         try
         {
-            if (Host.Native()->WallMapEntry(wall.Type, *(uint*)&color, key) < 0)
+            if (Host.Native()->WallMapEntry(wall.Type, color.PackedValue, key) < 0)
                 throw new InvalidOperationException($"{wall.FullName}: map entry could not be registered");
         }
         finally
