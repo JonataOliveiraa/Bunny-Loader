@@ -22,6 +22,7 @@
   "SearchPlaceholder": "Nome, autor ou categoria...",
   "ClearSearch": "Limpar busca",
   "InstalledCount": "%1$s instalado",
+  "ImportSummary": "%1$s instalados, %2$s falharam, %3$s cancelados",
   "Failed": "Não deu: %1$s",
   "EnabledOfTotal": "%1$s/%2$s ligados",
   "Importing": "Importando...",
