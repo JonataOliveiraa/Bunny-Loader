@@ -22,6 +22,7 @@
   "SearchPlaceholder": "Name, author or category...",
   "ClearSearch": "Clear search",
   "InstalledCount": "%1$s installed",
+  "ImportSummary": "%1$s installed, %2$s failed, %3$s cancelled",
   "Failed": "Failed: %1$s",
   "EnabledOfTotal": "%1$s/%2$s enabled",
   "Importing": "Importing...",
