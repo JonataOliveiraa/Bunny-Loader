@@ -492,7 +492,6 @@ class Shell(context: Context) {
         }
     }
 
-
     fun answerUpdate(update: Boolean) {
         val pkg = pendingUpdate ?: return
         val onResult = pendingResult

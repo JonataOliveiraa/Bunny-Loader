@@ -497,6 +497,10 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(shell.packages) {
+        val installed = shell.packages.map { it.uid }.toSet()
+        if (selected.any { it !in installed }) selected = selected intersect installed
+    }
     LaunchedEffect(removing) {
         if (removing.isNotEmpty()) {
             delay(780)
