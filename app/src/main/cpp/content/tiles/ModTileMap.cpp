@@ -254,7 +254,10 @@ void applyLegend(const Refs& r, uint16_t pos, size_t count, bool force) {
     Il2CppObject* holder = nullptr;
     Il2CppArray* legend = legendTexts(r, &holder);
     if (!legend) return;
-    const uintptr_t want = static_cast<uintptr_t>(pos) + count;
+    // Never shrink a vanilla legend that runs past the mod entries.
+    const uintptr_t want = legend != g_legendOurs && legend->length > static_cast<uintptr_t>(pos) + count
+                               ? legend->length
+                               : static_cast<uintptr_t>(pos) + count;
     if (legend == g_legendOurs && legend->length == want && !force) return;
     Il2CppArray* out = legend->length == want ? legend : TypeTables::resizedCopy(legend, want);
     if (!out) {
@@ -666,6 +669,10 @@ int addModTileMapEntry(int type, int r, int g, int b, const std::string& nameKey
 void applyModTileMap(int total, bool rebuilt) {
     const Refs& r = refs();
     if (!r.ok) return;
+    // One writer at a time for the whole read-decide-write: the Initialize
+    // hook and both ticks call this, and deciding fresh/pos outside the
+    // lock let two callers act on different table states.
+    std::lock_guard<std::mutex> l(g_mx);
     if (rebuilt) g_dirty.store(true);
     Il2CppArray* lookup = readStaticArray(r.lookup);
     Il2CppArray* options = readStaticArray(r.options);
@@ -695,10 +702,19 @@ void applyModTileMap(int total, bool rebuilt) {
     if (!fresh && !g_dirty.load() && legendTexts(r, &holder) == g_legendOurs) return;
     g_dirty.store(false);
 
-    std::lock_guard<std::mutex> l(g_mx);
-    const uint16_t pos = fresh ? static_cast<uint16_t>(hell + 1) : g_modPosition.load();
+    // Mod colors start after the real end of the vanilla table, not just
+    // after hell: entries past hell (liquids live at the tail) must never
+    // be overwritten or truncated by the resize below.
+    const int freshPos = static_cast<int>(colors->length) > hell + 1 ? static_cast<int>(colors->length) : hell + 1;
+    if (fresh && freshPos > 0xFFFF) {
+        BL_WARN("mod tiles: map guard: colorLookup with %d colors and the underworld at %d leaves no room; "
+                "mod tiles stay off the map",
+                static_cast<int>(colors->length), hell);
+        return;
+    }
+    const uint16_t pos = fresh ? static_cast<uint16_t>(freshPos) : g_modPosition.load();
     if (fresh && colors->length != static_cast<uintptr_t>(hell) + 1) {
-        BL_WARN("mod tiles: colorLookup with %d colors and the underworld at %d; mod colors start at %d",
+        BL_WARN("mod tiles: map guard: colorLookup with %d colors and the underworld at %d; mod colors start at %d",
                 static_cast<int>(colors->length), hell, pos);
     }
     auto* lk = static_cast<uint16_t*>(arrayData(lookup));
@@ -763,8 +779,20 @@ void applyModTileMap(int total, bool rebuilt) {
         g_wallBase.assign(g_wallBase.size(), 0);
         return;
     }
+    // Belt and braces: photograph the vanilla colors and verify the write
+    // below touched nothing before pos; restore and log if it ever does.
+    const size_t vanillaBytes =
+        (static_cast<size_t>(pos) < colors->length ? static_cast<size_t>(pos) : colors->length) * 4;
+    const auto* src = static_cast<const uint8_t*>(arrayData(colors));
+    const std::vector<uint8_t> vanilla(src, src + vanillaBytes);
     auto* col = static_cast<uint8_t*>(arrayData(out));
     for (size_t k = 0; k < count; ++k) writeColor(col + (pos + k) * 4, entryAt(k));
+    if (vanillaBytes > 0 && std::memcmp(col, vanilla.data(), vanillaBytes) != 0) {
+        std::memcpy(col, vanilla.data(), vanillaBytes);
+        BL_WARN("mod tiles: map guard: vanilla colors changed under the mod write (hell %d, colors %d, pos %d, "
+                "entries %zu); restored",
+                hell, static_cast<int>(colors->length), pos, count);
+    }
     if (out != colors) il2cpp::api().field_static_set_value(r.colors, out);
     g_colorsOurs = out;
     applyLegend(r, pos, count, true);
