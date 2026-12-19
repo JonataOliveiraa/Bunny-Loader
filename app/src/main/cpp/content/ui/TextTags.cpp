@@ -9,11 +9,8 @@
 #include <string>
 #include <vector>
 
-// Chat/NPC chat/item tooltip parse [c/...] natively via
-// ChatManager.ParseMessage (bench v64: chat ok, NPC hover raw), so there we
-// only expand [g/...] to per-char [c/...]. Everything else (hover, boss
-// bar, bestiary, popup/combat, item name) reaches DrawString raw: parse
-// and draw runs there, and measure plain text so boxes stay right.
+// Chat/tooltip parse [c/...] natively, so there only expand [g/...].
+// Other paths reach DrawString raw: parse runs, measure plain text.
 namespace bl::runtime {
 namespace {
 
@@ -51,15 +48,12 @@ Il2CppString* toGame(const std::u16string& s) {
     return il2cpp::api().string_new(utf8(s).c_str());
 }
 
-// Tag x caller color: white = exact tag, black border/shadow stays black.
-// The game's Color is SequentialLayout byte fields A,B,G,R (DummyDll), so
-// as a little-endian uint32 it is R<<24|G<<16|B<<8|A -- not PC XNA's
-// PackedValue order (bench v65 print: green tag drew magenta, blue drew
-// yellow, exactly the byte rotation the old order produced).
+// Don't "fix" the byte order: game Color fields are A,B,G,R, so as LE
+// uint32 it's R<<24|G<<16|B<<8|A, not PC XNA PackedValue. Black stays black.
 uint32_t tint(uint32_t base, int32_t rgb) {
     if (rgb < 0) return base;
-    uint32_t out = base & 0xFFu;  // alpha, low byte
-    for (int shift : {24, 16, 8}) {  // R, G, B high-to-low
+    uint32_t out = base & 0xFFu;
+    for (int shift : {24, 16, 8}) {
         uint32_t tag = uint32_t(rgb >> (shift - 8)) & 0xFF;
         out |= (tag * ((base >> shift) & 0xFF) / 255) << shift;
     }
@@ -71,7 +65,7 @@ float measureX(void* font, const std::u16string& s) {
     return g_measure(font, toGame(s), g_measureMethod).x;
 }
 
-// Draw runs line by line via the float-scale original; false = draw raw.
+// False = caller draws raw.
 bool drawRuns(void* self, void* font, const std::vector<Run>& runs, Vec2 pos,
               uint32_t color, float rotation, Vec2 origin, Vec2 scale,
               int32_t effects, float depth, const MethodInfo* method) {
@@ -110,7 +104,7 @@ bool taggedRuns(void* text, std::vector<Run>& runs) {
     runs = parse(s);
     for (auto& r : runs)
         if (r.rgb >= 0) return true;
-    return false;  // only invalid tags: literal, as in the launcher
+    return false;
 }
 
 void hkDrawFloat(void* self, void* font, void* text, Vec2 pos, uint32_t color,
@@ -149,7 +143,6 @@ void hkDrawSimple(void* self, void* font, void* text, Vec2 pos, uint32_t color,
     g_drawSimple(self, font, text, pos, color, method);
 }
 
-// Popup/combat per-char overload: plain text + zero offsets + our colors.
 void hkDrawChars(void* self, void* font, void* text, Vec2 pos, uint32_t color,
                  float rotation, Vec2 origin, float scale, int32_t effects,
                  float depth, void* offsets, void* colors,
@@ -234,7 +227,7 @@ bool hook(Il2CppClass* cls, const char* sig, Fn replacement, Fn* original,
     return true;
 }
 
-}  // namespace
+}
 
 bool installTextTags() {
     using namespace il2cpp;
@@ -242,10 +235,7 @@ bool installTextTags() {
     auto* font = findClass({"Microsoft.Xna.Framework.Graphics", "SpriteFont", ""});
     auto* chat = findClass({"Terraria.UI.Chat", "ChatManager", ""});
     g_vec2Cls = findClass({"Microsoft.Xna.Framework", "Vector2", ""});
-    // Color lives in .Graphics in this game (DummyDll TypeDef and the
-    // DrawString charColors signature); Vector2 is the one in the parent
-    // namespace. Quiet fallback keeps a stray "class not found" out of
-    // the log when the first lookup already succeeded.
+    // Color is in .Graphics here, Vector2 in the parent; quiet = no stray log.
     bool ok = true;
     g_colorCls = findClassQuiet("Microsoft.Xna.Framework.Graphics", "Color");
     if (!g_colorCls)
@@ -282,4 +272,4 @@ bool installTextTags() {
     return ok;
 }
 
-}  // namespace bl::runtime
+}

@@ -1,9 +1,6 @@
 #pragma once
-// Terraria color tags [c/RRGGBB:text] plus the Bunny gradient
-// [g/RRGGBB/RRGGBB[/RRGGBB...]:text] (2-64 stops: the dev picks how
-// many colors, 64 is only a sanity cap, interpolated per visible
-// character; a nested [c/...] wins). Invalid/unclosed tags stay literal.
-// Pure parser (no game types) so the host test exercises the same code.
+// [c/RRGGBB:text] and gradient [g/RRGGBB/RRGGBB...:text] (2-64 stops);
+// nested [c/...] wins, invalid/unclosed tags stay literal. No game types.
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -30,7 +27,6 @@ inline int hexVal(char16_t c) {
     return -1;
 }
 
-// "[c/RRGGBB:" or "[g/RRGGBB/RRGGBB...:" at s[i]; returns stops + tag length.
 inline bool tagAt(std::u16string_view s, size_t i, bool& gradient,
                   std::vector<int32_t>& stops, size_t& tagLen) {
     if (i + 3 >= s.size() || s[i] != u'[' || s[i + 2] != u'/') return false;
@@ -140,8 +136,7 @@ inline std::u16string plain(const std::vector<Run>& runs) {
     return out;
 }
 
-// Chat already parses [c/...] natively; expand only gradients into per-char
-// [c/...] tags so the native parser does the rest. Nullopt: nothing to do.
+// Chat parses [c/...] natively; expand only gradients for its parser.
 inline std::optional<std::u16string> expandGradientForChat(std::u16string_view s) {
     if (s.find(u"[g/") == std::u16string_view::npos) return std::nullopt;
     auto runs = parse(s);
@@ -156,7 +151,7 @@ inline std::optional<std::u16string> expandGradientForChat(std::u16string_view s
             out += r.text;  // brackets would break the re-emitted tag
             continue;
         }
-        if (!r.perChar) {  // re-emit the original [c/...] run as one tag
+        if (!r.perChar) {
             out += u"[c/";
             for (int shift = 20; shift >= 0; shift -= 4)
                 out += kHex[(r.rgb >> shift) & 0xF];
@@ -179,7 +174,7 @@ inline std::optional<std::u16string> expandGradientForChat(std::u16string_view s
     return out;
 }
 
-// UTF-16 (game strings) to UTF-8 for il2cpp_string_new; pure, host-tested.
+// UTF-16 -> UTF-8 for il2cpp_string_new.
 inline std::string utf8(std::u16string_view s) {
     std::string out;
     for (size_t i = 0; i < s.size(); ++i) {
@@ -200,4 +195,4 @@ inline std::string utf8(std::u16string_view s) {
     return out;
 }
 
-}  // namespace bl::runtime::texttags
+}
