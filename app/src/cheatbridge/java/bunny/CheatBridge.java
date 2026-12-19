@@ -3259,8 +3259,7 @@ public class CheatBridge {
             .replace("\\\\", "\\").trim() : "";
         return value.length() > 0 ? value : null;
     }
-    // Compile/load errors carry only the package uid ("mod <uid>: ..."), so
-    // resolve it against the installed package manifest for a readable name.
+    // Errors carry only the uid; resolve it to the installed mod's name.
     private static String installedModName(Activity act, String uid) {
         try {
             File external = act.getExternalFilesDir(null);
