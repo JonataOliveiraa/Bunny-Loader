@@ -3165,7 +3165,7 @@ public class CheatBridge {
         ERROR_INNER = 0xFF1A1E39, ERROR_BUTTON = 0xFF323471,
         ERROR_TITLE = 0xFFF9E141, ERROR_TEXT = 0xFFD5DAF2;
     private static Dialog sErrorDialog;
-    private static TextView sErrorTitle, sErrorBody;
+    private static TextView sErrorTitle, sErrorMods, sErrorBody;
     private static ScrollView sErrorScroll;
     private static String sErrorText = "";
     public static void showError(final String text) {
@@ -3178,10 +3178,8 @@ public class CheatBridge {
         });
     }
     private static boolean genericTag(String name) {
-        String[] tags = {"mod", "Mod", "i", "System", "Microsoft", "Terraria",
-            "Mono", "UnityEngine", "log4net"};
-        for (String tag : tags) if (tag.equals(name)) return true;
-        return false;
+        return java.util.Arrays.asList("mod", "Mod", "i", "System", "Microsoft",
+            "Terraria", "Mono", "UnityEngine", "log4net").contains(name);
     }
     private static String bracketName(String line) {
         int open = line.indexOf('[');
@@ -3257,8 +3255,8 @@ public class CheatBridge {
     private static String jsonField(String json, String field) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
             "\"" + field + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
-        if (!m.find()) return null;
-        String value = m.group(1).replace("\\\"", "\"").replace("\\\\", "\\").trim();
+        String value = m.find() ? m.group(1).replace("\\\"", "\"")
+            .replace("\\\\", "\\").trim() : "";
         return value.length() > 0 ? value : null;
     }
     // Compile/load errors carry only the package uid ("mod <uid>: ..."), so
@@ -3301,24 +3299,21 @@ public class CheatBridge {
         }
         return names;
     }
+    // Short title; long mod names go in the wrapping subtitle below it.
     private static String errorTitle(Activity act, String text) {
-        java.util.List<String> names = errorModNames(act, text);
-        if (!names.isEmpty()) {
-            StringBuilder title = new StringBuilder();
-            int shown = Math.min(names.size(), 3);
-            for (int i = 0; i < shown; i++) {
-                if (title.length() > 0) title.append(", ");
-                title.append(names.get(i));
-            }
-            if (names.size() > shown) title.append(" +").append(names.size() - shown);
-            return title + (names.size() > 1 ? " — mod errors" : " — mod error");
-        }
-        String mod = errorModName(text);
-        if (mod != null) return mod + " — mod error";
+        int names = errorModNames(act, text).size();
+        if (names > 1) return "Mod errors (" + names + ")";
+        if (names == 1 || errorModName(text) != null) return "Mod error";
         if (text != null) for (String line : text.split("\n")) {
-            if (line.trim().startsWith("[mod]")) return "Unknown mod — mod error";
+            if (line.trim().startsWith("[mod]")) return "Mod error";
         }
-        return "Bunny Loader — error";
+        return "Bunny Loader error";
+    }
+    private static String errorMods(Activity act, String text) {
+        java.util.List<String> names = errorModNames(act, text);
+        if (!names.isEmpty()) return String.join(", ", names);
+        String mod = errorModName(text);
+        return mod != null && !mod.startsWith("Mod ") ? mod : "";
     }
     private static String errorBody(Activity act, String text) {
         if (text == null) return "";
@@ -3341,12 +3336,7 @@ public class CheatBridge {
             break;
         }
         lines[0] = stripTags(lines[0]);
-        StringBuilder joined = new StringBuilder();
-        for (String line : lines) {
-            if (joined.length() > 0) joined.append('\n');
-            joined.append(line);
-        }
-        return joined.toString().trim();
+        return String.join("\n", lines).trim();
     }
     private static int errorBodyHeight(Activity act, String body) {
         int lines = 1 + body.length() / 58;
@@ -3356,6 +3346,9 @@ public class CheatBridge {
     private static void updateError(Activity act, String text) {
         String body = errorBody(act, text);
         sErrorTitle.setText(errorTitle(act, text));
+        String mods = errorMods(act, text);
+        sErrorMods.setText(mods);
+        sErrorMods.setVisibility(mods.length() > 0 ? View.VISIBLE : View.GONE);
         sErrorBody.setText(body);
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) sErrorScroll.getLayoutParams();
         params.height = errorBodyHeight(act, body);
@@ -3392,6 +3385,10 @@ public class CheatBridge {
         sErrorTitle.setSingleLine(true);
         sErrorTitle.setEllipsize(TextUtils.TruncateAt.END);
         root.addView(sErrorTitle);
+        sErrorMods = text(act, "", 14, ERROR_TEXT);
+        sErrorMods.setMaxLines(2);
+        sErrorMods.setEllipsize(TextUtils.TruncateAt.END);
+        root.addView(sErrorMods);
         sErrorScroll = new ScrollView(act);
         sErrorScroll.setBackground(pixel(act, ERROR_INNER, false, false));
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
@@ -3445,7 +3442,7 @@ public class CheatBridge {
             @Override public void onDismiss(DialogInterface dialog) {
                 if (sErrorDialog != dlg) return;
                 sErrorDialog = null;
-                sErrorTitle = sErrorBody = null;
+                sErrorTitle = sErrorMods = sErrorBody = null;
                 sErrorScroll = null;
             }
         });
