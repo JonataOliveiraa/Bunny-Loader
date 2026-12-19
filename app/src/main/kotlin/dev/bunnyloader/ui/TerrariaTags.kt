@@ -6,11 +6,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 
-// Terraria chat tags in mod names/descriptions: [c/RRGGBB:text], [n] newline,
-// plus the Bunny gradient [g/RRGGBB/RRGGBB[/RRGGBB...]:text] (2-64 stops:
-// the dev picks how many colors, 64 is only a sanity cap,
-// interpolated per visible character; a nested [c/...] wins over the gradient).
-// Invalid or unclosed tags stay literal text; parsing never throws.
+// [c/RRGGBB:text], [n], gradient [g/RRGGBB/RRGGBB...:text] (2-64 stops);
+// nested [c/...] wins, invalid/unclosed tags stay literal, never throws.
 object TerrariaTags {
     private val COLOR = Regex("^\\[c/([0-9a-fA-F]{6}):")
     private val GRADIENT = Regex("^\\[g/((?:[0-9a-fA-F]{6}/){1,63}[0-9a-fA-F]{6}):")
@@ -24,8 +21,7 @@ object TerrariaTags {
         if (!hasTags(text)) AnnotatedString(text)
         else buildAnnotatedString { appendTagged(text) }
 
-    // Gradient over already-parsed text (Markdown descriptions): nested
-    // colors win, the rest interpolates per visible character.
+    // Gradient over already-parsed text; nested colors win.
     fun gradient(flat: AnnotatedString, stops: List<Long>): AnnotatedString =
         buildAnnotatedString {
             for (k in flat.text.indices) {
@@ -60,7 +56,6 @@ object TerrariaTags {
         }
     }
 
-    // One span per character; characters already colored by a nested tag keep it.
     private fun AnnotatedString.Builder.appendGradient(inner: String, stops: List<Long>) {
         val flat = annotated(inner)
         val n = flat.text.length
