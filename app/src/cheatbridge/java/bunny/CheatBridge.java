@@ -53,6 +53,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -3252,17 +3254,55 @@ public class CheatBridge {
         }
         return null;
     }
-    private static java.util.List<String> errorModNames(String text) {
+    private static String jsonField(String json, String field) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+            "\"" + field + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
+        if (!m.find()) return null;
+        String value = m.group(1).replace("\\\"", "\"").replace("\\\\", "\\").trim();
+        return value.length() > 0 ? value : null;
+    }
+    // Compile/load errors carry only the package uid ("mod <uid>: ..."), so
+    // resolve it against the installed package manifest for a readable name.
+    private static String installedModName(Activity act, String uid) {
+        try {
+            File external = act.getExternalFilesDir(null);
+            File base = external != null && external.getParentFile() != null
+                ? external.getParentFile() : act.getFilesDir();
+            File dir = new File(new File(base, "bunny_packs"), uid);
+            for (String manifestName : new String[] {"manifest.json", "mod.json"}) {
+                File manifest = new File(dir, manifestName);
+                if (!manifest.isFile()) continue;
+                byte[] bytes = new byte[(int) Math.min(manifest.length(), 65536)];
+                try (InputStream in = new FileInputStream(manifest)) {
+                    int read = in.read(bytes);
+                    if (read <= 0) continue;
+                    String json = new String(bytes, 0, read, "UTF-8");
+                    String name = jsonField(json, "name");
+                    if (name == null) name = jsonField(json, "id");
+                    if (name != null) return name;
+                }
+            }
+        } catch (Throwable t) { }
+        return null;
+    }
+    private static java.util.List<String> errorModNames(Activity act, String text) {
         java.util.List<String> names = new java.util.ArrayList<>();
         if (text == null) return names;
         for (String line : text.split("\n")) {
             String name = bracketName(line);
             if (name != null && !names.contains(name)) names.add(name);
         }
+        java.util.regex.Matcher uids = java.util.regex.Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+            .matcher(text);
+        while (uids.find()) {
+            String name = installedModName(act, uids.group().toLowerCase(java.util.Locale.ROOT));
+            if (name != null && !names.contains(name)) names.add(name);
+        }
         return names;
     }
-    private static String errorTitle(String text) {
-        java.util.List<String> names = errorModNames(text);
+    private static String errorTitle(Activity act, String text) {
+        java.util.List<String> names = errorModNames(act, text);
         if (!names.isEmpty()) {
             StringBuilder title = new StringBuilder();
             int shown = Math.min(names.size(), 3);
@@ -3280,10 +3320,10 @@ public class CheatBridge {
         }
         return "Bunny Loader — error";
     }
-    private static String errorBody(String text) {
+    private static String errorBody(Activity act, String text) {
         if (text == null) return "";
         String[] lines = text.split("\n", -1);
-        boolean several = errorModNames(text).size() > 1;
+        boolean several = errorModNames(act, text).size() > 1;
         for (int i = 0; i < lines.length; i++) {
             if (bracketName(lines[i]) == null) continue;
             StringBuilder body = new StringBuilder();
@@ -3314,8 +3354,8 @@ public class CheatBridge {
         return px(act, Math.max(48, Math.min(150, 30 + lines * 13)));
     }
     private static void updateError(Activity act, String text) {
-        String body = errorBody(text);
-        sErrorTitle.setText(errorTitle(text));
+        String body = errorBody(act, text);
+        sErrorTitle.setText(errorTitle(act, text));
         sErrorBody.setText(body);
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) sErrorScroll.getLayoutParams();
         params.height = errorBodyHeight(act, body);
