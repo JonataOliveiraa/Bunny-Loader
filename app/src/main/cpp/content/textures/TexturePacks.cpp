@@ -44,18 +44,14 @@ FieldInfo* g_asyncLoaded = nullptr;
 FieldInfo* g_showSplash = nullptr;
 std::map<std::string, std::vector<Candidate>> g_named;
 std::map<Il2CppObject*, NamedSaved> g_namedSaved;
-// Assets already seen whose name matches no pack texture; their name never
-// changes, so the sweep below does not have to canonicalize it again.
+// Seen, no pack match; name never changes, don't re-canonicalize in sweep.
 std::unordered_set<Il2CppObject*> g_namedChecked;
 int g_sweepRounds = 0;
 thread_local bool g_bypass = false;
 void (*g_load)(Il2CppObject*, const MethodInfo*) = nullptr;
 bool g_hooked = false;
-// Minimap frame: mobile GUIMap.DrawMap draws it from a Texture2D directly, so
-// replacing the MinimapFrame asset alone never reaches the screen. When a pack
-// brings the Default frame, the first SpriteBatch.Draw(Texture2D, Rectangle,
-// Color) inside DrawMap (the same call HideMapFrame NOPs) gets the pack
-// texture instead. No pack file, no hooks installed, no change at all.
+// DrawMap draws the frame from a Texture2D directly; swapping the asset
+// alone never reaches the screen, so hook that Draw. No pack file, no hooks.
 constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
 struct FrameRect { int32_t x, y, w, h; };
 using DrawMapFn = void (*)(void*, const MethodInfo*);
@@ -131,9 +127,7 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     auto& a = il2cpp::api();
     auto saved = g_namedSaved.find(original);
     if (saved != g_namedSaved.end()) {
-        // Keep the original Source: the asset stays a faithful vanilla asset
-        // with only its Value swapped, so managed reload/Wait paths that
-        // consult Source do not see a sourceless asset.
+        // Keep original Source: reload/Wait must not see a sourceless asset.
         return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement),
                                                  saved->second.source ? a.gchandle_get_target(saved->second.source) : nullptr);
     }
@@ -187,18 +181,8 @@ void loadHook(Il2CppObject* asset, const MethodInfo* method) {
 
 void sweepNamedAssets();
 
-// The finish() queue and the load hook only cover named assets that were
-// already loaded at finish() or that load later through ActionUnityLoad on
-// the UnityMain thread. An asset the game loads any other way (async submit,
-// another thread, before the item table was ready, or a second Asset object
-// requested after finish()) kept its vanilla Value forever, because the old
-// sweep only revisited indexed table assets -- a HUD fill such as
-// Heart_Fill/Star_Fill is not one, so its panel could be replaced while the
-// fill stayed vanilla or missing and the panel's dark empty silhouette was
-// all that showed. Revisit named assets too: already-replaced ones whose
-// Value was overwritten, and loaded ones never applied. Assets with no
-// Value yet are left alone; forcing them would decode every pack texture
-// the game may never use, and the load hook covers their eventual load.
+// Named assets loaded outside the load hook kept vanilla Value forever
+// (HUD fills aren't table assets); revisit them, never force-load unused ones.
 void sweep() {
     if ((g_tableAssets.empty() && g_named.empty()) || ++g_sweep < 30) return;
     g_sweep = 0;
@@ -212,9 +196,7 @@ void sweep() {
     if (!g_named.empty()) sweepNamedAssets();
 }
 
-// A candidate that failed once (e.g. applied before the content references
-// resolved) stayed failed forever; retry it occasionally instead of never.
-// Bounded: at most one retry round per ~600 ticks.
+// Failed once != failed forever; retry occasionally (bounded).
 void retryFailedCandidates() {
     if (++g_sweepRounds < 20) return;
     g_sweepRounds = 0;
@@ -228,7 +210,6 @@ void sweepNamedAssets() {
     for (Il2CppObject* asset : content::textureAssets()) {
         auto saved = g_namedSaved.find(asset);
         if (saved != g_namedSaved.end()) {
-            // Already replaced once; reapply only if the game overwrote it.
             if (a.gchandle_get_target(saved->second.replacement) != content::textureAssetValue(asset)) applyNamed(asset);
             continue;
         }
@@ -295,15 +276,8 @@ std::vector<Pack> packsOf(const std::string& root, const std::vector<ModSpec>& e
     return packs;
 }
 
-// The HUD has three resource styles with separate files (Classic heart/star,
-// FancyClassic fills, HorizontalBars fills), so a pack made for one style is
-// invisible in the others. Each style's file also feeds the other two, but
-// only from a pack that does not bring the active style's own file: candidates
-// are rebuilt pack by pack, in pack priority order, taking the pack's exact
-// file when it has one and its alias otherwise. A higher pack therefore still
-// wins over a lower pack, alias or not. Panels and the _B/_Honey variants have
-// no counterpart in the other styles and are not aliased.
-// The pack's own candidate for one style key, or nullptr when it has none.
+// HUD styles have separate files; alias another style's only when the pack
+// lacks that style's own, keeping pack priority. Panels/_B/_Honey: no alias.
 const Candidate* candidateOfPack(const std::vector<Candidate> original[3], const char* const group[3],
                                  const char* styleKey, const std::string& uid) {
     for (int i = 0; i < 3; ++i) {
@@ -314,7 +288,6 @@ const Candidate* candidateOfPack(const std::vector<Candidate> original[3], const
     return nullptr;
 }
 
-// The pack's candidate for any other style in the group, used as the alias.
 const Candidate* aliasOfPack(const std::vector<Candidate> original[3], const char* const group[3],
                              const char* styleKey, const std::string& uid) {
     for (int i = 0; i < 3; ++i) {
@@ -342,8 +315,6 @@ void addHudAliases(const std::vector<Pack>& packs) {
         for (const char* styleKey : group) {
             std::vector<Candidate> merged;
             for (const auto& pack : packs) {
-                // This pack's exact file for the style wins; another style's
-                // file from the same pack is only the fallback alias.
                 const Candidate* exact = candidateOfPack(original, group, styleKey, pack.uid);
                 const Candidate* pick = exact ? exact : aliasOfPack(original, group, styleKey, pack.uid);
                 if (!pick) continue;
@@ -384,8 +355,7 @@ void drawFrameHook(void* self, void* texture, FrameRect rect, uint32_t color, co
     g_drawFrame(self, texture, rect, color, method);
 }
 
-// Decode the pack frame once here instead of inside the draw. Only the
-// Default style file counts; other Minimap style folders are left alone.
+// Decode once here, not in draw; only the Default style file counts.
 void loadMinimapFrameTexture(std::vector<Candidate>& candidates) {
     if (g_frameTexture) return;
     for (auto& candidate : candidates) {
@@ -425,7 +395,7 @@ void installMinimapFrameHooks() {
     }
 }
 
-// Called from finish(), after the async load. No pack frame, no hooks.
+// No pack frame, no hooks.
 void prepareMinimapFrame() {
     auto candidates = g_named.find(kMinimapFrameKey);
     if (candidates == g_named.end()) return;
