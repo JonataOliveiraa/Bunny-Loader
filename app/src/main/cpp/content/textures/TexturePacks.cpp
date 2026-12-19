@@ -4,6 +4,7 @@
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
+#include "il2cpp/Signature.h"
 #include "hook/HookManager.h"
 
 #include <algorithm>
@@ -23,7 +24,7 @@ struct Pack {
     std::string uid, images;
     bool operator==(const Pack& o) const { return uid == o.uid && images == o.images; }
 };
-struct Candidate { std::string uid, path, name; bool failed = false; };
+struct Candidate { std::string uid, path, name; bool failed = false; bool alias = false; };
 struct NamedSaved { uint32_t asset, value, source, replacement; int state; };
 std::mutex g_mutex;
 std::vector<Pack> g_pending;
@@ -43,9 +44,31 @@ FieldInfo* g_asyncLoaded = nullptr;
 FieldInfo* g_showSplash = nullptr;
 std::map<std::string, std::vector<Candidate>> g_named;
 std::map<Il2CppObject*, NamedSaved> g_namedSaved;
+// Assets already seen whose name matches no pack texture; their name never
+// changes, so the sweep below does not have to canonicalize it again.
+std::unordered_set<Il2CppObject*> g_namedChecked;
+int g_sweepRounds = 0;
 thread_local bool g_bypass = false;
 void (*g_load)(Il2CppObject*, const MethodInfo*) = nullptr;
 bool g_hooked = false;
+// Minimap frame: mobile GUIMap.DrawMap draws it from a Texture2D directly, so
+// replacing the MinimapFrame asset alone never reaches the screen. When a pack
+// brings the Default frame, the first SpriteBatch.Draw(Texture2D, Rectangle,
+// Color) inside DrawMap (the same call HideMapFrame NOPs) gets the pack
+// texture instead. No pack file, no hooks installed, no change at all.
+constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
+struct FrameRect { int32_t x, y, w, h; };
+using DrawMapFn = void (*)(void*, const MethodInfo*);
+using DrawFrameFn = void (*)(void*, void*, FrameRect, uint32_t, const MethodInfo*);
+DrawMapFn g_drawMap = nullptr;
+DrawFrameFn g_drawFrame = nullptr;
+bool g_drawMapHooked = false;
+bool g_drawFrameHooked = false;
+Il2CppObject* g_frameTexture = nullptr;
+uint32_t g_frameHandle = 0;
+std::string g_framePath;
+thread_local int t_drawMapDepth = 0;
+thread_local bool t_framePending = false;
 
 std::string canonical(std::string name) {
     for (auto& c : name) {
@@ -108,7 +131,11 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     auto& a = il2cpp::api();
     auto saved = g_namedSaved.find(original);
     if (saved != g_namedSaved.end()) {
-        return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement), nullptr);
+        // Keep the original Source: the asset stays a faithful vanilla asset
+        // with only its Value swapped, so managed reload/Wait paths that
+        // consult Source do not see a sourceless asset.
+        return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement),
+                                                 saved->second.source ? a.gchandle_get_target(saved->second.source) : nullptr);
     }
     const bool bypass = g_bypass;
     g_bypass = true;
@@ -127,14 +154,17 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
         auto* replacement = content::loadPackTexture(candidate.path, &w, &h);
         uint32_t replacementHandle = replacement ? a.gchandle_new(replacement, false) : 0;
         if (!assetHandle || (value && !valueHandle) || (source && !sourceHandle) || !replacementHandle ||
-            !content::replaceTextureAssetValue(original, replacement, nullptr)) {
+            !content::replaceTextureAssetValue(original, replacement, source)) {
             if (replacement) content::destroyGameTexture(replacement);
             for (auto handle : {assetHandle, valueHandle, sourceHandle, replacementHandle}) if (handle) a.gchandle_free(handle);
             candidate.failed = true;
             BL_WARN("Texture pack %s: could not apply %s; keeping original/lower priority asset", candidate.uid.c_str(), candidate.name.c_str());
             continue;
         }
-        if (dimensions && (ow != w || oh != h))
+        if (dimensions && (ow != w || oh != h) && candidate.alias)
+            BL_INFO("Texture pack %s: %s feeds %s as a HUD alias; PNG %dx%d, original %dx%d, drawn scaled to the HUD slot",
+                    candidate.uid.c_str(), candidate.name.c_str(), name.c_str(), w, h, ow, oh);
+        else if (dimensions && (ow != w || oh != h))
             BL_WARN("Texture pack %s: %s size mismatch: PNG %dx%d, original %dx%d; sprite frames may break", candidate.uid.c_str(), candidate.name.c_str(), w, h, ow, oh);
         else if (!dimensions)
             BL_DEBUG("Texture pack %s: original dimensions unavailable for %s; PNG size was not verified", candidate.uid.c_str(), candidate.name.c_str());
@@ -155,8 +185,22 @@ void loadHook(Il2CppObject* asset, const MethodInfo* method) {
     g_load(asset, method);
 }
 
+void sweepNamedAssets();
+
+// The finish() queue and the load hook only cover named assets that were
+// already loaded at finish() or that load later through ActionUnityLoad on
+// the UnityMain thread. An asset the game loads any other way (async submit,
+// another thread, before the item table was ready, or a second Asset object
+// requested after finish()) kept its vanilla Value forever, because the old
+// sweep only revisited indexed table assets -- a HUD fill such as
+// Heart_Fill/Star_Fill is not one, so its panel could be replaced while the
+// fill stayed vanilla or missing and the panel's dark empty silhouette was
+// all that showed. Revisit named assets too: already-replaced ones whose
+// Value was overwritten, and loaded ones never applied. Assets with no
+// Value yet are left alone; forcing them would decode every pack texture
+// the game may never use, and the load hook covers their eventual load.
 void sweep() {
-    if (g_tableAssets.empty() || ++g_sweep < 30) return;
+    if ((g_tableAssets.empty() && g_named.empty()) || ++g_sweep < 30) return;
     g_sweep = 0;
     auto& a = il2cpp::api();
     for (Il2CppObject* asset : g_tableAssets) {
@@ -164,6 +208,33 @@ void sweep() {
         if (!value) continue;
         auto saved = g_namedSaved.find(asset);
         if (saved == g_namedSaved.end() || a.gchandle_get_target(saved->second.replacement) != value) applyNamed(asset);
+    }
+    if (!g_named.empty()) sweepNamedAssets();
+}
+
+// A candidate that failed once (e.g. applied before the content references
+// resolved) stayed failed forever; retry it occasionally instead of never.
+// Bounded: at most one retry round per ~600 ticks.
+void retryFailedCandidates() {
+    if (++g_sweepRounds < 20) return;
+    g_sweepRounds = 0;
+    for (auto& [key, candidates] : g_named)
+        for (auto& candidate : candidates) candidate.failed = false;
+}
+
+void sweepNamedAssets() {
+    retryFailedCandidates();
+    auto& a = il2cpp::api();
+    for (Il2CppObject* asset : content::textureAssets()) {
+        auto saved = g_namedSaved.find(asset);
+        if (saved != g_namedSaved.end()) {
+            // Already replaced once; reapply only if the game overwrote it.
+            if (a.gchandle_get_target(saved->second.replacement) != content::textureAssetValue(asset)) applyNamed(asset);
+            continue;
+        }
+        if (g_namedChecked.count(asset) || !content::textureAssetValue(asset)) continue;
+        if (g_named.count(canonical(content::textureAssetName(asset)))) applyNamed(asset);
+        else g_namedChecked.insert(asset);
     }
 }
 
@@ -196,6 +267,11 @@ void drainQueue() {
 
 bool restore() {
     auto& a = il2cpp::api();
+    if (g_frameTexture) content::destroyGameTexture(g_frameTexture);
+    if (g_frameHandle) a.gchandle_free(g_frameHandle);
+    g_frameTexture = nullptr;
+    g_frameHandle = 0;
+    g_framePath.clear();
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -219,6 +295,67 @@ std::vector<Pack> packsOf(const std::string& root, const std::vector<ModSpec>& e
     return packs;
 }
 
+// The HUD has three resource styles with separate files (Classic heart/star,
+// FancyClassic fills, HorizontalBars fills), so a pack made for one style is
+// invisible in the others. Each style's file also feeds the other two, but
+// only from a pack that does not bring the active style's own file: candidates
+// are rebuilt pack by pack, in pack priority order, taking the pack's exact
+// file when it has one and its alias otherwise. A higher pack therefore still
+// wins over a lower pack, alias or not. Panels and the _B/_Honey variants have
+// no counterpart in the other styles and are not aliased.
+// The pack's own candidate for one style key, or nullptr when it has none.
+const Candidate* candidateOfPack(const std::vector<Candidate> original[3], const char* const group[3],
+                                 const char* styleKey, const std::string& uid) {
+    for (int i = 0; i < 3; ++i) {
+        if (std::string(group[i]) != styleKey) continue;
+        for (const auto& candidate : original[i])
+            if (candidate.uid == uid) return &candidate;
+    }
+    return nullptr;
+}
+
+// The pack's candidate for any other style in the group, used as the alias.
+const Candidate* aliasOfPack(const std::vector<Candidate> original[3], const char* const group[3],
+                             const char* styleKey, const std::string& uid) {
+    for (int i = 0; i < 3; ++i) {
+        if (std::string(group[i]) == styleKey) continue;
+        for (const auto& candidate : original[i])
+            if (candidate.uid == uid) return &candidate;
+    }
+    return nullptr;
+}
+
+void addHudAliases(const std::vector<Pack>& packs) {
+    static constexpr const char* groups[][3] = {
+        {"images/heart", "images/ui/playerresourcesets/fancyclassic/heart_fill",
+         "images/ui/playerresourcesets/horizontalbars/hp_fill"},
+        {"images/mana", "images/ui/playerresourcesets/fancyclassic/star_fill",
+         "images/ui/playerresourcesets/horizontalbars/mp_fill"},
+    };
+    for (const auto& group : groups) {
+        // Snapshot first: rebuilding one key must not feed the next key's merge.
+        std::vector<Candidate> original[3];
+        for (int i = 0; i < 3; ++i) {
+            auto it = g_named.find(group[i]);
+            if (it != g_named.end()) original[i] = it->second;
+        }
+        for (const char* styleKey : group) {
+            std::vector<Candidate> merged;
+            for (const auto& pack : packs) {
+                // This pack's exact file for the style wins; another style's
+                // file from the same pack is only the fallback alias.
+                const Candidate* exact = candidateOfPack(original, group, styleKey, pack.uid);
+                const Candidate* pick = exact ? exact : aliasOfPack(original, group, styleKey, pack.uid);
+                if (!pick) continue;
+                merged.push_back(*pick);
+                merged.back().alias = exact == nullptr;
+                merged.back().failed = false;
+            }
+            if (!merged.empty()) g_named[styleKey] = std::move(merged);
+        }
+    }
+}
+
 void index(const std::vector<Pack>& packs) {
     g_named.clear();
     for (const auto& pack : packs) {
@@ -229,6 +366,71 @@ void index(const std::vector<Pack>& packs) {
         }
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
+    addHudAliases(packs);
+}
+
+void drawMapHook(void* self, const MethodInfo* method) {
+    if (t_drawMapDepth == 0) t_framePending = g_frameTexture != nullptr;
+    ++t_drawMapDepth;
+    g_drawMap(self, method);
+    if (--t_drawMapDepth == 0) t_framePending = false;
+}
+
+void drawFrameHook(void* self, void* texture, FrameRect rect, uint32_t color, const MethodInfo* method) {
+    if (t_framePending && t_drawMapDepth > 0) {
+        t_framePending = false;
+        if (g_frameTexture) texture = g_frameTexture;
+    }
+    g_drawFrame(self, texture, rect, color, method);
+}
+
+// Decode the pack frame once here instead of inside the draw. Only the
+// Default style file counts; other Minimap style folders are left alone.
+void loadMinimapFrameTexture(std::vector<Candidate>& candidates) {
+    if (g_frameTexture) return;
+    for (auto& candidate : candidates) {
+        if (candidate.failed || candidate.path == g_framePath) continue;
+        int w = 0, h = 0;
+        Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
+        uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
+        if (!handle) {
+            if (texture) content::destroyGameTexture(texture);
+            candidate.failed = true;
+            BL_WARN("Texture pack %s: could not load the minimap frame %s; keeping the original frame",
+                    candidate.uid.c_str(), candidate.name.c_str());
+            continue;
+        }
+        g_frameTexture = texture;
+        g_frameHandle = handle;
+        g_framePath = candidate.path;
+        BL_INFO("Texture pack %s: minimap frame %s (%dx%d) will replace the mobile map frame, scaled to its rectangle",
+                candidate.uid.c_str(), candidate.name.c_str(), w, h);
+        return;
+    }
+}
+
+void installMinimapFrameHooks() {
+    if (!g_drawMapHooked) {
+        Il2CppClass* map = il2cpp::findClass({"", "GUIMap", {}});
+        const MethodInfo* drawMap = map ? il2cpp::api().class_get_method_from_name(map, "DrawMap", 0) : nullptr;
+        g_drawMapHooked = drawMap && hook::install(drawMap, drawMapHook, &g_drawMap);
+        if (!g_drawMapHooked) BL_WARN("Texture packs: GUIMap.DrawMap hook is unavailable; the minimap frame stays original");
+    }
+    if (!g_drawFrameHooked) {
+        Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
+        const MethodInfo* draw = batch ? il2cpp::findMethodBySignature(
+            batch, il2cpp::parseSignature("void Draw(Texture2D texture, Rectangle destinationRectangle, Color color)")) : nullptr;
+        g_drawFrameHooked = draw && hook::install(draw, drawFrameHook, &g_drawFrame);
+        if (!g_drawFrameHooked) BL_WARN("Texture packs: SpriteBatch.Draw hook is unavailable; the minimap frame stays original");
+    }
+}
+
+// Called from finish(), after the async load. No pack frame, no hooks.
+void prepareMinimapFrame() {
+    auto candidates = g_named.find(kMinimapFrameKey);
+    if (candidates == g_named.end()) return;
+    loadMinimapFrameTexture(candidates->second);
+    if (g_frameTexture) installMinimapFrameHooks();
 }
 
 void installLoadHook() {
@@ -276,6 +478,7 @@ void finish() {
     g_queueStart = std::chrono::steady_clock::now();
     g_finished = true;
     drainQueue();
+    prepareMinimapFrame();
 }
 }
 
@@ -311,6 +514,8 @@ void tickTexturePacks() {
         }
         g_tableAssets.clear();
         g_tableSet.clear();
+        g_namedChecked.clear();
+        g_sweepRounds = 0;
         g_queue.clear();
         g_queueAt = 0;
         g_finished = false;
