@@ -22,6 +22,7 @@
 #include "content/npcs/ModNpcs.h"
 #include "content/walls/ModWalls.h"
 #include "content/common/ModTextures.h"
+#include "content/ui/TextTags.h"
 #include "menu/CheatButton.h"
 #include "cheats/DevTools.h"
 #include "dotnet/Console.h"
@@ -133,6 +134,7 @@ void probeThread() {
             installModTileSave();
             installModNpcSave();
             ui::installCheatButton();
+            installTextTags();
             markCoreReady();
             return;
         }
