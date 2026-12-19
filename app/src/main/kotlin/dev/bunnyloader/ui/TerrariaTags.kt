@@ -14,13 +14,27 @@ import androidx.compose.ui.text.withStyle
 object TerrariaTags {
     private val COLOR = Regex("^\\[c/([0-9a-fA-F]{6}):")
     private val GRADIENT = Regex("^\\[g/((?:[0-9a-fA-F]{6}/){1,63}[0-9a-fA-F]{6}):")
+    private val SPRITE = Regex("^\\[[ib](?:/[^:\\]]*)?:\\d{1,5}]")
 
     fun hasTags(text: String): Boolean =
-        text.contains("[c/") || text.contains("[g/") || text.contains("[n]")
+        text.contains("[c/") || text.contains("[g/") || text.contains("[n]") ||
+            text.contains("[i:") || text.contains("[i/") || text.contains("[b:") || text.contains("[b/")
 
     fun annotated(text: String): AnnotatedString =
         if (!hasTags(text)) AnnotatedString(text)
         else buildAnnotatedString { appendTagged(text) }
+
+    // Gradient over already-parsed text (Markdown descriptions): nested
+    // colors win, the rest interpolates per visible character.
+    fun gradient(flat: AnnotatedString, stops: List<Long>): AnnotatedString =
+        buildAnnotatedString {
+            for (k in flat.text.indices) {
+                val own = flat.spanStyles.lastOrNull { k in it.start until it.end }?.item
+                val tint = own?.color?.takeIf { it != Color.Unspecified }
+                    ?: gradientAt(stops, if (flat.text.length <= 1) 0f else k.toFloat() / (flat.text.length - 1))
+                withStyle((own ?: SpanStyle()).copy(color = tint)) { append(flat.text[k]) }
+            }
+        }
 
     fun plain(text: String): String =
         if (!hasTags(text)) text else annotated(text).text
@@ -29,6 +43,8 @@ object TerrariaTags {
         var i = 0
         while (i < s.length) {
             if (s.startsWith("[n]", i)) { append('\n'); i += 3; continue }
+            val sprite = if (s[i] == '[') SPRITE.find(s.substring(i)) else null
+            if (sprite != null) { i += sprite.value.length; continue }
             val rest = if (s[i] == '[') s.substring(i) else ""
             val color = COLOR.find(rest)
             val gradient = if (color == null) GRADIENT.find(rest) else null

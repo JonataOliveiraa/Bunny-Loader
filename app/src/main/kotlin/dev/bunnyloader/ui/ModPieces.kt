@@ -40,7 +40,7 @@ import dev.bunnyloader.mods.formatCount
 import dev.bunnyloader.mods.formatSize
 import kotlinx.coroutines.withContext
 
-fun categoryColor(category: String): Color = when (category) {
+fun categoryColor(category: String): Color = when (TerrariaTags.plain(category)) {
     "Textura" -> Bl.TitleFill
     "Armas" -> Color(0xFF5B4FA8)
     "Jogabilidade" -> Color(0xFF3F7A9E)
@@ -48,7 +48,7 @@ fun categoryColor(category: String): Color = when (category) {
     else -> Bl.Select
 }
 
-fun categoryIcon(category: String): Int = when (category) {
+fun categoryIcon(category: String): Int = when (TerrariaTags.plain(category)) {
     "Textura", "Jogabilidade" -> R.drawable.ic_tab_inicio
     "Armas" -> R.drawable.ic_tab_pacotes
     "Cheat" -> R.drawable.ic_bunny_head

@@ -51,6 +51,14 @@ class TerrariaTagsTest {
         assertEquals(Color(0xFF00FF00), parsed.spanStyles[1].item.color)
     }
 
+    @Test fun authorLineAndSpriteTags() {
+        val author = TerrariaTags.annotated("por [c/327DFF:OmegaJX (OJX)]")
+        assertEquals("por OmegaJX (OJX)", author.text)
+        assertEquals(Color(0xFF327DFF), author.spanStyles[0].item.color)
+        assertEquals("O", TerrariaTags.plain("[c/327DFF:OmegaJX]").take(1))
+        assertEquals("dano", TerrariaTags.plain("[i:123]dano[b/s1:4]"))
+    }
+
     @Test fun invalidTagsStayLiteral() {
         for (bad in listOf("[c/XYZ:oi]", "[c/FF0000:sem fechar", "[c/FF00:curto]", "[]", "[c/:vazio]",
             "[g/FF0000:uma cor so]", "[g/FF0000/XYZ:oi]", "[g/FF0000/0000FF:sem fechar")) {

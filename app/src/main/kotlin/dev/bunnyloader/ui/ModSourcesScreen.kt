@@ -195,11 +195,11 @@ fun SourceLocationsSettings(shell: Shell) {
 internal fun filterSourceProjects(
     projects: List<dev.bunnyloader.mods.ModSources.Project>, query: String, language: String,
 ): List<dev.bunnyloader.mods.ModSources.Project> {
-    val term = query.trim()
+    val term = TerrariaTags.plain(query).trim()
     if (term.isEmpty()) return projects
     return projects.filter { entry ->
         listOf(entry.manifest?.nameFor(language) ?: entry.name, entry.name, entry.manifest?.id.orEmpty(),
-            entry.manifest?.author.orEmpty()).any { it.contains(term, ignoreCase = true) }
+            entry.manifest?.author.orEmpty()).any { TerrariaTags.plain(it).contains(term, ignoreCase = true) }
     }
 }
 

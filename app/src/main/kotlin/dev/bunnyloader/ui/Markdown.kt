@@ -342,6 +342,7 @@ sealed interface MdInline {
     data class Code(val text: String) : MdInline
     data class Link(val url: String, val children: List<MdInline>) : MdInline
     data class Tint(val color: Color, val children: List<MdInline>) : MdInline
+    data class Gradient(val stops: List<Long>, val children: List<MdInline>) : MdInline
     data class Picture(val key: String, val alt: String, val attrs: ImageAttrs = ImageAttrs()) : MdInline {
         val slot: String get() = if (attrs.width == null && attrs.height == null) key
             else "$key#${attrs.width?.value}x${attrs.height?.value}"
@@ -350,6 +351,7 @@ sealed interface MdInline {
 
 object MdInlineParser {
     private val TINT = Regex("^\\[c/([0-9a-fA-F]{6}):")
+    private val GRADIENT = Regex("^\\[g/((?:[0-9a-fA-F]{6}/){1,63}[0-9a-fA-F]{6}):")
     private val SPRITE = Regex("^\\[([ib])(?:/[^:\\]]*)?:(\\d{1,5})](?:\\{([^}]*)\\})?")
     private val LINK = Regex("^\\[((?:[^\\[\\]]|\\[[^\\]]*])*)]\\(\\s*([^)\\s]+)(?:\\s+\"[^\"]*\")?\\s*\\)")
     private val IMAGE = Regex("^!\\[([^\\]]*)]\\(\\s*([^)\\s]+)(?:\\s+\"[^\"]*\")?\\s*\\)(?:\\{([^}]*)\\})?")
@@ -367,6 +369,7 @@ object MdInlineParser {
             if (c == '\\' && i + 1 < s.length && s[i + 1] in ESCAPABLE) {
                 text.append(s[i + 1]); i += 2; continue
             }
+            if (rest.startsWith("[n]")) { text.append('\n'); i += 3; continue }
             if (c == '`') {
                 val run = rest.takeWhile { it == '`' }.length
                 val end = s.indexOf("`".repeat(run), i + run)
@@ -386,11 +389,15 @@ object MdInlineParser {
             }
             if (c == '[') {
                 val tint = TINT.find(rest)
-                val close = if (tint != null) matchingBracket(s, i) else -1
-                if (tint != null && close > 0) {
+                val gradient = if (tint == null) GRADIENT.find(rest) else null
+                val tag = tint ?: gradient
+                val close = if (tag != null) matchingBracket(s, i) else -1
+                if (tag != null && close > 0) {
                     flush()
-                    val inner = s.substring(i + tint.value.length, close)
-                    out += MdInline.Tint(Color(0xFF000000 or tint.groupValues[1].toLong(16)), parse(inner))
+                    val inner = s.substring(i + tag.value.length, close)
+                    out += if (tint != null)
+                        MdInline.Tint(Color(0xFF000000 or tint.groupValues[1].toLong(16)), parse(inner))
+                    else MdInline.Gradient(gradient!!.groupValues[1].split('/').map { it.toLong(16) }, parse(inner))
                     i = close + 1
                     continue
                 }
@@ -617,6 +624,7 @@ fun MdText(
                     is MdInline.Mark -> walk(n.children)
                     is MdInline.Link -> walk(n.children)
                     is MdInline.Tint -> walk(n.children)
+                    is MdInline.Gradient -> walk(n.children)
                     else -> Unit
                 }
             }
@@ -712,6 +720,10 @@ private fun render(
             is MdInline.Tint -> withStyle(SpanStyle(color = if (paint) n.color else Color.Unspecified)) {
                 emit(n.children)
             }
+            is MdInline.Gradient -> {
+                val flat = buildAnnotatedString { emit(n.children) }
+                append(if (paint) TerrariaTags.gradient(flat, n.stops) else flat)
+            }
             is MdInline.Link -> {
                 val url = n.url
                 val safe = url.startsWith("https://") || url.startsWith("http://") || url.startsWith("mailto:")
@@ -726,8 +738,8 @@ private fun render(
                 }
             }
             is MdInline.Picture -> {
-                if (n.key in pictures) appendInlineContent(n.slot, n.alt.ifEmpty { "￼" })
-                else append(n.alt)
+                if (n.key in pictures) appendInlineContent(n.slot, TerrariaTags.plain(n.alt).ifEmpty { "￼" })
+                else append(TerrariaTags.plain(n.alt))
             }
         }
     }
@@ -756,7 +768,7 @@ private fun MdImage(block: MdBlock.Image, ctx: MdContext, modifier: Modifier = M
         value = withContext(MediaDispatcher) { ctx.image(block.src) }
     }.value
     if (picture == null) {
-        if (block.alt.isNotEmpty()) MdText("[${block.alt}]", ctx, color = Bl.TextMuted, modifier = modifier)
+        if (block.alt.isNotEmpty()) MdText("[${TerrariaTags.plain(block.alt)}]", ctx, color = Bl.TextMuted, modifier = modifier)
         return
     }
     val first = picture.frames.first()

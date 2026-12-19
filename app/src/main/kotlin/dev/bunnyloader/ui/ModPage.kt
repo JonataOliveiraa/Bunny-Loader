@@ -689,11 +689,11 @@ fun AuthorAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog, size: D
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {
-            Image(bmp, author.name, contentScale = ContentScale.Crop,
+            Image(bmp, TerrariaTags.plain(author.name), contentScale = ContentScale.Crop,
                 filterQuality = if (bmp.width < sizePx) FilterQuality.None else FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize().padding(2.dp))
         } else {
-            PixelText(author.name.take(1).uppercase(), size = if (size >= 40.dp) Ts.Big else Ts.Tiny)
+            PixelText(TerrariaTags.plain(author.name).take(1).uppercase(), size = if (size >= 40.dp) Ts.Big else Ts.Tiny)
         }
     }
 }
@@ -702,8 +702,9 @@ private fun findAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog): 
     val candidates = if (author.avatar.isNotBlank()) {
         listOf(author.avatar)
     } else {
-        val slug = author.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        listOf(author.name, slug).distinct().filter { it.isNotBlank() }
+        val plainName = TerrariaTags.plain(author.name)
+        val slug = plainName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        listOf(plainName, slug).distinct().filter { it.isNotBlank() }
             .flatMap { base -> AVATAR_EXTENSIONS.map { "$base.$it" } }
     }
     return candidates.asSequence()
