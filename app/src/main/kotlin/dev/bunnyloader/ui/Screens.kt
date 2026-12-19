@@ -710,47 +710,6 @@ private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String
 }
 
 @Composable
-private fun SelectCheckbox(checked: Boolean) {
-    Box(
-        Modifier.padding(end = 10.dp).size(28.dp)
-            .pixelPanel(fill = if (checked) Bl.TitleFill else Bl.FrameFill, raised = checked),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (checked) {
-            Canvas(Modifier.size(18.dp)) {
-                val points = listOf(
-                    Offset(size.width * 0.12f, size.height * 0.52f),
-                    Offset(size.width * 0.38f, size.height * 0.78f),
-                    Offset(size.width * 0.88f, size.height * 0.22f),
-                )
-                for (i in 0 until points.lastIndex) {
-                    drawLine(Bl.PressedText, points[i], points[i + 1], strokeWidth = 4f, cap = StrokeCap.Square)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Modifier.tremble(seed: String): Modifier {
-    val transition = rememberInfiniteTransition(label = "tremble")
-    val phase = (seed.hashCode() and 0xFF) / 255f
-    val dx by transition.animateFloat(
-        initialValue = -1.5f, targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            tween(90 + (phase * 70).toInt(), easing = LinearEasing), RepeatMode.Reverse,
-        ), label = "trembleX",
-    )
-    val dy by transition.animateFloat(
-        initialValue = 1f, targetValue = -1f,
-        animationSpec = infiniteRepeatable(
-            tween(70 + (phase * 90).toInt(), easing = LinearEasing), RepeatMode.Reverse,
-        ), label = "trembleY",
-    )
-    return this.offset(x = dx.dp, y = dy.dp)
-}
-
-@Composable
 private fun rememberPackageSearchIndex(packages: List<Catalog.Entry>): PackageSearchIndex {
     val manifests = packages.map { it.manifest }.toSet()
     val language = UiLocalization.language
