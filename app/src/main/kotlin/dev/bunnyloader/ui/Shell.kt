@@ -521,6 +521,21 @@ class Shell(context: Context) {
         mutatePackages { catalog.uninstall(uid) }
     }
 
+    fun uninstallMany(uids: Collection<String>) {
+        mutatePackages { for (uid in uids) catalog.uninstall(uid) }
+    }
+
+    fun setEnabledMany(uids: Collection<String>, on: Boolean) {
+        val targets = packages.filter {
+            it.uid in uids && !it.manifest.isOutdated && (it.uid in enabled) != on
+        }
+        if (targets.isEmpty()) return
+        for (entry in targets) repo.setEnabled(entry.uid, on)
+        val targetUids = targets.map { it.uid }.toSet()
+        enabled = if (on) enabled + targetUids else enabled - targetUids
+        publishOrder(ModOrder.enabledFirst(packages.map { it.uid }, enabled))
+    }
+
     fun setEnabled(uid: String, on: Boolean) {
         val entry = packages.firstOrNull { it.uid == uid } ?: return
         if (entry.manifest.isOutdated || (uid in enabled) == on) return
