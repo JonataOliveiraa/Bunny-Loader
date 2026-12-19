@@ -40,8 +40,11 @@ const MethodInfo* g_measureMethod = nullptr;
 Il2CppClass *g_vec2Cls = nullptr, *g_colorCls = nullptr;
 bool g_loggedDraw = false;
 
-std::u16string toU16(const Il2CppString* s) {
-    return s ? std::u16string(s->chars, size_t(s->length)) : std::u16string();
+// Borrowed view: must not outlive the hook call.
+std::u16string_view viewOf(const void* text) {
+    const auto* s = static_cast<const Il2CppString*>(text);
+    return s && s->length > 0 ? std::u16string_view(s->chars, size_t(s->length))
+                              : std::u16string_view{};
 }
 
 Il2CppString* toGame(const std::u16string& s) {
@@ -99,9 +102,9 @@ bool drawRuns(void* self, void* font, const std::vector<Run>& runs, Vec2 pos,
 }
 
 bool taggedRuns(void* text, std::vector<Run>& runs) {
-    auto s = toU16(static_cast<Il2CppString*>(text));
-    if (!hasTags(s)) return false;
-    runs = parse(s);
+    const std::u16string_view view = viewOf(text);
+    if (!hasTags(view)) return false;
+    runs = parse(view);
     for (auto& r : runs)
         if (r.rgb >= 0) return true;
     return false;
@@ -197,7 +200,7 @@ void hkDrawRight(void* s, void* f, void* t, Vec2 p, uint32_t c, float r,
 }
 
 Vec2 hkMeasure(void* self, void* text, const MethodInfo* method) {
-    auto s = toU16(static_cast<Il2CppString*>(text));
+    const std::u16string_view s = viewOf(text);
     if (hasTags(s)) {
         auto runs = parse(s);
         for (auto& r : runs)
@@ -208,8 +211,7 @@ Vec2 hkMeasure(void* self, void* text, const MethodInfo* method) {
 
 void* hkParse(void* text, uint32_t baseColor, float maxWidth,
               const MethodInfo* method) {
-    auto s = toU16(static_cast<Il2CppString*>(text));
-    if (auto expanded = expandGradientForChat(s))
+    if (auto expanded = expandGradientForChat(viewOf(text)))
         text = toGame(*expanded);
     return g_parse(text, baseColor, maxWidth, method);
 }
