@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 
-/** Caixa de marcação pixel da seleção múltipla, compartilhada entre Pacotes e Modpacks. */
 @Composable
 fun SelectCheckbox(checked: Boolean) {
     Box(
@@ -41,7 +40,6 @@ fun SelectCheckbox(checked: Boolean) {
     }
 }
 
-/** Tremida do item selecionado, compartilhada entre Pacotes e Modpacks. */
 @Composable
 fun Modifier.tremble(seed: String): Modifier {
     val transition = rememberInfiniteTransition(label = "tremble")

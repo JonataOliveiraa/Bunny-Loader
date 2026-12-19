@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -187,6 +188,8 @@ class Shell(context: Context) {
     var imported by mutableStateOf(emptyList<Catalog.Entry>())
         private set
     var packages by mutableStateOf(emptyList<Catalog.Entry>())
+        private set
+    var removing by mutableStateOf(emptySet<String>())
         private set
     private var installedVersions by mutableStateOf(emptyMap<String, String>())
 
@@ -542,8 +545,15 @@ class Shell(context: Context) {
         mutatePackages { catalog.uninstall(uid) }
     }
 
-    fun uninstallMany(uids: Collection<String>) {
-        mutatePackages { for (uid in uids) catalog.uninstall(uid) }
+    fun uninstallMany(uids: Collection<String>, afterMs: Long = 0) {
+        val targets = uids.toSet() - removing
+        if (targets.isEmpty()) return
+        removing = removing + targets
+        scope.launch {
+            delay(afterMs)
+            mutatePackages { for (uid in targets) catalog.uninstall(uid) }
+            removing = removing - targets
+        }
     }
 
     fun setEnabledMany(uids: Collection<String>, on: Boolean) {
@@ -551,10 +561,12 @@ class Shell(context: Context) {
             it.uid in uids && !it.manifest.isOutdated && (it.uid in enabled) != on
         }
         if (targets.isEmpty()) return
+        val order = packages.map { it.uid }
+        val changed = if (on) targets.asReversed().fold(order) { acc, e -> ModOrder.activate(acc, e.uid, enabled) } else order
         for (entry in targets) repo.setEnabled(entry.uid, on)
         val targetUids = targets.map { it.uid }.toSet()
         enabled = if (on) enabled + targetUids else enabled - targetUids
-        publishOrder(ModOrder.enabledFirst(packages.map { it.uid }, enabled))
+        publishOrder(ModOrder.enabledFirst(changed, enabled))
     }
 
     fun setEnabled(uid: String, on: Boolean) {

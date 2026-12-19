@@ -47,15 +47,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -496,17 +490,9 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(shell.packages) {
         val installed = shell.packages.map { it.uid }.toSet()
         if (selected.any { it !in installed }) selected = selected intersect installed
-    }
-    LaunchedEffect(removing) {
-        if (removing.isNotEmpty()) {
-            delay(780)
-            shell.uninstallMany(removing)
-            removing = emptySet()
-        }
     }
     val importing = shell.importProgress != null || shell.pendingUpdate != null
 
@@ -572,7 +558,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(tr("Cancel"), { confirmDelete = false }, Modifier.weight(1f), fontSize = Ts.Body)
                     PixelButton(tr("Remove"), {
-                        removing = selected
+                        shell.uninstallMany(selected, afterMs = 780)
                         selected = emptySet(); selecting = false; confirmDelete = false
                     }, Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
                 }
@@ -633,7 +619,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             enabledUids = shell.enabled,
             reorderEnabled = manualOrder && !selecting,
             onDrop = shell::moveModTo,
-            animateMoves = animateMoves && removing.isEmpty(),
+            animateMoves = animateMoves && shell.removing.isEmpty(),
             raisedUid = movedUid,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             empty = { Empty(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
@@ -669,7 +655,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                     }
                 }
             }
-            if (e.uid in removing) DustOverlay(e.uid)
+            if (e.uid in shell.removing) DustOverlay(e.uid)
             }
         }
     }
