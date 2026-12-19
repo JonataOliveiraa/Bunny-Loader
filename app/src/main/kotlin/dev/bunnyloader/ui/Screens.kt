@@ -486,10 +486,10 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     val importing = shell.importProgress != null || shell.pendingUpdate != null
 
     val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            shell.importPackage(uri) { result ->
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.size == 1) {
+            shell.importPackage(uris[0]) { result ->
                 aviso = result.fold(
                     onSuccess = { tr("InstalledCount", it.nameFor(UiLocalization.language)) to true },
                     onFailure = {
@@ -497,6 +497,10 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                         else tr("Failed", it.message) to false
                     },
                 )
+            }
+        } else if (uris.isNotEmpty()) {
+            shell.importPackages(uris) { installed, failed, cancelled ->
+                aviso = tr("ImportSummary", installed, failed, cancelled) to (failed == 0)
             }
         }
     }

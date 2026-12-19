@@ -22,6 +22,7 @@
   "SearchPlaceholder": "ชื่อ ผู้สร้าง หรือหมวดหมู่...",
   "ClearSearch": "ล้างการค้นหา",
   "InstalledCount": "ติดตั้ง %1$s แล้ว",
+  "ImportSummary": "ติดตั้ง %1$s รายการ, ล้มเหลว %2$s รายการ, ยกเลิก %3$s รายการ",
   "Failed": "ล้มเหลว: %1$s",
   "EnabledOfTotal": "เปิดใช้ %1$s/%2$s",
   "Importing": "กำลังนำเข้า...",
