@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -192,6 +193,8 @@ class Shell(context: Context) {
     var imported by mutableStateOf(emptyList<Catalog.Entry>())
         private set
     var packages by mutableStateOf(emptyList<Catalog.Entry>())
+        private set
+    var removing by mutableStateOf(emptySet<String>())
         private set
     private var installedVersions by mutableStateOf(emptyMap<String, String>())
 
@@ -655,6 +658,27 @@ class Shell(context: Context) {
         )
     }
 
+    fun importPackages(uris: List<Uri>, onDone: (Int, Int, Int) -> Unit) {
+        if (uris.isEmpty()) return
+        var installed = 0
+        var failed = 0
+        var cancelled = 0
+        fun next(index: Int) {
+            if (index >= uris.size) {
+                onDone(installed, failed, cancelled)
+                return
+            }
+            importPackage(uris[index]) { result ->
+                result.fold(
+                    onSuccess = { installed++ },
+                    onFailure = { if (it is ImportCancelled) cancelled++ else failed++ },
+                )
+                next(index + 1)
+            }
+        }
+        next(0)
+    }
+
     fun answerUpdate(update: Boolean) {
         val pkg = pendingUpdate ?: return
         val onResult = pendingResult
@@ -707,6 +731,30 @@ class Shell(context: Context) {
 
     fun uninstall(uid: String) {
         mutatePackages { catalog.uninstall(uid) }
+    }
+
+    fun uninstallMany(uids: Collection<String>, afterMs: Long = 0) {
+        val targets = uids.toSet() - removing
+        if (targets.isEmpty()) return
+        removing = removing + targets
+        scope.launch {
+            delay(afterMs)
+            mutatePackages { for (uid in targets) catalog.uninstall(uid) }
+            removing = removing - targets
+        }
+    }
+
+    fun setEnabledMany(uids: Collection<String>, on: Boolean) {
+        val targets = packages.filter {
+            it.uid in uids && !it.manifest.isOutdated && (it.uid in enabled) != on
+        }
+        if (targets.isEmpty()) return
+        val order = packages.map { it.uid }
+        val changed = if (on) targets.asReversed().fold(order) { acc, e -> ModOrder.activate(acc, e.uid, enabled) } else order
+        for (entry in targets) repo.setEnabled(entry.uid, on)
+        val targetUids = targets.map { it.uid }.toSet()
+        enabled = if (on) enabled + targetUids else enabled - targetUids
+        publishOrder(ModOrder.enabledFirst(changed, enabled))
     }
 
     fun setEnabled(uid: String, on: Boolean) {
