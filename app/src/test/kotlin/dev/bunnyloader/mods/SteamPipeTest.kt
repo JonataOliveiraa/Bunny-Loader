@@ -38,8 +38,7 @@ class SteamPipeTest {
     }
 
     @Test fun manifestUrlPartsAreUnsigned() {
-        // Código real capturado ao vivo: > 2^63, como Long fica negativo e
-        // a CDN respondia 404 em todos os hosts com o sinal na URL.
+        // Código real > 2^63: como Long fica negativo e a CDN respondia 404 com o sinal na URL.
         val codeBits = "17697761555329988299".toULong().toLong()
         assertTrue(codeBits < 0)
         assertEquals("17697761555329988299", SteamPipeSupport.unsigned(codeBits))
@@ -54,7 +53,6 @@ class SteamPipeTest {
     }
 
     private fun manifestFixture(): ByteArray {
-        // Payload: um arquivo com um chunk; metadata: depot/gid/tamanho.
         val sha = MessageDigest.getInstance("SHA-1").digest("hello".encodeToByteArray())
         val chunk = SteamProto.writer().bytes(1, sha)
             .varint(3, 0).varint(4, 5).varint(5, 100).build()
@@ -131,8 +129,7 @@ class SteamPipeTest {
         val options = LZMA2Options()
         val compressed = ByteArrayOutputStream()
         LZMAOutputStream(compressed, options, data.size.toLong()).use { it.write(data) }
-        // LZMAOutputStream escreve header alone (props+dict+tamanho=13);
-        // VZ guarda props(5) + stream cru, sem o tamanho.
+        // VZ guarda props(5) + stream cru, sem o tamanho do header alone (13).
         val lzma = compressed.toByteArray()
         val plain = ByteArrayOutputStream().apply {
             write("VZa".encodeToByteArray())

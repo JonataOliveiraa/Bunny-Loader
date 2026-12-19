@@ -19,8 +19,7 @@ class XnbDecompressorTest {
         return out.toByteArray()
     }
 
-    // Literal-only LZ4 in two sequences is not valid without a match,
-    // so encode the whole body as one literal run.
+    // Literal-only LZ4 needs one literal run; two sequences without a match are invalid.
     private fun lz4Literal(body: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(0xF0)
@@ -41,8 +40,7 @@ class XnbDecompressorTest {
 
     @Test fun decompressesLzxUncompressedBlock() {
         val body = "hello compressed font".toByteArray()
-        // One LZX frame: block size, then an uncompressed block
-        // (header bit 0, type 3, length, pad to byte, R0/R1/R2, data).
+        // One LZX frame: uncompressed block (bit 0, type 3, length, pad, R0/R1/R2, data).
         val block = ByteArrayOutputStream()
         val header = (3 shl 28) or (body.size shl 4)
         // MSB-first bits packed into little-endian 16-bit words.

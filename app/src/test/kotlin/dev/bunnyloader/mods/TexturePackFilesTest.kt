@@ -85,7 +85,6 @@ Second line","Version":{"major":1,"minor":12}}""")
     @Test fun discoversSubpacksAndSkipsContent() = temporary { dir ->
         subpack(File(dir, "Base"), "Base")
         subpack(File(dir, "Optional/Dark"), "Dark")
-        // pack.json dentro de Content não é subpack
         File(dir, "Base/Content/pack.json").writeText("""{"Name":"Fake"}""")
         File(dir, "readme.txt").writeText("oi")
         val found = ResourcePackSubpacks.discover(dir)
@@ -105,10 +104,8 @@ Second line","Version":{"major":1,"minor":12}}""")
         val ma = ResourcePackConvert.convertPcPack(a, identitySuffix = "A", steamId = "123")!!
         val mb = ResourcePackConvert.convertPcPack(b, identitySuffix = "B", steamId = "123")!!
         assertTrue(ma.uid != mb.uid)
-        // workshop.json gravado com o ID confirmado e link da Steam
         assertTrue(File(a, "workshop.json").readText().contains("123"))
         assertTrue(ma.links.single().url.endsWith("id=123"))
-        // reimportar o mesmo subpack mantém o uid (atualiza no lugar)
         File(a, "manifest.json").delete()
         assertEquals(
             ma.uid,
@@ -233,11 +230,9 @@ Second line","Version":{"major":1,"minor":12}}""")
         )
         assertTrue(ResourcePackIcon.installSteamIcon(dir, png))
         assertArrayEquals(png, File(dir, "icon.png").readBytes())
-        // Reimport/backfill não sobrescreve ícone válido já presente.
         val other = png.copyOf().also { it[it.lastIndex] = 0 }
         assertFalse(ResourcePackIcon.installSteamIcon(dir, other))
         assertArrayEquals(png, File(dir, "icon.png").readBytes())
-        // Ícone quebrado é substituído; preview inválido não instala nada.
         File(dir, "icon.png").writeBytes(byteArrayOf(1, 2, 3))
         assertTrue(ResourcePackIcon.installSteamIcon(dir, png))
         File(dir, "icon.png").delete()

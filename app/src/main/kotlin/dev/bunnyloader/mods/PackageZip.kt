@@ -5,11 +5,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
-/**
- * Extração de pacote com guardas: zip slip, número de entradas e tamanhos
- * (por arquivo e total) limitados, com erro nomeado em cada recusa.
- * Symlink não é criado: entrada vira arquivo comum dentro do destino.
- */
+/** Extração com guardas contra zip slip e tamanhos/entradas sem limite; symlink vira arquivo comum. */
 internal object PackageZip {
     const val MAX_COMPRESSED_BYTES = 512L shl 20
     const val MAX_EXTRACTED_BYTES = 2L shl 30

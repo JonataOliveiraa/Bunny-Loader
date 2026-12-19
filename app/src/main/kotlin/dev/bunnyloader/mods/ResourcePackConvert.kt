@@ -82,10 +82,7 @@ internal object ResourcePackConvert {
         { !hasOtherKind && !ResourcePackLayout.hasSounds(root) },
     ) { ResourcePackLayout.hasSounds(root) }
 
-    /**
-     * Converte os XNB das pastas; [blocked] decide se falha total sem
-     * nenhum convertido é erro (outro tipo presente salva o pack).
-     */
+    /** [blocked]: falha total sem converter só é erro se nenhum outro tipo salvar o pack. */
     private fun convertPcKind(
         folders: List<File>,
         convert: (File) -> Pair<Int, List<String>>,

@@ -53,7 +53,6 @@ public static unsafe class MusicLoader
         return RegisterFile(file);
     }
 
-    /// <summary>Registra um arquivo de música solto (resource pack).</summary>
     internal static int RegisterFile(string file)
     {
         lock (Slots)

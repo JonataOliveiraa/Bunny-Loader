@@ -15,18 +15,12 @@ enum class PackType(val label: String) {
             "audio" to SOUND, "music" to SOUND, "musica" to SOUND, "música" to SOUND,
         )
 
-        /** Todos os tipos de um resource pack misto ("texture+sound"). */
         fun kinds(type: String): Set<PackType> {
             val tokens = type.lowercase().split('+', ',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }
             return tokens.mapNotNull { ALIASES[it] }.toSet().ifEmpty { setOf(MOD) }
         }
 
-        /**
-         * Tipo principal do pacote. Som vem primeiro: pack de música/som
-         * costuma trazer uma imagem de capa junto, e classificá-lo como
-         * textura escondia o pack da aba Sons. O misto continua aparecendo
-         * nas outras abas via [kinds].
-         */
+        /** Som primeiro: capa de pack de som o classificava como textura e escondia da aba Sons. */
         fun of(type: String): PackType {
             val kinds = kinds(type)
             return when {

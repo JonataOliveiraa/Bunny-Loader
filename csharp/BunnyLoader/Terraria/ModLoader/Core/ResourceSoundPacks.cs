@@ -9,13 +9,8 @@ using Terraria.ID;
 
 namespace Terraria.ModLoader.Core;
 
-/// <summary>
-/// Resource packs de som: Content/Sounds e Content/Music de PC, já
-/// normalizados pelo launcher para Sounds/ e Music/ (XNB vira wav).
-/// O jogo toca efeito vanilla por (tipo, estilo) no LegacySoundPlayer;
-/// aqui o nome do arquivo é traduzido para esse par e a reprodução sai
-/// pelo mesmo SoundPool dos sons de mod. Pack ligado primeiro vence.
-/// </summary>
+/// <summary>Nome do arquivo vira (tipo, estilo) do jogo, tocado pelo
+/// SoundPool dos sons de mod. Pack ligado primeiro vence.</summary>
 internal static unsafe class ResourceSoundPacks
 {
     const int GroupBase = 2 << 20;
@@ -38,7 +33,6 @@ internal static unsafe class ResourceSoundPacks
     internal static void Install()
     {
         ItemHooks.Once("ResourceSounds", () => On_LegacySoundPlayer.PlaySound += PlaySound);
-        // Música de pack usa o mesmo caminho da música de mod.
         MusicHooks.Install();
     }
 
@@ -129,9 +123,7 @@ internal static unsafe class ResourceSoundPacks
         }
     }
 
-    // Pack de menu costuma substituir Music_6 (título clássico), mas o
-    // menu mobile toca a intro/loop do Journey (50/51) ou o alt (60):
-    // sem o alias, a música da tela inicial nunca mudava. E vice-versa.
+    // Alias título/Journey (6 <-> 50/51/60): sem ele a música do menu nunca mudava.
     static IEnumerable<int> MusicCandidates(int vanillaMusic)
     {
         yield return vanillaMusic;
@@ -196,8 +188,7 @@ internal static unsafe class ResourceSoundPacks
             foreach ((int type, int style) in LegacyKeys(name))
                 Add(type, style, file, name);
 
-        // Sons nomeados (dd2_*, líquidos, Abigail, ...): o próprio jogo
-        // diz o caminho de cada id trackable; casa pelo nome do arquivo.
+        // Sons nomeados: o jogo diz o caminho de cada id trackable; casa pelo nome.
         int trackable = 0;
         try { trackable = SoundID.TrackableLegacySoundCount; }
         catch { /* jogo sem a lista: os legados acima já cobrem o comum */ }
@@ -256,7 +247,6 @@ internal static unsafe class ResourceSoundPacks
                int.TryParse(name.AsSpan(prefix.Length), out number);
     }
 
-    /// <summary>Nome canônico do arquivo -> pares (tipo, estilo) do jogo.</summary>
     internal static IEnumerable<(int, int)> LegacyKeys(string name)
     {
         (string, int)[] numbered =

@@ -31,9 +31,7 @@ internal object ResourcePackJson {
             when {
                 c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E' ||
                     c == '\'' || c == '\u2018' || c == '\u2019' -> {
-                    // Aspas duplas (retas ou curvas): barra escapa o próximo
-                    // caractere como está. Aspas simples: barra só escapa o
-                    // fechamento; o resto é texto comum.
+                    // Aspas duplas: barra escapa qualquer caractere; simples: só o fechamento.
                     val double = c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E'
                     val close = when {
                         c == '"' -> '"'

@@ -120,13 +120,10 @@ internal static class MusicHooks
                 wanted = Choose(otherworld);
                 chooseIn = ChooseEvery;
                 chosenOtherworld = otherworld;
-                // Resource pack de música: sem música de mod, a faixa
-                // vanilla que o jogo escolheu pode ter substituta no pack.
+                // Sem música de mod, a faixa vanilla pode ter substituta no pack.
                 if (wanted < 0)
                 {
-                    // No menu, SilenceGame zera newMusic depois que a faixa
-                    // do pack fica audível; sem o fallback do título, a
-                    // escolha se perdia e a música vanilla voltava.
+                    // SilenceGame zera newMusic no menu; sem o fallback do título a vanilla voltava.
                     int vanilla = Main.newMusic > 0 ? Main.newMusic
                         : Main.gameMenu ? TitleLoop : 0;
                     if (vanilla > 0)
@@ -153,8 +150,7 @@ internal static class MusicHooks
     static void Step()
     {
         if (MusicLoader.Tracks.Count == 0) return;
-        // wanted já inclui música de menu de mod e de resource pack;
-        // usar MenuMusic() aqui fazia o fade apagar a faixa do pack.
+        // wanted já inclui menu de mod/pack; MenuMusic() aqui apagava a faixa do pack no fade.
         MusicLoader.Track? main = MusicLoader.TrackOf(wanted);
         int current = Main.curMusic;
         bool mainAudible = main != null ? main.Fade > Audible : current <= 0 || Main.musicFade[current] > Audible;

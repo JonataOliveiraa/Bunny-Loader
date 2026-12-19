@@ -1199,8 +1199,7 @@ private fun SubpackDialog(
     staged: ModRepository.StagedPackage,
     onAnswer: (Set<String>?) -> Unit,
 ) {
-    // Reimportar o mesmo pacote mantém a escolha anterior: quem já está
-    // instalado vem marcado; na primeira vez, todos os válidos vêm marcados.
+    // Reimportar mantém a escolha: instalado vem marcado; primeira vez, todos os válidos.
     var selected by remember(staged) {
         mutableStateOf(
             staged.choices.filter { it.error == null && it.installed }

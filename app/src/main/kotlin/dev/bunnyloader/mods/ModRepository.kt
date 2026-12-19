@@ -67,11 +67,7 @@ class ModRepository(private val context: Context) {
         return dir.renameTo(target)
     }
 
-    /**
-     * Pack antigo importado como textura mas com som/música dentro (a capa
-     * icon.png contava como textura) é reclassificado pelas pastas reais,
-     * sem precisar reimportar. Só resource pack; mod com código não mexe.
-     */
+    /** Reclassifica pack antigo pelas pastas reais, sem reimportar; mod com código não mexe. */
     private fun reclassify(dir: File, manifest: ModManifest): ModManifest {
         if (manifest.packType == PackType.MOD) return manifest
         val kinds = ResourcePackLayout.kinds(
@@ -96,14 +92,12 @@ class ModRepository(private val context: Context) {
         return fixed
     }
 
-    /** Um subpack oferecido para escolha na importação. */
     data class SubpackChoice(
         val relPath: String,
         val name: String,
         val author: String,
         val version: String,
         val installed: Boolean,
-        /** Motivo de não poder instalar; null quando está válido. */
         val error: String?,
     )
 
@@ -112,7 +106,6 @@ class ModRepository(private val context: Context) {
         val installed: ModManifest?,
         internal val root: File,
         internal val temp: File,
-        /** Vazio no pacote comum; com vários subpacks, um item por subpack. */
         val choices: List<SubpackChoice> = emptyList(),
         internal val subpackManifests: Map<String, ModManifest> = emptyMap(),
         internal val subpackDirs: Map<String, File> = emptyMap(),
@@ -181,9 +174,7 @@ class ModRepository(private val context: Context) {
             onProgress(UNZIP_SHARE)
 
             val root = ResourcePackLayout.importRoot(temp)
-            // Pacote Bunny (manifest na raiz) segue como sempre. Sem manifest,
-            // vários pack.json = subpacks para escolher; um só = pack comum,
-            // mesmo que ele esteja numa subpasta com arquivos extras ao lado.
+            // Sem manifest: vários pack.json = subpacks; um só = pack comum, mesmo em subpasta.
             val subpacks = if (Catalog.MANIFESTS.any { File(root, it).isFile }) {
                 emptyList()
             } else {
@@ -205,8 +196,7 @@ class ModRepository(private val context: Context) {
             validate(manifest)
             val installedDir = dirOf(manifest.uid)
             val installed = installedDir?.let { readManifest(it) }
-            // Backfill já no reimport: mesmo se o usuário cancelar a
-            // atualização, o pack instalado sem ícone ganha o preview.
+            // Backfill já no reimport: cancelar a atualização não perde o ícone.
             if (steamId != null && installedDir != null) {
                 ResourcePackIcon.installSteamIcon(installedDir, steamPreview)
             }
@@ -257,11 +247,7 @@ class ModRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Converte cada subpack no staging e devolve as escolhas. Subpack
-     * inválido não derruba os outros: entra na lista com o motivo e não
-     * pode ser marcado. Só falha tudo se nenhum subpack prestar.
-     */
+    /** Subpack inválido entra com o motivo e não derruba os outros; só falha se nenhum prestar. */
     private fun stageSubpacks(
         root: File,
         temp: File,
@@ -273,8 +259,7 @@ class ModRepository(private val context: Context) {
     ): StagedPackage {
         val manifests = mutableMapOf<String, ModManifest>()
         val errors = mutableMapOf<String, String>()
-        // Do mais fundo para a raiz: converter um pai mexe no Content dele,
-        // nunca no subpack filho já convertido.
+        // Do mais fundo para a raiz: converter o pai não pode mexer no filho já convertido.
         for (sub in subpacks.sortedByDescending { it.relPath.count { c -> c == '/' } }) {
             runCatching {
                 val manifest = ResourcePackConvert.convertPcPack(
@@ -298,8 +283,6 @@ class ModRepository(private val context: Context) {
                 error = errors[sub.relPath],
             )
         }
-        // Backfill dos subpacks já instalados sem ícone, mesmo se a
-        // escolha for cancelada depois.
         if (steamId != null) {
             for (manifest in manifests.values) {
                 dirOf(manifest.uid)?.let { ResourcePackIcon.installSteamIcon(it, steamPreview) }
@@ -331,12 +314,7 @@ class ModRepository(private val context: Context) {
         }
     }
 
-    /**
-     * Instala os subpacks marcados, cada um como pacote próprio (liga/
-     * desliga e ordem separados). Quem já estava instalado é substituído
-     * no lugar, mantendo ligado/desligado e posição; os novos entram na
-     * frente na ordem da lista (primeiro = maior prioridade de textura).
-     */
+    /** Reinstalado mantém ligado/posição; novos na frente (primeiro = maior prioridade). */
     fun commitSubpacks(
         staged: StagedPackage,
         selected: Set<String>,
@@ -345,8 +323,7 @@ class ModRepository(private val context: Context) {
             val chosen = staged.choices.filter { it.relPath in selected && it.error == null }
             require(chosen.isNotEmpty()) { "nenhum subpack marcado para instalar" }
             val saved = savedOrder()
-            // Mais fundo primeiro: tira o filho de dentro do pai antes de
-            // mover o pai; subpack não marcado dentro de um marcado é podado.
+            // Mais fundo primeiro: filho sai do pai antes de mover o pai; não marcado é podado.
             for (choice in chosen.sortedByDescending { it.relPath.count { c -> c == '/' } }) {
                 val dir = staged.subpackDirs.getValue(choice.relPath)
                 val manifest = staged.subpackManifests.getValue(choice.relPath)

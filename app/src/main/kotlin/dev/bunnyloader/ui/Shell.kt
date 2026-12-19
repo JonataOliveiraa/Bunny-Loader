@@ -32,9 +32,7 @@ import kotlinx.coroutines.withContext
 class Shell(context: Context) {
     val catalog = Catalog(context)
 
-    // Estados de lista vivem no Shell (não na composição da aba): abrir o
-    // detalhe de um mod ou trocar de aba desmonta a aba, e voltar não pode
-    // resetar o scroll para o topo.
+    // Lista vive no Shell: desmontar a aba não pode resetar o scroll ao voltar.
     val packagesListState = androidx.compose.foundation.lazy.LazyListState()
     val steamListState = androidx.compose.foundation.lazy.LazyListState()
     private val repo by lazy { ModRepository(context) }
@@ -483,8 +481,7 @@ class Shell(context: Context) {
         }
     }
 
-    // Oficina Steam: estado fora da aba para trocar de página não perder
-    // lista/scroll nem disparar nova busca. Paginação só acrescenta IDs novos.
+    // Oficina fora da aba: trocar de página não perde lista/scroll nem refaz a busca.
     internal var steamItems by mutableStateOf(emptyList<dev.bunnyloader.mods.SteamWorkshop.Listing>())
         private set
     var steamLoading by mutableStateOf(false)
@@ -507,13 +504,9 @@ class Shell(context: Context) {
     fun loadSteam(query: String, reset: Boolean = false) {
         val normalized = query.trim().take(80)
         if (steamLoading) return
-        // Sem guarda de "já tem itens": ela bloqueava a página 2 para
-        // sempre e a Oficina ficava só com a primeira página. Quem chama
-        // sem reset é a paginação ao aproximar do fim da lista.
+        // Sem guarda de "já tem itens": ela impedia a página 2; sem reset = paginação.
         if (!reset && steamQuery != null && steamQuery != normalized) return
-        // Voltar para a aba com a mesma busca não recarrega nem perde a
-        // lista já paginada; reset de verdade é busca nova ou TryAgain
-        // com a lista vazia/erro.
+        // Mesma busca ao voltar não recarrega; reset é busca nova ou TryAgain vazio/erro.
         if (reset && steamQuery == normalized && steamItems.isNotEmpty() &&
             steamError == null
         ) return
@@ -540,8 +533,7 @@ class Shell(context: Context) {
                 val known = steamItems.mapTo(HashSet()) { it.id }
                 val fresh = found.filter { it.id !in known }
                 steamItems = steamItems + fresh
-                // Página pública tem 30; filtro de mundos/música reduz. Sem
-                // nenhum item novo, parar evita loop de paginação infinita.
+                // Sem item novo, parar: senão a paginação entra em loop infinito.
                 steamEnd = found.isEmpty() || fresh.isEmpty()
             }.onFailure {
                 steamError = networkMessage(it)
@@ -585,15 +577,12 @@ class Shell(context: Context) {
         }
     }
 
-
-    /** Baixa o item da Oficina Steam pelo ID do listing e importa como resource pack. */
     private fun importSteam(id: String, onResult: (Result<List<ModManifest>>) -> Unit) {
         if (importBusy) return
         importProgress = 0f
         scope.launch {
             val progress = progressReporter()
-            // Download fora do installLock (pode demorar); só o stage, que
-            // usa a pasta .import compartilhada, entra na fila.
+            // Download fora do installLock; só o stage (.import compartilhada) entra na fila.
             val downloaded = withContext(Dispatchers.IO) {
                 runCatching {
                     val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
@@ -601,8 +590,7 @@ class Shell(context: Context) {
                     dev.bunnyloader.mods.SteamWorkshop.download(item, zip) { p ->
                         progress(p * 0.8f)
                     }
-                    // Best effort: preview vira icon.png se o pack não tiver
-                    // ícone; falhar aqui não derruba a importação.
+                    // Preview vira icon.png se faltar; falhar aqui não derruba a importação.
                     val preview = dev.bunnyloader.mods.SteamWorkshop
                         .downloadPreview(item.previewUrl)
                     Triple(id, zip, preview)
@@ -629,7 +617,6 @@ class Shell(context: Context) {
         }
     }
 
-    // Reporter de progresso: só publica quando o percentual muda.
     private fun progressReporter(): (Float) -> Unit {
         var shown = -1
         return { p ->

@@ -3,11 +3,7 @@ package dev.bunnyloader.mods
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Leitor do corpo XNB já descomprimido. As mensagens de erro vêm de quem
- * chama: fonte e som sempre tiveram textos próprios e eles aparecem no
- * log/erro do pack, então não são unificados aqui.
- */
+/** Corpo XNB descomprimido; erros vêm de quem chama (textos próprios de fonte/som no log). */
 internal class XnbReader(
     private val data: ByteArray,
     private val truncated: String,
