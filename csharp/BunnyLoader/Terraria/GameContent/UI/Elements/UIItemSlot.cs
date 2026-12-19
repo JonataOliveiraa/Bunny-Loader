@@ -8,35 +8,7 @@ using Terraria.UI;
 
 namespace Terraria.GameContent.UI.Elements;
 
-/// <summary>
-/// Slot de UI ligado ao inventário: arrastar do inventário pra ele e dele
-/// pro inventário, trocar, juntar stack. O item mora onde o mod mandar
-/// (get/set); o slot só desenha e transfere usando o Main.mouseItem do
-/// jogo como fonte única — nunca existe cópia na mão e no slot ao mesmo
-/// tempo. Enquanto um slot está visível numa janela com
-/// BlockGameTouchControls, o botão do inventário é liberado (andar,
-/// mirar e pular continuam bloqueados).
-///
-/// Semântica de toque igual à do inventário nativo mobile: tocar no
-/// slot só seleciona e mostra as informações do item — o item fica
-/// parado, e tocar de novo não manda ele pra lugar nenhum. O item só
-/// sai do slot arrastando (ou com toque longo, que pega metade do
-/// stack pra arrastar). Tocar fora do slot limpa a seleção.
-///
-/// É um slot de inventário comum, não um slot de acessório/equipamento.
-/// Um slot de acessório nativo, bonito e junto dos slots normais do jogo,
-/// fica para uma etapa futura.
-///
-/// O gesto é processado na fase de desenho da interface, antes do
-/// inventário nativo desenhar: é nessa fase que o jogo resolve o
-/// arrastar-e-soltar dele e devolve para a origem um item solto fora de
-/// um slot conhecido. Processar só no Update (como na v14) chegava um
-/// frame tarde: o slot ficava verde durante o arrasto, mas ao soltar o
-/// jogo já tinha devolvido o item pro inventário e o mouseItem estava
-/// vazio. Soltando aqui, antes do desenho nativo, o que sobrar na mão
-/// (troca ou resto de stack) ainda volta pra origem pelo caminho do
-/// próprio jogo.
-/// </summary>
+/// <summary>Slot de inventário comum (não acessório) ligado ao get/set do mod; usa Main.mouseItem como fonte única, nunca cópia na mão e no slot. Tocar só seleciona; o item sai arrastando (toque longo pega metade).</summary>
 public class UIItemSlot : UIElement
 {
     readonly Func<Item> getItem;
@@ -63,8 +35,7 @@ public class UIItemSlot : UIElement
         return items;
     }
 
-    // Construtor auxiliar: valida antes de capturar o array, pra erro
-    // de uso sair nomeado na criação e não no meio de um arrasto.
+    // Valida antes de capturar o array: erro de uso sai na criação, não no arrasto.
     UIItemSlot(Item[] items, int index, bool validated)
         : this(() => items[index], item => items[index] = item) { }
 
@@ -89,31 +60,16 @@ public class UIItemSlot : UIElement
     public bool AllowSwap { get; set; } = true;
     public bool ShowTooltip { get; set; } = true;
 
-    /// <summary>
-    /// Fundo do slot. Null usa o fundo de inventário do jogo
-    /// (Main.inventoryBack), como um slot comum.
-    /// </summary>
+    /// <summary>Fundo do slot; null usa o Main.inventoryBack do jogo.</summary>
     public Color? BackgroundColor { get; set; }
 
-    /// <summary>
-    /// Tipo de item desenhado apagado quando o slot está vazio, pra
-    /// indicar o que ele aceita (ex.: só minério). 0 = sem placeholder.
-    /// Não é um item de verdade: não dá pra pegar nem conta como conteúdo.
-    /// </summary>
+    /// <summary>Item apagado no slot vazio indicando o que aceita (0 = nenhum); não é item de verdade.</summary>
     public int PlaceholderItemType { get; set; }
 
-    /// <summary>
-    /// Manda o item do slot pro inventário do jogador; o que não couber
-    /// fica no slot. Chamável pelo mod (ex.: botão "guardar tudo" da
-    /// janela); nenhum gesto de toque faz isso sozinho.
-    /// </summary>
+    /// <summary>Manda o item pro inventário; o que não couber fica. Nenhum gesto faz isso sozinho.</summary>
     public bool TryTransferToInventory() => TransferToInventory();
 
-    /// <summary>
-    /// Slot selecionado pelo toque: fica destacado e mostrando as
-    /// informações do item até tocar fora, arrastar o item ou o slot
-    /// sair da tela. Só um slot de mod fica selecionado por vez.
-    /// </summary>
+    /// <summary>Selecionado pelo toque (só um por vez); limpa ao tocar fora ou arrastar.</summary>
     public bool IsSelected => SelectedSlot() == this;
 
     public void Select()
@@ -148,9 +104,7 @@ public class UIItemSlot : UIElement
         }
     }
 
-    // Callback do mod nunca derruba o jogo nem some/duplica item:
-    // get que lança lê como vazio (log nomeado), set que lança aborta
-    // a transferência e tenta restaurar o valor anterior.
+    // Callback do mod nunca derruba o jogo nem some/duplica item: get que lança lê vazio, set que lança restaura.
     Item SafeGet()
     {
         try { return Normalize(getItem()); }
@@ -198,8 +152,7 @@ public class UIItemSlot : UIElement
         return Math.Max(1, limit);
     }
 
-    // O desenho pergunta Accepts todo frame com o arrasto por cima;
-    // cachear por ponteiro+tipo+stack evita clone+callback a 60/s.
+    // Accepts é perguntado todo frame no arrasto; cache evita clone+callback a 60/s.
     nint acceptsPointer;
     int acceptsType, acceptsStack;
     bool acceptsResult;
@@ -228,8 +181,6 @@ public class UIItemSlot : UIElement
 
     void Changed(Item before, Item after)
     {
-        // Cada handler isolado e com cópias: callback que lança ou
-        // muta o item não afeta a transferência já feita nem os outros.
         Item beforeCopy = SafeClone(before) ?? new Item();
         Item afterCopy = SafeClone(after) ?? new Item();
         try { OnItemChanged?.Invoke(beforeCopy, afterCopy); }
@@ -247,12 +198,10 @@ public class UIItemSlot : UIElement
     }
 
     // Transferência atômica: valida tudo antes de escrever qualquer coisa.
-    // Retorna true se algo mudou.
     internal bool Interact()
     {
         Item slot = Item;
-        // Snapshot antes de mutar: eventos recebem o antes de verdade,
-        // inclusive em junção de stack (slot.stack muda no mesmo objeto).
+        // Snapshot antes de mutar: na junção de stack, slot.stack muda no mesmo objeto.
         Item before = SafeClone(slot) ?? new Item();
         Item hand = Normalize(Main.mouseItem);
         if (slot.Pointer != 0 && slot.Pointer == hand.Pointer) return false; // aliasing do mod
@@ -341,7 +290,6 @@ public class UIItemSlot : UIElement
         return true;
     }
 
-    // Dois toques: manda o item pro inventário; o que não couber fica.
     internal bool TransferToInventory()
     {
         Item slot = Item;
@@ -352,16 +300,13 @@ public class UIItemSlot : UIElement
         Item leftover = Normalize(player.GetItem(slot, GetItemSettings.InventoryEntityToPlayerInventorySettings, false));
         if (!TrySet(leftover, leftover))
         {
-            // O jogo já moveu o que coube; o resto fica na mão em vez
-            // de voltar pro slot e duplicar.
+            // O jogo já moveu o que coube; resto na mão, senão duplica.
             if (!leftover.IsAir && Normalize(Main.mouseItem).IsAir) Main.mouseItem = leftover;
             return false;
         }
         Changed(before, Item);
         return true;
     }
-
-    // ---- gesto (fase de desenho da interface, ver resumo da classe) ----
 
     const float DragThresholdPx = 10f;
     const long LongPressMs = 400;
@@ -388,8 +333,7 @@ public class UIItemSlot : UIElement
         long now = Environment.TickCount64;
         visibleUntilMs = now + VisibleValidMs;
         UIInput.EnsureHooked();
-        // Já registrado e ainda válido: só renova, sem varrer a lista
-        // (grade com muitos slots desenhando todo frame).
+        // Já registrado: só renova, sem varrer a lista todo frame.
         if (now < registeredUntilMs) return;
         registeredUntilMs = visibleUntilMs;
         lock (visibleGate)
@@ -412,8 +356,7 @@ public class UIItemSlot : UIElement
                 if (!visibleSlots[i].TryGetTarget(out UIItemSlot? slot) || now > slot.visibleUntilMs)
                 {
                     visibleSlots.RemoveAt(i);
-                    // Janela fechou/desativou: seleção não ressuscita
-                    // quando o slot voltar a desenhar.
+                    // Janela fechou: seleção não ressuscita quando voltar.
                     if (slot != null && SelectedSlot() == slot) ClearSelection();
                 }
                 else
@@ -423,8 +366,7 @@ public class UIItemSlot : UIElement
         return slots;
     }
 
-    // Chamado pelo UIInput no hook de DrawInterface, ANTES do desenho
-    // nativo da interface (que é quem resolve o drop do inventário).
+    // Antes do desenho nativo: é ele quem resolve o drop do inventário.
     internal static void ProcessBeforeNativeInterface()
     {
         try
@@ -440,8 +382,6 @@ public class UIItemSlot : UIElement
                     slot.Press(point);
                     anyInside |= slot.pressInside;
                 }
-                // Tocar fora (inventário nativo, outra janela, mundo)
-                // limpa a seleção: as informações do outro toque mandam.
                 if (!anyInside) ClearSelection();
             }
             else if (down)
@@ -457,12 +397,7 @@ public class UIItemSlot : UIElement
         catch (Exception e) { ItemHooks.Report("UIItemSlot (gesture)", e); }
     }
 
-    // Chamado depois do desenho nativo: se o arrasto saiu deste slot e
-    // foi solto fora dele, o inventário nativo já colocou/trocou/juntou.
-    // O que sobrou na mão (item trocado ou resto de stack) volta pra
-    // origem, como num slot comum; se o jogo não colocou em lugar
-    // nenhum, o item inteiro volta pra origem em vez de ficar perdido
-    // na mão. Nada some e nada duplica: é sempre o mesmo mouseItem.
+    // Depois do desenho nativo, o resto na mão volta pra origem: nada some nem duplica.
     internal static void ProcessAfterNativeInterface()
     {
         if (!dragReleasePending) return;
@@ -492,10 +427,7 @@ public class UIItemSlot : UIElement
         pressX = point.X;
         pressY = point.Y;
         pressStartMs = Environment.TickCount64;
-        // Toque seleciona e mostra as informações, igual ao inventário
-        // nativo: o item não sai do slot por tocar. Com item já na mão
-        // o toque é pra colocar/trocar/juntar (resolvido ao soltar),
-        // então a seleção só muda no fim do gesto.
+        // Tocar só seleciona; com item na mão, seleção só muda no fim do gesto.
         if (pressInside && Normalize(Main.mouseItem).IsAir)
         {
             if (Item.IsAir) ClearSelection();
@@ -527,10 +459,6 @@ public class UIItemSlot : UIElement
         float dx = point.X - pressX, dy = point.Y - pressY;
         bool dragging = movedOutside || dx * dx + dy * dy > DragThresholdPx * DragThresholdPx;
         if (!dragging) return;
-        // Arrastar pra fora pega o item na hora, igual ao inventário
-        // nativo: soltar sobre um slot do inventário coloca/troca/junta
-        // pelo caminho do jogo. Com item já na mão, o arrasto é dele e
-        // este slot não interfere.
         if (!Normalize(Main.mouseItem).IsAir || Item.IsAir || !AllowTake) return;
         if (Interact())
         {
@@ -553,11 +481,6 @@ public class UIItemSlot : UIElement
 
         if (target != null && target.pressInside && !target.pressConsumed)
         {
-            // Toque no slot (sem arrastar pra fora): com a mão vazia só
-            // seleciona e mostra as informações — tocar de novo no
-            // mesmo slot não manda o item pro inventário. Com item na
-            // mão, o toque coloca/troca/junta, como tocar num slot do
-            // inventário segurando um item.
             if (Normalize(Main.mouseItem).IsAir)
             {
                 if (target.Item.IsAir) ClearSelection();
@@ -566,9 +489,6 @@ public class UIItemSlot : UIElement
             else if (target.Interact())
             {
                 SoundEngine.PlaySound(12);
-                // Colocou e a mão esvaziou: o slot fica selecionado
-                // mostrando o item que acabou de entrar. Troca/resto
-                // na mão limpa, quem manda é o item da mão.
                 if (Normalize(Main.mouseItem).IsAir && !target.Item.IsAir) target.Select();
                 else ClearSelection();
             }
@@ -576,17 +496,13 @@ public class UIItemSlot : UIElement
         }
         else if (target != null && !(target.pressInside && target.pressConsumed))
         {
-            // Soltou um arrasto (do inventário ou de outro slot) aqui.
             bool changed = target.Interact();
             if (changed)
             {
                 SoundEngine.PlaySound(12);
                 if (origin != null && origin != target)
                 {
-                    // Arrastou de um slot de mod pra outro: troca/resto
-                    // volta pro slot de origem na hora. Origem
-                    // fechou/desativou no meio: resto fica na mão, não
-                    // some dentro de mod fechado.
+                    // Troca/resto volta pra origem; origem fechada, resto fica na mão.
                     if (slots.Contains(origin)) origin.ReturnLeftover();
                     dragOrigin = null;
                 }
@@ -595,27 +511,21 @@ public class UIItemSlot : UIElement
             }
             else if (origin != null && origin != target)
             {
-                // Não aceitou: o item volta inteiro pra origem.
                 if (slots.Contains(origin)) origin.ReturnLeftover();
                 dragOrigin = null;
             }
         }
         else if (origin != null && slots.Contains(origin) && (origin.movedOutside || !origin.ContainsPoint(point)))
         {
-            // Soltou fora do slot de origem: deixa o inventário nativo
-            // resolver neste frame e confere o resto depois do desenho.
+            // Inventário nativo resolve neste frame; resto é conferido depois do desenho.
             dragReleasePending = true;
         }
         else if (origin != null && !slots.Contains(origin))
         {
-            // Janela fechou/desativou no meio do arrasto: o inventário
-            // nativo ainda pode colocar; o resto fica na mão.
             dragOrigin = null;
         }
         else
         {
-            // Soltou dentro da origem depois de pegar (toque longo ou
-            // arrasto curto): o item fica na mão, pra tocar e colocar.
             dragOrigin = null;
         }
 
@@ -647,8 +557,7 @@ public class UIItemSlot : UIElement
     void DrawSlot(SpriteBatch spriteBatch)
     {
         RegisterVisible();
-        // Janela que desenha sem Update (layer próprio) também mantém
-        // o botão do inventário liberado enquanto o slot está visível.
+        // Janela sem Update (layer próprio) também mantém o inventário liberado.
         UIInput.SlotVisible();
         CalculatedStyle d = GetDimensions();
         if (!float.IsFinite(d.X) || !float.IsFinite(d.Y) || !float.IsFinite(d.Width) || !float.IsFinite(d.Height)
@@ -659,8 +568,6 @@ public class UIItemSlot : UIElement
         if (item.IsAir && IsSelected) ClearSelection();
         Item hand = Normalize(Main.mouseItem);
         Color color = BackgroundColor ?? Main.inventoryBack;
-        // Verde/vermelho só com o arrasto por cima deste slot: é o
-        // sinal de "soltar aqui coloca" / "aqui não aceita".
         if (!hand.IsAir && ContainsPoint(new Vector2(Main.mouseX, Main.mouseY)))
             color = AllowPlace && Accepts(hand) ? new Color(90, 200, 90, 200) : new Color(200, 80, 80, 200);
         Texture2D back = TextureAssets.InventoryBack.Value;
@@ -672,11 +579,7 @@ public class UIItemSlot : UIElement
             if (item.stack > 1)
                 Utils.DrawBorderString(spriteBatch, item.stack.ToString(),
                     new Vector2(d.X + 6f, d.Y + d.Height - 22f), Color.White, d.Width / 52f);
-            // Selecionado pelo toque: destaque na borda e informações
-            // do item visíveis até tocar fora ou arrastar — igual ao
-            // slot selecionado do inventário nativo. Tooltip só com a
-            // mão vazia: arrastando outro item por cima, quem manda no
-            // hover é o item da mão.
+            // Tooltip só com a mão vazia: arrastando, quem manda no hover é a mão.
             if (IsSelected)
             {
                 Texture2D pixel = TextureAssets.MagicPixel.Value;

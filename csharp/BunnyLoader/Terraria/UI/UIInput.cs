@@ -28,22 +28,16 @@ internal static class UIInput
 
     const int MaxEvents = 32;
 
-    // Full-screen input region: the game's own way to keep touches away from
-    // its touch controls (same rect the config menu popup registers).
+    // Same full-screen rect the game's config menu popup registers.
     internal static readonly Microsoft.Xna.Framework.Rectangle FullScreenRegion =
         new(-4000, -4000, 12000, 12000);
 
-    // A block request stays valid only briefly; it is renewed every frame
-    // the UI draws (or every frame the mod calls SuppressGameControlsThisFrame).
-    // If renewals stop for any reason (UI closed, mod error, mod disabled),
-    // the block lapses by itself and the controls come back.
+    // Renewed every frame the UI draws; if renewals stop, the block lapses and controls return.
     const long BlockValidMs = 150;
 
     static readonly List<Touch> events = new();
     static readonly HashSet<UserInterface> drawn = new();
     static readonly List<UserInterface> registering = new();
-    // Regional block rects (UI coordinates), each renewed every frame
-    // the owning UI draws and expiring on its own like the full block.
     static readonly List<(Rectangle Rect, long Until)> regionalRects = new();
     const int MaxRegionalRects = 64;
     static bool hooked;
@@ -78,8 +72,6 @@ internal static class UIInput
         }
     }
 
-    // Touches landing on a regional panel are the panel's; everything
-    // outside keeps working (walk button beside a boss-checklist panel).
     internal static bool InRegionalBlock(Vector2 uiPosition)
     {
         long now = Environment.TickCount64;
@@ -164,12 +156,8 @@ internal static class UIInput
         });
     }
 
-    // The native move/aim/jump buttons are driven by the virtual input
-    // controller, not by GUI input regions: a full-screen region alone
-    // never stopped them: touches kept working with the UI open. While a block is active, zero both axes, drop button
-    // presses and invalidate in-flight touches, but let the rest of the
-    // controller update run so the UI cursor/mouse keeps working and the
-    // close button stays clickable.
+    // Buttons come from the virtual controller, not GUI regions: a region alone never stops them.
+    // Zero axes/drop presses, but let the rest run so the UI cursor and close button work.
     static void MovementAxis(On_GUIVirtualInputController.orig_UpdateMovementAxis orig, GUIVirtualInputController self, Vector2 rawAxis) =>
         orig(self, BlockActive ? Vector2.Zero : rawAxis);
 
@@ -181,9 +169,7 @@ internal static class UIInput
         if (!BlockActive && !InRegionalBlock(cursorUIPosition)) orig(self, slot, cursorUIPosition, cursor);
     }
 
-    // Regional: drop the whole dispatch for a cursor touching the panel,
-    // so its button/aim/jump never activates; other cursors (the walk
-    // stick outside the panel) dispatch normally.
+    // Drop the whole dispatch on the panel; cursors outside dispatch normally.
     static bool CursorOnRegionalPanel(Cursor cursor)
     {
         if (!RegionalActive || cursor.IsNull) return false;
@@ -191,15 +177,11 @@ internal static class UIInput
         catch (Exception e) { ItemHooks.Report("TouchControls (regional cursor)", e); return false; }
     }
 
-    // Aim/fire ball and inventory button are dispatched per cursor inside
-    // the controller update, before any post-update cleanup could run
-    // (v13: walking/jump held, aim kept firing and inventory opened).
-    // Dropping the dispatch stops them at the source; the UI click reads
-    // Main.mouseLeft, not this dispatch, so FECHAR stays clickable.
+    // Aim/inventory dispatch per cursor before any cleanup could run: drop it at the source.
+    // UI click reads Main.mouseLeft, not this dispatch, so the close button stays clickable.
     static void CursorDispatch(On_GUIVirtualInputController.orig_UpdateCursor orig, GUIVirtualInputController self, Cursor cursor)
     {
-        // With a visible UIItemSlot the dispatch runs so the inventory
-        // button works; ButtonControl below filters every other button.
+        // Visible UIItemSlot: dispatch runs for the inventory button; ButtonControl filters the rest.
         if ((!BlockActive || AllowInventory) && !CursorOnRegionalPanel(cursor)) orig(self, cursor);
     }
 
@@ -248,8 +230,7 @@ internal static class UIInput
         if (!BlockActive)
         {
             blocking = false;
-            // Regional: clicking the panel must not use the held item,
-            // but everything outside the panel stays untouched.
+            // Clicking the panel must not use the held item.
             try
             {
                 if (RegionalActive && InRegionalBlock(new Vector2(Main.mouseX, Main.mouseY)))
@@ -268,8 +249,7 @@ internal static class UIInput
         }
         try
         {
-            // Revert an inventory toggle applied inside orig, and scrub the
-            // sustained fire state v13 left behind.
+            // Revert an inventory toggle applied inside orig; scrub sustained fire.
             if (!AllowInventory) Main.playerInventory = inventoryBefore;
             Player local = Main.LocalPlayer;
             if (!local.IsNull) local.mouseInterface = true;
@@ -329,26 +309,16 @@ internal static class UIInput
     {
         try { CaptureTouch(); }
         catch (Exception e) { ItemHooks.Report("UserInterface (touch)", e); }
-        // UIItemSlot drops must be resolved BEFORE the native interface
-        // draw: that draw is where the game resolves its own inventory
-        // drag-and-drop and returns an item dropped outside a known slot
-        // to its origin. Handling the release in Update (v14) ran a
-        // frame later, after the item was already back in the inventory.
+        // Drops resolve BEFORE the native draw, which returns outside-slot drops to origin;
+        // in Update it ran a frame late, after the item was already back.
         UIItemSlot.ProcessBeforeNativeInterface();
         try { orig(self, gameTime); }
         finally
         {
-            // After the native draw, a drag that started in a mod slot and
-            // was released over the inventory has been placed/swapped/merged
-            // by the game; whatever is left in hand returns to the mod slot.
-            // Finally: even if the native draw throws, the pending drop
-            // is finalized this frame instead of sticking to a later one.
+            // Leftover in hand returns to the mod slot; finally, so a throwing draw can't stick it.
             UIItemSlot.ProcessAfterNativeInterface();
         }
-        // Regions must be registered AFTER the game's interface draw, like
-        // the config menu popup does during its own draw: registering before
-        // orig let the game's draw clear them before the next update ever
-        // consulted them, so the full-screen region never took effect.
+        // Register regions AFTER the game draw, like the config popup: before orig, the draw clears them.
         try { RegisterRegions(); }
         catch (Exception e) { ItemHooks.Report("UserInterface (touch regions)", e); }
     }

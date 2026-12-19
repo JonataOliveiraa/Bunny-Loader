@@ -54,29 +54,14 @@ public class UserInterface
     public Vector2 MousePosition;
     public bool IsVisible;
 
-    /// <summary>
-    /// Opt-in: while true and a state is open, the game's touch controls
-    /// (move/aim/jump buttons and touches behind this UI) are blocked, so
-    /// touches only reach this interface. The block is renewed every frame
-    /// this UI draws and lapses by itself when the state closes, the UI
-    /// stops drawing, or the mod is disabled, so controls can never stay
-    /// blocked. Default false keeps the previous behavior.
-    /// Equivalent to <see cref="BlockMode"/> = FullScreen; use
-    /// <see cref="TouchControlBlockMode.Regional"/> for a panel that only
-    /// blocks touches landing on itself.
-    /// </summary>
+    /// <summary>Opt-in: block game touch controls while open (= BlockMode FullScreen). Renewed every frame drawn; lapses by itself on close/error/disable.</summary>
     public bool BlockGameTouchControls
     {
         get => BlockMode == TouchControlBlockMode.FullScreen;
         set => BlockMode = value ? TouchControlBlockMode.FullScreen : TouchControlBlockMode.None;
     }
 
-    /// <summary>
-    /// How this UI blocks the game's touch controls while a state is
-    /// open. Regional blocks only touches on this UI's elements, so
-    /// controls outside the window keep working (side panels). Renewed
-    /// every frame this UI draws; lapses by itself on close/error/disable.
-    /// </summary>
+    /// <summary>How this UI blocks touch controls; Regional only blocks touches on itself. Lapses by itself on close/error/disable.</summary>
     public TouchControlBlockMode BlockMode { get; set; }
     UIElement? lastElementHover;
     long clickDisabledUntil;
@@ -225,8 +210,7 @@ public class UserInterface
         currentState.Draw(spriteBatch);
     }
 
-    // Rects this UI occupies on screen (its top-level elements), in UI
-    // coordinates. Regional blocking and input regions share them.
+    // Top-level element rects, shared by regional blocking and input regions.
     internal void CollectElementRects(List<Rectangle> rects)
     {
         if (currentState == null) return;
