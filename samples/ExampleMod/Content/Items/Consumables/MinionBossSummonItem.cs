@@ -12,6 +12,7 @@ namespace ExampleMod.Content.Items.Consumables
         public override void SetStaticDefaults() {
             Item.ResearchUnlockCount = 3;
             ItemID.Sets.SortingPriorityMiscImportants[Type] = 12; // This helps sort inventory know that this is a boss summoning Item.
+            ItemID.Sets.BossSummon[Type] = true; // Marks this as a boss summoning item, so other mods can find it (for example to make it non-consumable).
 
             // If this would be for a vanilla boss that has no summon item, you would have to include this line here:
             // NPCID.Sets.MPAllowedEnemies[NPCID.Plantera] = true;
