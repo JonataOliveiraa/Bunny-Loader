@@ -25,7 +25,7 @@ private val SEARCH_MARKS = Regex("\\p{M}+")
 private val SEARCH_SPACE = Regex("\\s+")
 
 private fun searchText(value: String): String = SEARCH_MARKS
-    .replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
+    .replace(Normalizer.normalize(TerrariaTags.plain(value), Normalizer.Form.NFD), "")
     .lowercase(Locale.ROOT).trim()
 
 internal class PackageSearchIndex(packages: List<Catalog.Entry>, val language: String = "pt-BR") {
