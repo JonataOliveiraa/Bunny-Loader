@@ -20,6 +20,8 @@ public readonly partial struct ItemID
 
         static bool[] golfClubs = Array.Empty<bool>();
 
+        static bool[] bossSummon = Array.Empty<bool>();
+
         public static bool[] DisableAutomaticPlaceableDrop
         {
             get
@@ -74,6 +76,28 @@ public readonly partial struct ItemID
                         }
                     }
                     return preHardmodeLikeBossBag;
+                }
+            }
+        }
+
+        public static bool[] BossSummon
+        {
+            get
+            {
+                int count = BossBag.Length;
+                lock (Gate)
+                {
+                    if (bossSummon.Length >= count) return bossSummon;
+                    bool first = bossSummon.Length == 0;
+                    Array.Resize(ref bossSummon, count);
+                    if (first)
+                    {
+                        foreach (int type in new[] { SuspiciousLookingEye, WormFood, BloodySpine, SlimeCrown, Abeemination, DeerThing, QueenSlimeCrystal, MechanicalEye, MechanicalWorm, MechanicalSkull, LihzahrdPowerCell, TruffleWorm, EmpressButterfly, CelestialSigil, BloodMoonStarter, SolarTablet })
+                        {
+                            if (type < count) bossSummon[type] = true;
+                        }
+                    }
+                    return bossSummon;
                 }
             }
         }
