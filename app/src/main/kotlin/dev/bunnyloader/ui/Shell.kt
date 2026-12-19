@@ -462,7 +462,10 @@ class Shell(context: Context) {
     private var pendingResult: ((Result<ModManifest>) -> Unit)? = null
 
     fun importPackage(uri: Uri, onResult: (Result<ModManifest>) -> Unit) {
-        if (importProgress != null || pendingUpdate != null) return
+        if (importProgress != null || pendingUpdate != null) {
+            onResult(Result.failure(IllegalStateException(tr("ImportBusy"))))
+            return
+        }
         importProgress = 0f
         scope.launch {
             var shown = -1
@@ -495,20 +498,25 @@ class Shell(context: Context) {
         }
     }
 
-    fun importPackages(uris: List<Uri>, onDone: (Int, Int, Int) -> Unit) {
-        if (uris.isEmpty()) return
+    fun importPackages(uris: List<Uri>, onDone: (Int, Int, List<String>) -> Unit) {
         var installed = 0
-        var failed = 0
         var cancelled = 0
+        val failures = mutableListOf<String>()
         fun next(index: Int) {
             if (index >= uris.size) {
-                onDone(installed, failed, cancelled)
+                onDone(installed, cancelled, failures)
                 return
             }
             importPackage(uris[index]) { result ->
                 result.fold(
                     onSuccess = { installed++ },
-                    onFailure = { if (it is ImportCancelled) cancelled++ else failed++ },
+                    onFailure = {
+                        if (it is ImportCancelled) cancelled++
+                        else failures += listOfNotNull(
+                            displayName(sourceContext, uris[index]),
+                            it.message?.takeIf(String::isNotBlank),
+                        ).joinToString(": ")
+                    },
                 )
                 next(index + 1)
             }

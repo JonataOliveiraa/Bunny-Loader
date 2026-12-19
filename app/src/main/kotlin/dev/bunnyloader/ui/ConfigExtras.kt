@@ -32,7 +32,7 @@ import dev.bunnyloader.game.SaveFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun displayName(context: Context, uri: Uri): String =
+internal fun displayName(context: Context, uri: Uri): String =
     runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
