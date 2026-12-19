@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +47,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -483,13 +487,20 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     }
     var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var asking by remember { mutableStateOf(false) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(shell.packages) {
+        val installed = shell.packages.map { it.uid }.toSet()
+        if (selected.any { it !in installed }) selected = selected intersect installed
+    }
     val importing = shell.importProgress != null || shell.pendingUpdate != null
 
     val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            shell.importPackage(uri) { result ->
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.size == 1) {
+            shell.importPackage(uris[0]) { result ->
                 aviso = result.fold(
                     onSuccess = { tr("InstalledCount", it.nameFor(UiLocalization.language)) to true },
                     onFailure = {
@@ -497,6 +508,10 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                         else tr("Failed", it.message) to false
                     },
                 )
+            }
+        } else if (uris.isNotEmpty()) {
+            shell.importPackages(uris) { installed, failed, cancelled ->
+                aviso = tr("ImportSummary", installed, failed, cancelled) to (failed == 0)
             }
         }
     }
@@ -522,6 +537,32 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                 Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_folder,
             )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PixelButton(
+                if (selecting) tr("Cancel") else tr("SelectPackages"),
+                { selecting = !selecting; if (!selecting) selected = emptySet() },
+                Modifier.weight(1f), fontSize = Ts.Body,
+            )
+            if (selecting) {
+                PixelText(tr("SelectedCount", selected.size), size = Ts.Body, color = Bl.TextFaint,
+                    modifier = Modifier.align(Alignment.CenterVertically))
+            }
+        }
+        if (confirmDelete) {
+            PixelDialog(tr("Remove"), onDismiss = { confirmDelete = false }) {
+                PixelText(tr("DeleteSelectedConfirm", selected.size), size = Ts.Body, color = Bl.TextDim)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PixelButton(tr("Cancel"), { confirmDelete = false }, Modifier.weight(1f), fontSize = Ts.Body)
+                    PixelButton(tr("Remove"), {
+                        shell.uninstallMany(selected, afterMs = 780)
+                        selected = emptySet(); selecting = false; confirmDelete = false
+                    }, Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
+                }
+            }
         }
         if (asking) {
             PixelDialog(tr("ImportPackage"), onDismiss = { asking = false }) {
@@ -553,6 +594,21 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         PackTypeTabs(type, counts, { type = it }, Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
         FilterResultLine(packages.size, query.isNotBlank(), { query = "" },
             Modifier.padding(start = EdgePad, end = EdgePad, top = 6.dp))
+        if (selecting && selected.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PixelButton(tr("EnableSelected"), {
+                    shell.setEnabledMany(selected, true); selected = emptySet(); selecting = false
+                }, Modifier.weight(1f), fontSize = Ts.Body)
+                PixelButton(tr("DisableSelected"), {
+                    shell.setEnabledMany(selected, false); selected = emptySet(); selecting = false
+                }, Modifier.weight(1f), fontSize = Ts.Body)
+                PixelButton(tr("Remove"), { confirmDelete = true },
+                    Modifier.weight(1f), fontSize = Ts.Body)
+            }
+        }
         PixelText(if (manualOrder) tr("ReorderHint")
                   else tr("ClearSearchToReorder"), size = Ts.Small, color = Bl.TextFaint,
             modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
@@ -561,9 +617,9 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             state = state,
             uids = remember(packages) { packages.map { it.uid } },
             enabledUids = shell.enabled,
-            reorderEnabled = manualOrder,
+            reorderEnabled = manualOrder && !selecting,
             onDrop = shell::moveModTo,
-            animateMoves = animateMoves,
+            animateMoves = animateMoves && shell.removing.isEmpty(),
             raisedUid = movedUid,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             empty = { Empty(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
@@ -572,7 +628,17 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         ) { index, modifier, preview ->
             val e = packages[index]
             val fill = if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
-            ModRow(e, shell.catalog, { if (!preview) onOpen(e.uid) }, modifier, fill = fill, besideIcon = if (manualOrder) ({
+            Box(modifier) {
+            ModRow(e, shell.catalog, {
+                if (!preview) {
+                    if (selecting) {
+                        selected = if (e.uid in selected) selected - e.uid else selected + e.uid
+                    } else onOpen(e.uid)
+                }
+            }, Modifier.then(if (selecting && e.uid in selected) Modifier.tremble(e.uid) else Modifier),
+                fill = fill, besideIcon = if (selecting) ({
+                SelectCheckbox(e.uid in selected)
+            }) else if (manualOrder) ({
                 val canMoveUp = index > 0 && (packages[index - 1].uid in shell.enabled) == (e.uid in shell.enabled)
                 val canMoveDown = index < packages.lastIndex && (packages[index + 1].uid in shell.enabled) == (e.uid in shell.enabled)
                 ModOrderButtons(e.manifest.nameFor(UiLocalization.language), canMoveUp, canMoveDown,
@@ -588,6 +654,46 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                         shell.setEnabled(e.uid, e.uid !in shell.enabled)
                     }
                 }
+            }
+            if (e.uid in shell.removing) DustOverlay(e.uid)
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String) {
+    var progress by remember(seed) { mutableStateOf(0f) }
+    LaunchedEffect(seed) {
+        val start = withFrameMillis { it }
+        while (progress < 1f) {
+            withFrameMillis { frame ->
+                progress = ((frame - start) / 720f).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val particles = remember(seed) {
+        val random = kotlin.random.Random(seed.hashCode())
+        val colors = listOf(Bl.TextFaint, Bl.TextDim, Bl.PressedText, Bl.TitleFill)
+        List(140) {
+            listOf(random.nextFloat(), random.nextFloat(), random.nextFloat(), random.nextFloat())
+                .let { it to colors[random.nextInt(colors.size)] }
+        }
+    }
+    Canvas(Modifier.matchParentSize()) {
+        drawRect(Bl.BackdropBottom.copy(alpha = progress * 0.92f), Offset.Zero, size)
+        val half = size.width / 2f * progress
+        drawRect(Bl.BackdropBottom, Offset(size.width / 2f - half, 0f), Size(half * 2f, size.height))
+        for ((values, color) in particles) {
+            val x = values[0] * size.width
+            val y = values[1] * size.height
+            val startAt = kotlin.math.abs(x - size.width / 2f) / (size.width / 2f)
+            if (progress > startAt) {
+                val dt = (progress - startAt) * 1.6f
+                val dir = if (x >= size.width / 2f) 1f else -1f
+                val px = x + dir * (20f + values[2] * 70f) * dt
+                val py = y + (-24f + values[3] * 30f) * dt + 44f * dt * dt
+                drawRect(color, Offset(px, py), Size(5f, 5f))
             }
         }
     }
