@@ -683,10 +683,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             shell.importPackages(uris) { installed, failed, cancelled ->
                 aviso = tr("ImportSummary", installed, failed, cancelled) to (failed == 0)
             }
-        } else if (uris.isNotEmpty()) {
-            shell.importPackages(uris) { installed, failed, cancelled ->
-                aviso = tr("ImportSummary", installed, failed, cancelled) to (failed == 0)
-            }
         }
     }
     ImportDialogs(shell)

@@ -679,27 +679,6 @@ class Shell(context: Context) {
         next(0)
     }
 
-    fun importPackages(uris: List<Uri>, onDone: (Int, Int, Int) -> Unit) {
-        if (uris.isEmpty()) return
-        var installed = 0
-        var failed = 0
-        var cancelled = 0
-        fun next(index: Int) {
-            if (index >= uris.size) {
-                onDone(installed, failed, cancelled)
-                return
-            }
-            importPackage(uris[index]) { result ->
-                result.fold(
-                    onSuccess = { installed++ },
-                    onFailure = { if (it is ImportCancelled) cancelled++ else failed++ },
-                )
-                next(index + 1)
-            }
-        }
-        next(0)
-    }
-
     fun answerUpdate(update: Boolean) {
         val pkg = pendingUpdate ?: return
         val onResult = pendingResult
