@@ -1,6 +1,9 @@
 #include "content/textures/TexturePacks.h"
+#include "content/textures/BatchOrder.h"
+#include "content/textures/MinimapFrame.h"
 #include "content/textures/TexturePackNames.h"
 #include "content/common/ContentAssets.h"
+#include "content/common/PngDecode.h"
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
@@ -25,6 +28,7 @@ struct Pack {
 };
 struct Candidate { std::string uid, path, name; bool failed = false; };
 struct NamedSaved { uint32_t asset, value, source, replacement; int state; };
+struct UiTexture { std::string key; uint32_t texture = 0, replacement = 0; };
 std::mutex g_mutex;
 std::vector<Pack> g_pending;
 std::vector<Pack> g_active;
@@ -46,6 +50,11 @@ std::map<Il2CppObject*, NamedSaved> g_namedSaved;
 thread_local bool g_bypass = false;
 void (*g_load)(Il2CppObject*, const MethodInfo*) = nullptr;
 bool g_hooked = false;
+std::mutex g_uiMutex;
+std::map<Il2CppObject*, UiTexture> g_uiTextures;
+std::vector<Il2CppObject*> g_uiPending;
+thread_local bool g_assetLoad = false;
+Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
 
 std::string canonical(std::string name) {
     for (auto& c : name) {
@@ -126,6 +135,7 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
         int w = 0, h = 0;
         auto* replacement = content::loadPackTexture(candidate.path, &w, &h);
         uint32_t replacementHandle = replacement ? a.gchandle_new(replacement, false) : 0;
+        textures::inheritBatchOrder(replacement, value);
         if (!assetHandle || (value && !valueHandle) || (source && !sourceHandle) || !replacementHandle ||
             !content::replaceTextureAssetValue(original, replacement, nullptr)) {
             if (replacement) content::destroyGameTexture(replacement);
@@ -147,12 +157,121 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     return false;
 }
 
+Il2CppObject* loadUiReplacement(const std::string& key, const Candidate& candidate, int width, int height, int* w, int* h) {
+    std::vector<uint8_t> pixels;
+    std::string error;
+    if (key.find("/minimapframe") != std::string::npos && content::decodePngFile(candidate.path, false, w, h, pixels, &error) &&
+        textures::fitMinimapFrame(key, pixels, *w, *h, width, height)) {
+        std::vector<uint8_t> flipped;
+        flipped.reserve(pixels.size());
+        const auto line = static_cast<std::ptrdiff_t>(*w) * 4;
+        for (int y = *h - 1; y >= 0; --y) flipped.insert(flipped.end(), pixels.begin() + y * line, pixels.begin() + (y + 1) * line);
+        return content::gameTextureFromPixels(flipped.data(), *w, *h, candidate.name);
+    }
+    return content::loadPackTexture(candidate.path, w, h);
+}
+
+void applyUi(Il2CppObject* texture) {
+    auto& a = il2cpp::api();
+    std::string key;
+    {
+        std::lock_guard<std::mutex> lock(g_uiMutex);
+        auto known = g_uiTextures.find(texture);
+        if (known == g_uiTextures.end() || known->second.replacement) return;
+        key = known->second.key;
+    }
+    auto candidates = g_named.find(key);
+    if (candidates == g_named.end()) candidates = g_named.find(textures::minimapFrameFallback(key));
+    if (candidates == g_named.end()) return;
+    int ow = 0, oh = 0;
+    if (!content::gameTextureSize(texture, &ow, &oh) || (ow <= 1 && oh <= 1)) return;
+    for (auto& candidate : candidates->second) {
+        if (candidate.failed) continue;
+        int w = 0, h = 0;
+        auto* replacement = loadUiReplacement(key, candidate, ow, oh, &w, &h);
+        const uint32_t handle = replacement ? a.gchandle_new(replacement, false) : 0;
+        if (!handle || !content::swapGameTextures(texture, replacement)) {
+            if (replacement) content::destroyGameTexture(replacement);
+            if (handle) a.gchandle_free(handle);
+            candidate.failed = true;
+            BL_WARN("Texture pack %s: could not apply %s to the interface", candidate.uid.c_str(), candidate.name.c_str());
+            continue;
+        }
+        textures::inheritBatchOrder(texture, replacement);
+        if (ow != w || oh != h)
+            BL_WARN("Texture pack %s: %s size mismatch in the interface: PNG %dx%d, original %dx%d", candidate.uid.c_str(), candidate.name.c_str(), w, h, ow, oh);
+        BL_DEBUG("Texture pack %s: applied %s -> interface %s", candidate.uid.c_str(), candidate.name.c_str(), key.c_str());
+        std::lock_guard<std::mutex> lock(g_uiMutex);
+        g_uiTextures[texture].replacement = handle;
+        return;
+    }
+}
+
+void drainUi() {
+    std::vector<Il2CppObject*> pending;
+    {
+        std::lock_guard<std::mutex> lock(g_uiMutex);
+        pending.swap(g_uiPending);
+    }
+    for (auto* texture : pending) applyUi(texture);
+}
+
+std::string uiKey(Il2CppString* name) {
+    std::string key;
+    for (int i = 0; name && i < name->length; ++i) {
+        if (name->chars[i] > 127) return {};
+        key += static_cast<char>(name->chars[i]);
+    }
+    key = canonical(key);
+    if (key.starts_with("content/")) key.erase(0, 8);
+    return key.starts_with("images/") ? key : std::string();
+}
+
+Il2CppObject* loadTextureHook(Il2CppObject* self, Il2CppString* name, const MethodInfo* method) {
+    Il2CppObject* texture = g_loadTexture(self, name, method);
+    if (!texture || g_bypass || g_assetLoad) return texture;
+    const std::string key = uiKey(name);
+    if (key.empty()) return texture;
+    {
+        std::lock_guard<std::mutex> lock(g_uiMutex);
+        if (g_uiTextures.count(texture)) return texture;
+        g_uiTextures.emplace(texture, UiTexture{key, il2cpp::api().gchandle_new(texture, false), 0});
+        g_uiPending.push_back(texture);
+    }
+    if (onUnityMain() && itemTableReady()) drainUi();
+    return texture;
+}
+
+bool restoreUi() {
+    auto& a = il2cpp::api();
+    std::lock_guard<std::mutex> lock(g_uiMutex);
+    g_uiPending.clear();
+    bool restored = true;
+    for (auto& [texture, entry] : g_uiTextures) {
+        g_uiPending.push_back(texture);
+        if (!entry.replacement) continue;
+        auto* replacement = a.gchandle_get_target(entry.replacement);
+        if (!content::swapGameTextures(texture, replacement)) {
+            BL_ERROR("Texture packs: could not restore interface texture %s", entry.key.c_str());
+            restored = false;
+            continue;
+        }
+        content::destroyGameTexture(replacement);
+        a.gchandle_free(entry.replacement);
+        entry.replacement = 0;
+    }
+    return restored;
+}
+
 void loadHook(Il2CppObject* asset, const MethodInfo* method) {
     if (!g_bypass && !g_named.empty() && onUnityMain() && itemTableReady() && applyNamed(asset)) {
         ++g_hookApplied;
         return;
     }
+    const bool outer = g_assetLoad;
+    g_assetLoad = true;
     g_load(asset, method);
+    g_assetLoad = outer;
 }
 
 void sweep() {
@@ -233,6 +352,7 @@ void index(const std::vector<Pack>& packs) {
 
 void installLoadHook() {
     if (g_hooked) return;
+    textures::installBatchOrder();
     auto& a = il2cpp::api();
     Il2CppClass* textures = il2cpp::findClass({"Terraria.GameContent", "TextureAssets", {}});
     FieldInfo* field = textures ? il2cpp::findField(textures, "Item") : nullptr;
@@ -241,6 +361,10 @@ void installLoadHook() {
     const MethodInfo* method = assetClass ? a.class_get_method_from_name(assetClass, "ActionUnityLoad", 0) : nullptr;
     g_hooked = method && hook::install(method, loadHook, &g_load);
     if (!g_hooked) BL_WARN("Texture packs: asset load hook is unavailable; only textures already loaded can be replaced");
+    Il2CppClass* manager = il2cpp::findClass({"Microsoft.Xna.Framework.Content", "ContentManager", {}});
+    const MethodInfo* loadTexture = manager ? a.class_get_method_from_name(manager, "LoadTexture2D", 1) : nullptr;
+    if (!loadTexture || !hook::install(loadTexture, loadTextureHook, &g_loadTexture))
+        BL_WARN("Texture packs: the interface load hook is unavailable; menus and the minimap keep the game textures");
 }
 
 void finish() {
@@ -315,13 +439,14 @@ void tickTexturePacks() {
         g_queueAt = 0;
         g_finished = false;
         g_named.clear();
-        if (!restore()) return;
+        if (!restoreUi() || !restore()) return;
         g_active = packs;
         if (packs.empty()) return;
         index(packs);
         installLoadHook();
     }
     if (g_active.empty()) return;
+    if (itemTableReady()) drainUi();
     if (!g_finished) {
         if (staticFlag(g_asyncLoaded, "_isAsyncLoadComplete") && itemTableReady()) finish();
         return;

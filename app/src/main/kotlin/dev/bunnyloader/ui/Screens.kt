@@ -283,8 +283,9 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
         all.filter { it.remote?.isNew(now) == true }.sortedByDescending { it.remote?.publishedMillis }
     }
     val newIds = remember(newest) { newest.map { it.uid }.toSet() }
-    val spotlight = remember(newest, type, query) {
-        if (query.isNotBlank()) emptyList() else newest.filter { type in it.manifest.packTypes }.take(NEW_SPOTLIGHT)
+    val spotlight = remember(newest, type, query, sort) {
+        if (query.isNotBlank() || sort == ExploreSort.NEWEST) emptyList()
+        else newest.filter { type in it.manifest.packTypes }.take(NEW_SPOTLIGHT)
     }
     val state = rememberLazyListState()
     LaunchedEffect(type, query, sort) { state.scrollToItem(0) }
