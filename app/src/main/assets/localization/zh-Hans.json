@@ -386,6 +386,7 @@
   "ImportReplaceHint": "如果模组已安装（相同的 uid），应用会在替换前询问。",
   "ImportCancelled": "已取消导入。",
   "ImportingPackage": "正在导入资源包",
+  "Minimize": "最小化",
   "PercentDone": "已完成 %1$s%%",
   "UpdateModQuestion": "更新模组？",
   "AlreadyInstalled": "%1$s 已安装。",

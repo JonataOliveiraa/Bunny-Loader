@@ -386,6 +386,7 @@
   "ImportReplaceHint": "หากติดตั้งม็อดนี้ไว้แล้ว (uid เดียวกัน) แอปจะถามก่อนแทนที่",
   "ImportCancelled": "ยกเลิกการนำเข้าแล้ว",
   "ImportingPackage": "กำลังนำเข้าแพ็กเกจ",
+  "Minimize": "ย่อ",
   "PercentDone": "เสร็จแล้ว %1$s%%",
   "UpdateModQuestion": "อัปเดตม็อดไหม?",
   "AlreadyInstalled": "ติดตั้ง %1$s ไว้แล้ว",

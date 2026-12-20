@@ -386,6 +386,7 @@
   "ImportReplaceHint": "Если мод уже установлен (тот же uid), приложение спросит перед заменой.",
   "ImportCancelled": "Импорт отменён.",
   "ImportingPackage": "Импорт пакета",
+  "Minimize": "Свернуть",
   "PercentDone": "Готово: %1$s%%",
   "UpdateModQuestion": "Обновить мод?",
   "AlreadyInstalled": "%1$s уже установлен.",

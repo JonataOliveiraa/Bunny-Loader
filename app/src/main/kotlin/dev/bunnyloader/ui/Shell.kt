@@ -462,6 +462,22 @@ class Shell(context: Context) {
     var importProgress by mutableStateOf<Float?>(null)
         private set
 
+    var importTitle by mutableStateOf<String?>(null)
+        private set
+    var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+        private set
+    var importMinimized by mutableStateOf(false)
+
+    // Sem isso o card reseta entre arquivos da cadeia.
+    var importChainActive = false
+
+    fun resetImportCard() {
+        if (importChainActive) return
+        importMinimized = false
+        importTitle = null
+        importIcon = null
+    }
+
     var pendingUpdate by mutableStateOf<ModRepository.StagedPackage?>(null)
         private set
     var pendingSubpacks by mutableStateOf<ModRepository.StagedPackage?>(null)
@@ -476,6 +492,8 @@ class Shell(context: Context) {
             onResult(Result.failure(IllegalStateException(tr("ImportBusy"))))
             return
         }
+        importTitle = displayName(sourceContext, uri)
+        importIcon = null
         importProgress = 0f
         scope.launch {
             val staged = installLock.withLock {
@@ -619,34 +637,10 @@ class Shell(context: Context) {
                     zip.delete()
                 }
             }
-            handleStaged(staged, onResult)
-        }
-    }
-
-    private fun progressReporter(): (Float) -> Unit {
-        var shown = -1
-        return { p ->
-            val pct = (p * 100).toInt()
-            if (pct != shown) {
-                shown = pct
-                scope.launch { if (importProgress != null) importProgress = p }
-            }
-        }
-    }
-
-    private fun handleStaged(
-        staged: Result<ModRepository.StagedPackage>,
-        onResult: (Result<List<ModManifest>>) -> Unit,
-    ) {
-        staged.fold(
-            onSuccess = { pkg ->
-                when {
-                    pkg.choices.isNotEmpty() -> {
-                        importProgress = null
-                        pendingResult = onResult
-                        pendingSubpacks = pkg
-                    }
-                    pkg.installed != null -> {
+            staged.fold(
+                onSuccess = { pkg ->
+                    if (pkg.installed != null) {
+                        importMinimized = false
                         importProgress = null
                         pendingResult = onResult
                         pendingUpdate = pkg
@@ -662,11 +656,18 @@ class Shell(context: Context) {
     }
 
     fun importPackages(uris: List<Uri>, onDone: (Int, Int, List<String>) -> Unit) {
+        if (uris.isEmpty()) {
+            onDone(0, 0, emptyList())
+            return
+        }
+        importChainActive = true
         var installed = 0
         var cancelled = 0
         val failures = mutableListOf<String>()
         fun next(index: Int) {
             if (index >= uris.size) {
+                importChainActive = false
+                resetImportCard()
                 onDone(installed, cancelled, failures)
                 return
             }

@@ -386,6 +386,7 @@
   "ImportReplaceHint": "If the mod is already installed (same uid), the app asks before replacing it.",
   "ImportCancelled": "Import cancelled.",
   "ImportingPackage": "Importing package",
+  "Minimize": "Minimize",
   "PercentDone": "%1$s%% done",
   "UpdateModQuestion": "Update mod?",
   "AlreadyInstalled": "%1$s is already installed.",
