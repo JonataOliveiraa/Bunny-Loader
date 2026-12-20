@@ -456,6 +456,8 @@ class Shell(context: Context) {
 
     var importProgress by mutableStateOf<Float?>(null)
         private set
+    // here, not in PacotesTab: survives a tab switch while the card is minimized
+    var importNotice by mutableStateOf<Pair<String, Boolean>?>(null)
 
     var importTitle by mutableStateOf<String?>(null)
         private set
