@@ -464,7 +464,12 @@ class Shell(context: Context) {
         private set
     var importMinimized by mutableStateOf(false)
 
+    // Cadeia de vários arquivos: entre um e outro o progresso zera por um
+    // instante, e o card não pode resetar no meio.
+    var importChainActive = false
+
     fun resetImportCard() {
+        if (importChainActive) return
         importMinimized = false
         importTitle = null
         importIcon = null
@@ -513,11 +518,14 @@ class Shell(context: Context) {
 
     fun importPackages(uris: List<Uri>, onDone: (Int, Int, Int) -> Unit) {
         if (uris.isEmpty()) return
+        importChainActive = true
         var installed = 0
         var failed = 0
         var cancelled = 0
         fun next(index: Int) {
             if (index >= uris.size) {
+                importChainActive = false
+                resetImportCard()
                 onDone(installed, failed, cancelled)
                 return
             }
