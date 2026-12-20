@@ -457,12 +457,27 @@ class Shell(context: Context) {
     var importProgress by mutableStateOf<Float?>(null)
         private set
 
+    // Card minimizado do import: título/ícone de quem está importando agora.
+    var importTitle by mutableStateOf<String?>(null)
+        private set
+    var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+        private set
+    var importMinimized by mutableStateOf(false)
+
+    fun resetImportCard() {
+        importMinimized = false
+        importTitle = null
+        importIcon = null
+    }
+
     var pendingUpdate by mutableStateOf<ModRepository.StagedPackage?>(null)
         private set
     private var pendingResult: ((Result<ModManifest>) -> Unit)? = null
 
     fun importPackage(uri: Uri, onResult: (Result<ModManifest>) -> Unit) {
         if (importProgress != null || pendingUpdate != null) return
+        importTitle = displayName(sourceContext, uri)
+        importIcon = null
         importProgress = 0f
         scope.launch {
             var shown = -1
@@ -480,6 +495,7 @@ class Shell(context: Context) {
             staged.fold(
                 onSuccess = { pkg ->
                     if (pkg.installed != null) {
+                        importMinimized = false
                         importProgress = null
                         pendingResult = onResult
                         pendingUpdate = pkg
