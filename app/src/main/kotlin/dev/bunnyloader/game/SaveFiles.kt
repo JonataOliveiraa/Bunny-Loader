@@ -71,6 +71,25 @@ object SaveFiles {
         }
     }
 
+    @Synchronized
+    internal fun copyFromGame(base: File, kind: Kind, source: Picked, maps: List<Picked>): String? {
+        val dir = File(base, kind.dir)
+        check(dir.isDirectory || dir.mkdirs())
+        val temp = File(dir, ".import-" + java.util.UUID.randomUUID())
+        check(temp.mkdir())
+        try {
+            val main = checkNotNull(source.open()).use { SaveArchive.stage(it, temp, source.name) }
+            val save = if (kind == Kind.PLAYER) readPlayer(main) else readWorld(main)
+            requireNotNull(save) { "Invalid " + main.name }
+            if (maps.isNotEmpty()) SaveArchive.stageMaps(main, maps)
+            if (SaveArchive.alreadyCopied(main, dir, kind.ext)) return null
+            SaveArchive.install(main, dir, kind.ext)
+            return save.name
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
     internal fun freeName(dir: File, stem: String, ext: String): String {
         val names = dir.list().orEmpty().map { it.lowercase() }
         fun available(name: String): Boolean {

@@ -445,5 +445,11 @@
   "ShareSave": "分享 ZIP",
   "SaveExported": "已导出存档",
   "SaveWorking": "正在传输存档…",
-  "SaveZipHint": "也可导入 ZIP。导出的角色压缩包包含地图。"
+  "SaveZipHint": "也可导入 ZIP。导出的角色压缩包包含地图。",
+  "FromTerraria": "从 Terraria 导入",
+  "TerrariaFolderHint": "打开侧边菜单，选择 Terraria，然后点按“使用此文件夹”。BL 会保留读取权限并复制世界、角色和地图，原文件保持不变。",
+  "TerrariaVersionHint": "如果找不到 Terraria，请先启动一次原版游戏。较新版本的存档可能无法加载。",
+  "TerrariaEmpty": "未找到存档。请选择包含 Players 或 Worlds 的 Terraria 主文件夹。",
+  "TerrariaResult": "已复制 %1$s · 已存在 %2$s · 失败 %3$s",
+  "TerrariaDisconnect": "忘记 Terraria 文件夹"
 }

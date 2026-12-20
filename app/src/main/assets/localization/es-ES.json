@@ -445,5 +445,11 @@
   "ShareSave": "Compartir ZIP",
   "SaveExported": "Partida exportada",
   "SaveWorking": "Transfiriendo partida…",
-  "SaveZipHint": "También puedes importar un ZIP. El ZIP del personaje incluye sus mapas."
+  "SaveZipHint": "También puedes importar un ZIP. El ZIP del personaje incluye sus mapas.",
+  "FromTerraria": "Importar de Terraria",
+  "TerrariaFolderHint": "Abre el menú lateral, selecciona Terraria y pulsa Usar esta carpeta. Se conserva el acceso de lectura para copiar mundos, personajes y mapas sin modificar los originales.",
+  "TerrariaVersionHint": "Si no ves Terraria, ábrelo una vez. Las partidas de versiones más recientes podrían no abrirse.",
+  "TerrariaEmpty": "No hay partidas. Elige la carpeta principal de Terraria que contiene Players o Worlds.",
+  "TerrariaResult": "Copiados %1$s · Existentes %2$s · Errores %3$s",
+  "TerrariaDisconnect": "Olvidar carpeta de Terraria"
 }

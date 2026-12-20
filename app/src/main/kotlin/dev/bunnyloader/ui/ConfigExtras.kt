@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.game.SaveExport
 import dev.bunnyloader.game.SaveFiles
+import dev.bunnyloader.game.TerrariaSaves
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +62,38 @@ fun SavesCard(modifier: Modifier = Modifier) {
     var shared by rememberSaveable { mutableStateOf<Uri?>(null) }
     var asking by remember { mutableStateOf<SaveFiles.Kind?>(null) }
     var report by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
+
+    var showTerraria by rememberSaveable { mutableStateOf(false) }
+    var terrariaFolder by remember { mutableStateOf(TerrariaSaves.folder(ctx)) }
+    var transfer by remember { mutableStateOf<String?>(null) }
+
+    fun copyTerraria(tree: Uri) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val results = withContext(Dispatchers.IO) { TerrariaSaves.copy(ctx, tree) }
+                transfer = when {
+                    results == null -> tr("TerrariaFolderHint")
+                    results.isEmpty() -> tr("TerrariaEmpty")
+                    else -> tr("TerrariaResult", results.count { it.getOrNull() != null },
+                        results.count { it.isSuccess && it.getOrNull() == null }, results.count { it.isFailure })
+                }
+                terrariaFolder = TerrariaSaves.folder(ctx)
+                version++
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                transfer = tr("Failed", e.message)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) copyTerraria(uri)
+    }
 
     fun pickerFor(kind: SaveFiles.Kind) = { uris: List<Uri> ->
         if (!busy && uris.isNotEmpty()) {
@@ -120,6 +153,20 @@ fun SavesCard(modifier: Modifier = Modifier) {
                 tr("ImportSavesDescription", worlds.size, players.size),
                 size = Ts.Small, color = Bl.TextFaint,
             )
+            PixelButton(tr("FromTerraria"), {
+                if (!busy) {
+                    val tree = terrariaFolder
+                    if (tree == null) showTerraria = true else copyTerraria(tree)
+                }
+            }, Modifier.fillMaxWidth().padding(vertical = 8.dp), icon = R.drawable.ic_folder, fontSize = Ts.Body)
+            terrariaFolder?.let { tree ->
+                PixelButton(tr("TerrariaDisconnect"), {
+                    if (!busy) {
+                        runCatching { TerrariaSaves.forget(ctx, tree) }
+                        terrariaFolder = TerrariaSaves.folder(ctx)
+                    }
+                }, Modifier.fillMaxWidth(), fontSize = Ts.Small)
+            }
             PixelText(tr("SaveZipHint"), size = Ts.Small, color = Bl.TextDim)
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelButton(tr("ImportWorld"), { if (!busy) asking = SaveFiles.Kind.WORLD },
@@ -134,6 +181,25 @@ fun SavesCard(modifier: Modifier = Modifier) {
                     fill = if (players.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
             }
             if (busy) PixelText(tr("SaveWorking"), size = Ts.Small, color = Bl.PressedText)
+        }
+    }
+
+    if (showTerraria) {
+        PixelDialog(tr("FromTerraria"), onDismiss = { showTerraria = false }) {
+            PixelText(tr("CloseGameBeforeImport"), size = Ts.Small, color = Bl.TextDim)
+            PixelText(tr("TerrariaFolderHint"), size = Ts.Body)
+            PixelText(tr("TerrariaVersionHint"), size = Ts.Small, color = Bl.TextDim)
+            PixelButton(tr("FromTerraria"), {
+                showTerraria = false
+                treePicker.launch(null)
+            }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
+            PixelButton(tr("Cancel"), { showTerraria = false }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
+        }
+    }
+    transfer?.let { message ->
+        PixelDialog(tr("FromTerraria"), onDismiss = { transfer = null }) {
+            PixelText(message, size = Ts.Body)
+            PixelButton("OK", { transfer = null }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
         }
     }
 

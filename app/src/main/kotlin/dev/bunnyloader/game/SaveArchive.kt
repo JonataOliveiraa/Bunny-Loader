@@ -97,6 +97,48 @@ internal object SaveArchive {
         return file
     }
 
+    fun stageMaps(main: File, maps: List<SaveFiles.Picked>) {
+        require(main.extension.equals("plr", true) && safe(main.nameWithoutExtension) && maps.size < MAX_FILES)
+        val folder = File(main.parentFile, main.nameWithoutExtension)
+        check(folder.mkdir())
+        var remaining = MAX_BYTES - main.length()
+        for (map in maps) {
+            require(safe(map.name) && map.name.endsWith(".map", true))
+            val file = File(folder, map.name)
+            check(file.createNewFile())
+            checkNotNull(map.open()).use { input ->
+                file.outputStream().use { remaining -= copy(input, it, remaining) }
+            }
+        }
+    }
+
+    private fun sameFile(a: File, b: File): Boolean {
+        if (!b.isFile || a.length() != b.length()) return false
+        a.inputStream().use { left ->
+            b.inputStream().use { right ->
+                val x = ByteArray(32768)
+                val y = ByteArray(32768)
+                while (true) {
+                    val n = left.read(x)
+                    if (n != right.read(y)) return false
+                    if (n < 0) return true
+                    if (!x.contentEquals(y)) return false
+                }
+            }
+        }
+    }
+
+    fun alreadyCopied(main: File, dir: File, ext: String): Boolean {
+        val stem = main.nameWithoutExtension
+        val maps = File(main.parentFile, stem).listFiles().orEmpty()
+        val names = Regex(Regex.escape(stem) + "(_[0-9]+)?" + Regex.escape(ext))
+        return dir.listFiles().orEmpty().any { file ->
+            names.matches(file.name) && sameFile(main, file) && maps.all {
+                sameFile(it, File(File(dir, file.nameWithoutExtension), it.name))
+            }
+        }
+    }
+
     fun install(main: File, dir: File, ext: String) {
         val src = main.parentFile!!
         require(safe(main.nameWithoutExtension))

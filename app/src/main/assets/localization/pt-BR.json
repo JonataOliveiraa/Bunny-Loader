@@ -445,5 +445,11 @@
   "ShareSave": "Compartilhar ZIP",
   "SaveExported": "Save exportado",
   "SaveWorking": "Transferindo save…",
-  "SaveZipHint": "Você também pode importar um ZIP. O ZIP do personagem inclui os mapas."
+  "SaveZipHint": "Você também pode importar um ZIP. O ZIP do personagem inclui os mapas.",
+  "FromTerraria": "Trazer saves do Terraria",
+  "TerrariaFolderHint": "Abra o menu lateral, escolha Terraria e toque em Usar esta pasta. O BL guarda o acesso de leitura e copia mundos, personagens e mapas. Os originais ficam intactos.",
+  "TerrariaVersionHint": "Se Terraria não aparecer, abra o jogo original uma vez. Saves de versões mais novas podem não abrir aqui.",
+  "TerrariaEmpty": "Nenhum save encontrado. Escolha a pasta principal do Terraria, onde ficam Players e Worlds.",
+  "TerrariaResult": "Copiados %1$s · Já estavam aqui %2$s · Falhas %3$s",
+  "TerrariaDisconnect": "Esquecer pasta do Terraria"
 }

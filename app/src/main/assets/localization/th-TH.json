@@ -445,5 +445,11 @@
   "ShareSave": "แชร์ ZIP",
   "SaveExported": "ส่งออกแล้ว",
   "SaveWorking": "กำลังโอนข้อมูล…",
-  "SaveZipHint": "นำเข้า ZIP ได้ด้วย ไฟล์ตัวละครที่ส่งออกจะรวมแผนที่ด้วย"
+  "SaveZipHint": "นำเข้า ZIP ได้ด้วย ไฟล์ตัวละครที่ส่งออกจะรวมแผนที่ด้วย",
+  "FromTerraria": "นำเข้าจาก Terraria",
+  "TerrariaFolderHint": "เปิดเมนูด้านข้าง เลือก Terraria แล้วแตะใช้โฟลเดอร์นี้ BL จะจำสิทธิ์อ่านและคัดลอกโลก ตัวละคร และแผนที่โดยไม่เปลี่ยนต้นฉบับ",
+  "TerrariaVersionHint": "หากไม่พบ Terraria ให้เปิดเกมก่อนหนึ่งครั้ง เซฟจากเวอร์ชันใหม่กว่าอาจเปิดไม่ได้",
+  "TerrariaEmpty": "ไม่พบเซฟ เลือกโฟลเดอร์หลักของ Terraria ที่มี Players หรือ Worlds",
+  "TerrariaResult": "คัดลอกแล้ว %1$s · มีอยู่แล้ว %2$s · ล้มเหลว %3$s",
+  "TerrariaDisconnect": "ลืมโฟลเดอร์ Terraria"
 }

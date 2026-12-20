@@ -69,6 +69,28 @@ class SaveArchiveTest {
         assertEquals(listOf("a.wld"), worlds.list()!!.toList())
     }
 
+    @Test fun repeatedCopiesCompareMapsAndKeepExistingPlayers() = inTemp { dir ->
+        val temp = File(dir, "temp").apply { mkdir() }
+        val player = File(temp, "Hero.plr").apply { writeText("character") }
+        File(dir, "Hero.plr").writeText("other")
+        SaveArchive.stageMaps(player, listOf(SaveFiles.Picked("a.map") { "new".byteInputStream() }))
+        assertFalse(SaveArchive.alreadyCopied(player, dir, ".plr"))
+        File(dir, "Hero_2.plr").writeText("character")
+        val maps = File(dir, "Hero_2").apply { mkdir() }
+        val map = File(maps, "a.map").apply { writeText("old") }
+        assertFalse(SaveArchive.alreadyCopied(player, dir, ".plr"))
+        map.writeText("new")
+        assertTrue(SaveArchive.alreadyCopied(player, dir, ".plr"))
+        assertEquals("other", File(dir, "Hero.plr").readText())
+    }
+
+    @Test fun refusesMapPathsOutsideThePlayerFolder() = inTemp { dir ->
+        val player = File(dir, "Player.plr").apply { writeText("character") }
+        val bad = SaveFiles.Picked("../bad.map") { "bad".byteInputStream() }
+        assertTrue(runCatching { SaveArchive.stageMaps(player, listOf(bad)) }.isFailure)
+        assertFalse(File(dir, "bad.map").exists())
+    }
+
     private fun zip(vararg names: String): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
