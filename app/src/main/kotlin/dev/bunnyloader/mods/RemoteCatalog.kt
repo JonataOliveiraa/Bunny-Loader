@@ -346,12 +346,15 @@ data class RemoteMod(
         return now - at in 0 until NEW_MOD_MS
     }
 
-    val publishedMillis: Long? get() = publishedAt?.let { text ->
-        runCatching {
-            java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
-                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
-                .parse(text)?.time
-        }.getOrNull()
+    // lazy: parse once; Newest sort reads it per compare
+    val publishedMillis: Long? by lazy {
+        publishedAt?.let { text ->
+            runCatching {
+                java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+                    .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                    .parse(text)?.time
+            }.getOrNull()
+        }
     }
 
     val iconFile: String get() = Catalog.ICONS.firstOrNull { it in files } ?: Catalog.ICON
