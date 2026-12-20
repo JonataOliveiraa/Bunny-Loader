@@ -379,6 +379,7 @@
   "ImportReplaceHint": "Nếu mod đã được cài (cùng uid), ứng dụng sẽ hỏi trước khi thay thế.",
   "ImportCancelled": "Đã hủy nhập.",
   "ImportingPackage": "Đang nhập gói",
+  "Minimize": "Thu nhỏ",
   "PercentDone": "Đã xong %1$s%%",
   "UpdateModQuestion": "Cập nhật mod?",
   "AlreadyInstalled": "%1$s đã được cài.",

@@ -521,10 +521,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             }
         }
     }
-    shell.importProgress?.let { ImportProgressDialog(it) }
-    shell.pendingUpdate?.let { pkg ->
-        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
-    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -1108,21 +1104,7 @@ private fun Empty(text: String) {
 }
 
 @Composable
-private fun ImportProgressDialog(progress: Float) {
-    val pct = (progress.coerceIn(0f, 1f) * 100).toInt()
-    PixelDialog(tr("ImportingPackage"), onDismiss = {}) {
-        Box(Modifier.fillMaxWidth().height(22.dp).pixelPanel(Bl.FrameFill, raised = false)) {
-            Box(
-                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(22.dp).padding(4.dp)
-                    .background(Bl.Good),
-            )
-        }
-        PixelText(tr("PercentDone", pct), size = Ts.Body, color = Bl.TextDim)
-    }
-}
-
-@Composable
-private fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnswer: (Boolean) -> Unit) {
+internal fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnswer: (Boolean) -> Unit) {
     PixelDialog(tr("UpdateModQuestion"), onDismiss = { onAnswer(false) }) {
         PixelText(tr("AlreadyInstalled", installed.nameFor(UiLocalization.language)), size = Ts.Body)
         PixelText(tr("InstalledVersionAndFile", installed.version, file.version),

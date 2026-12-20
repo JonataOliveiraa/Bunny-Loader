@@ -457,6 +457,22 @@ class Shell(context: Context) {
     var importProgress by mutableStateOf<Float?>(null)
         private set
 
+    var importTitle by mutableStateOf<String?>(null)
+        private set
+    var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+        private set
+    var importMinimized by mutableStateOf(false)
+
+    // Sem isso o card reseta entre arquivos da cadeia.
+    var importChainActive = false
+
+    fun resetImportCard() {
+        if (importChainActive) return
+        importMinimized = false
+        importTitle = null
+        importIcon = null
+    }
+
     var pendingUpdate by mutableStateOf<ModRepository.StagedPackage?>(null)
         private set
     private var pendingResult: ((Result<ModManifest>) -> Unit)? = null
@@ -466,6 +482,8 @@ class Shell(context: Context) {
             onResult(Result.failure(IllegalStateException(tr("ImportBusy"))))
             return
         }
+        importTitle = displayName(sourceContext, uri)
+        importIcon = null
         importProgress = 0f
         scope.launch {
             var shown = -1
@@ -483,6 +501,7 @@ class Shell(context: Context) {
             staged.fold(
                 onSuccess = { pkg ->
                     if (pkg.installed != null) {
+                        importMinimized = false
                         importProgress = null
                         pendingResult = onResult
                         pendingUpdate = pkg
@@ -499,11 +518,18 @@ class Shell(context: Context) {
     }
 
     fun importPackages(uris: List<Uri>, onDone: (Int, Int, List<String>) -> Unit) {
+        if (uris.isEmpty()) {
+            onDone(0, 0, emptyList())
+            return
+        }
+        importChainActive = true
         var installed = 0
         var cancelled = 0
         val failures = mutableListOf<String>()
         fun next(index: Int) {
             if (index >= uris.size) {
+                importChainActive = false
+                resetImportCard()
                 onDone(installed, cancelled, failures)
                 return
             }
