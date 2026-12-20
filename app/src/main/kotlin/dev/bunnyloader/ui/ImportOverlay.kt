@@ -35,9 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 
-// Import na raiz: o diálogo e o card minimizado acompanham a troca de aba,
-// como um miniplayer. Pergunta pendente (update/subpacks) sempre volta ao
-// diálogo, mesmo minimizado, porque precisa de resposta.
+// Pergunta pendente sempre volta ao diálogo, mesmo minimizado.
 @Composable
 fun ImportOverlay(shell: Shell, modifier: Modifier = Modifier) {
     val progress = shell.importProgress
