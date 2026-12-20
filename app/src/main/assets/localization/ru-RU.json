@@ -23,6 +23,8 @@
   "ClearSearch": "Очистить поиск",
   "InstalledCount": "%1$s установлен",
   "ImportSummary": "Установлено: %1$s, ошибок: %2$s, отменено: %3$s",
+  "ImportBusy": "Импорт уже идёт",
+  "ImportFailedMore": "и ещё %1$s с ошибкой",
   "Failed": "Ошибка: %1$s",
   "EnabledOfTotal": "Включено: %1$s/%2$s",
   "Importing": "Импорт...",

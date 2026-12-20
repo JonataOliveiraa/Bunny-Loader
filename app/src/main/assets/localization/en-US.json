@@ -23,6 +23,8 @@
   "ClearSearch": "Clear search",
   "InstalledCount": "%1$s installed",
   "ImportSummary": "%1$s installed, %2$s failed, %3$s cancelled",
+  "ImportBusy": "Another import is already running",
+  "ImportFailedMore": "and %1$s more that failed",
   "Failed": "Failed: %1$s",
   "EnabledOfTotal": "%1$s/%2$s enabled",
   "Importing": "Importing...",
