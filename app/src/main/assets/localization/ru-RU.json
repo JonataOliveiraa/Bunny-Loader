@@ -439,5 +439,11 @@
   "Author": "Автор",
   "CompilingMod": "Компиляция %1$s...",
   "CompileFailed": "Мод не скомпилирован",
-  "OpenGameAnyway": "Всё равно открыть"
+  "OpenGameAnyway": "Всё равно открыть",
+  "ExportWorld": "Экспорт мира",
+  "ExportCharacter": "Экспорт персонажа",
+  "ShareSave": "Поделиться ZIP",
+  "SaveExported": "Сохранение экспортировано",
+  "SaveWorking": "Перенос сохранения…",
+  "SaveZipHint": "Можно импортировать ZIP. Архив персонажа включает его карты."
 }

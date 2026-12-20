@@ -439,5 +439,11 @@
   "Author": "Autor",
   "CompilingMod": "Compilando %1$s...",
   "CompileFailed": "El mod no se compiló",
-  "OpenGameAnyway": "Abrir de todos modos"
+  "OpenGameAnyway": "Abrir de todos modos",
+  "ExportWorld": "Exportar mundo",
+  "ExportCharacter": "Exportar personaje",
+  "ShareSave": "Compartir ZIP",
+  "SaveExported": "Partida exportada",
+  "SaveWorking": "Transfiriendo partida…",
+  "SaveZipHint": "También puedes importar un ZIP. El ZIP del personaje incluye sus mapas."
 }

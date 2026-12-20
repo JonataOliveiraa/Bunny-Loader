@@ -439,5 +439,11 @@
   "Author": "Tác giả",
   "CompilingMod": "Đang biên dịch %1$s...",
   "CompileFailed": "Không biên dịch được mod",
-  "OpenGameAnyway": "Vẫn mở"
+  "OpenGameAnyway": "Vẫn mở",
+  "ExportWorld": "Xuất thế giới",
+  "ExportCharacter": "Xuất nhân vật",
+  "ShareSave": "Chia sẻ ZIP",
+  "SaveExported": "Đã xuất bản lưu",
+  "SaveWorking": "Đang chuyển bản lưu…",
+  "SaveZipHint": "Bạn cũng có thể nhập ZIP. Tệp ZIP của nhân vật có cả bản đồ."
 }

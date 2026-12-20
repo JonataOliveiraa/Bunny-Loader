@@ -36,48 +36,50 @@ object SaveFiles {
     fun import(context: Context, kind: Kind, picked: List<Picked>): List<Result<String>> {
         val base = context.getExternalFilesDir(null)?.parentFile
             ?: return listOf(Result.failure(IllegalStateException("sem pasta de saves")))
-        val dir = File(base, kind.dir).apply { mkdirs() }
-        val temp = File(context.cacheDir, "import-save").apply { deleteRecursively(); mkdirs() }
-        try {
-            val files = picked.mapIndexedNotNull { i, p ->
-                val safe = p.name.substringAfterLast('/').replace(Regex("""[^\p{L}\p{N} ._()-]"""), "_")
-                    .ifBlank { "arquivo$i" }
-                val out = File(temp, "$i").apply { mkdirs() }.let { File(it, safe) }
-                runCatching { p.open()?.use { input -> out.outputStream().use { input.copyTo(it) } } }
-                out.takeIf { it.isFile }
-            }
-            val mains = files.filter { it.name.endsWith(kind.ext, ignoreCase = true) }
-            if (mains.isEmpty()) {
-                val other = if (kind == Kind.WORLD) Kind.PLAYER else Kind.WORLD
-                val hint = if (files.any { it.name.endsWith(other.ext, ignoreCase = true) })
-                    " (isso é um ${other.noun}: use Importar ${other.noun})" else ""
-                return listOf(Result.failure(IllegalArgumentException(
-                    "nenhum arquivo ${kind.ext} entre os escolhidos$hint")))
-            }
-            return mains.map { main ->
-                runCatching {
-                    val save = runCatching { if (kind == Kind.PLAYER) readPlayer(main) else readWorld(main) }.getOrNull()
-                    requireNotNull(save) { "${main.name} não é um ${kind.noun} do Terraria" }
-                    val stem = main.name.dropLast(kind.ext.length)
-                    val target = freeName(dir, stem, kind.ext)
-                    main.copyTo(File(dir, target + kind.ext))
-                    val prefix = main.name.lowercase() + "."
-                    for (side in files) {
-                        if (side == main || !side.name.lowercase().startsWith(prefix)) continue
-                        side.copyTo(File(dir, target + kind.ext + side.name.substring(main.name.length)), overwrite = true)
+        return importAt(base, kind, picked)
+    }
+
+    @Synchronized
+    internal fun importAt(base: File, kind: Kind, picked: List<Picked>): List<Result<String>> {
+        val dir = File(base, kind.dir)
+        val mains = picked.filter { it.name.endsWith(kind.ext, true) || it.name.endsWith(".zip", true) }
+        if (mains.isEmpty()) return listOf(Result.failure(IllegalArgumentException("Expected " + kind.ext + " or .zip")))
+        return mains.map { pick ->
+            runCatching {
+                check(dir.isDirectory || dir.mkdirs())
+                val temp = File(dir, ".import-" + java.util.UUID.randomUUID())
+                check(temp.mkdir())
+                try {
+                    val main = checkNotNull(pick.open()).use { input ->
+                        if (pick.name.endsWith(".zip", true)) SaveArchive.unpack(input, temp, kind.ext)
+                        else SaveArchive.stage(input, temp, pick.name)
                     }
+                    if (!pick.name.endsWith(".zip", true)) {
+                        for (side in picked) {
+                            if (!side.name.startsWith(main.name + ".", true) || !SaveArchive.sidecar(side.name, kind.ext)) continue
+                            checkNotNull(side.open()).use { SaveArchive.stage(it, temp, side.name) }
+                        }
+                    }
+                    val save = if (kind == Kind.PLAYER) readPlayer(main) else readWorld(main)
+                    requireNotNull(save) { "Invalid " + main.name }
+                    SaveArchive.install(main, dir, kind.ext)
                     save.name
+                } finally {
+                    temp.deleteRecursively()
                 }
             }
-        } finally {
-            temp.deleteRecursively()
         }
     }
 
     internal fun freeName(dir: File, stem: String, ext: String): String {
-        if (!File(dir, stem + ext).exists()) return stem
+        val names = dir.list().orEmpty().map { it.lowercase() }
+        fun available(name: String): Boolean {
+            val file = (name + ext).lowercase()
+            return names.none { it == file || it.startsWith("$file.") || (ext == ".plr" && it == name.lowercase()) }
+        }
+        if (available(stem)) return stem
         var n = 2
-        while (File(dir, "${stem}_$n$ext").exists()) n++
+        while (!available("${stem}_$n")) n++
         return "${stem}_$n"
     }
 

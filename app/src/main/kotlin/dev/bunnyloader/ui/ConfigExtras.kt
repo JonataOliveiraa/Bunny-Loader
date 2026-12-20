@@ -1,6 +1,9 @@
 package dev.bunnyloader.ui
 
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,14 +25,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
+import dev.bunnyloader.game.SaveExport
 import dev.bunnyloader.game.SaveFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun displayName(context: Context, uri: Uri): String =
@@ -43,19 +50,62 @@ private fun displayName(context: Context, uri: Uri): String =
 fun SavesCard(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
-    val players = remember(version) { SaveFiles.players(ctx).size }
-    val worlds = remember(version) { SaveFiles.worlds(ctx).size }
+    val scope = rememberCoroutineScope()
+    val saves by produceState(Pair(emptyList<SaveFiles.Save>(), emptyList<SaveFiles.Save>()), version) {
+        value = withContext(Dispatchers.IO) { SaveFiles.worlds(ctx) to SaveFiles.players(ctx) }
+    }
+    val (worlds, players) = saves
+    var busy by remember { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf<SaveFiles.Kind?>(null) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var shared by rememberSaveable { mutableStateOf<Uri?>(null) }
     var asking by remember { mutableStateOf<SaveFiles.Kind?>(null) }
     var report by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
 
     fun pickerFor(kind: SaveFiles.Kind) = { uris: List<Uri> ->
-        if (uris.isNotEmpty()) {
-            val picked = uris.map { uri -> SaveFiles.Picked(displayName(ctx, uri)) { ctx.contentResolver.openInputStream(uri) } }
-            report = SaveFiles.import(ctx, kind, picked).map { r ->
-                r.fold({ tr("SaveImported", tr(kind.label).replaceFirstChar { it.uppercase() }, it) to true },
-                    { tr("Failed", it.message) to false })
+        if (!busy && uris.isNotEmpty()) {
+            busy = true
+            scope.launch {
+                try {
+                    val results = withContext(Dispatchers.IO) {
+                        val picked = uris.map { uri ->
+                            SaveFiles.Picked(displayName(ctx, uri)) { ctx.contentResolver.openInputStream(uri) }
+                        }
+                        SaveFiles.import(ctx, kind, picked)
+                    }
+                    report = results.map { r ->
+                        r.fold({ tr("SaveImported", tr(kind.label).replaceFirstChar { it.uppercase() }, it) to true },
+                            { tr("Failed", it.message) to false })
+                    }
+                    version++
+                } finally {
+                    busy = false
+                }
             }
-            version++
+        }
+    }
+
+    fun export(kind: SaveFiles.Kind, name: String, uri: Uri?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                shared = withContext(Dispatchers.IO) { SaveExport.write(ctx, kind, name, uri) }
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                report = listOf(tr("Failed", e.message) to false)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val name = pending
+        pending = null
+        if (name != null && uri != null) {
+            export(if (name.endsWith(".wld")) SaveFiles.Kind.WORLD else SaveFiles.Kind.PLAYER, name, uri)
         }
     }
     val worldPicker = rememberLauncherForActivityResult(
@@ -67,15 +117,60 @@ fun SavesCard(modifier: Modifier = Modifier) {
         Column(Modifier.padding(12.dp).fillMaxWidth()) {
             PixelText(tr("WorldsAndCharacters"), size = Ts.Item)
             PixelText(
-                tr("ImportSavesDescription", worlds, players),
+                tr("ImportSavesDescription", worlds.size, players.size),
                 size = Ts.Small, color = Bl.TextFaint,
             )
+            PixelText(tr("SaveZipHint"), size = Ts.Small, color = Bl.TextDim)
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelButton(tr("ImportWorld"), { asking = SaveFiles.Kind.WORLD },
+                PixelButton(tr("ImportWorld"), { if (!busy) asking = SaveFiles.Kind.WORLD },
                     Modifier.weight(1f), icon = R.drawable.ic_folder, fontSize = Ts.Small)
-                PixelButton(tr("ImportCharacter"), { asking = SaveFiles.Kind.PLAYER },
+                PixelButton(tr("ImportCharacter"), { if (!busy) asking = SaveFiles.Kind.PLAYER },
                     Modifier.weight(1f), icon = R.drawable.ic_folder, fontSize = Ts.Small)
             }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelButton(tr("ExportWorld"), { if (!busy && worlds.isNotEmpty()) exporting = SaveFiles.Kind.WORLD }, Modifier.weight(1f),
+                    fill = if (worlds.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
+                PixelButton(tr("ExportCharacter"), { if (!busy && players.isNotEmpty()) exporting = SaveFiles.Kind.PLAYER }, Modifier.weight(1f),
+                    fill = if (players.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
+            }
+            if (busy) PixelText(tr("SaveWorking"), size = Ts.Small, color = Bl.PressedText)
+        }
+    }
+
+    exporting?.let { kind ->
+        val world = kind == SaveFiles.Kind.WORLD
+        PixelDialog(tr(if (world) "ExportWorld" else "ExportCharacter"), onDismiss = { exporting = null }) {
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (save in if (world) worlds else players) {
+                    PixelButton(save.name + " · " + save.file, {
+                        exporting = null
+                        if (Build.VERSION.SDK_INT >= 29) export(kind, save.file, null)
+                        else {
+                            pending = save.file
+                            create.launch(save.file + ".zip")
+                        }
+                    }, Modifier.fillMaxWidth(), fontSize = Ts.Small)
+                }
+            }
+            PixelButton(tr("Cancel"), { exporting = null }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
+        }
+    }
+
+    shared?.let { uri ->
+        PixelDialog(tr("SaveExported"), onDismiss = { shared = null }) {
+            if (Build.VERSION.SDK_INT >= 29) PixelText("Download/BunnyLoader/", size = Ts.Body)
+            PixelButton(tr("ShareSave"), {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/zip"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newRawUri(null, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                ctx.startActivity(Intent.createChooser(send, null))
+                shared = null
+            }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
+            PixelButton(tr("Close"), { shared = null }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
         }
     }
 
@@ -87,9 +182,11 @@ fun SavesCard(modifier: Modifier = Modifier) {
     }
     if (report.isNotEmpty()) {
         val ok = report.all { it.second }
-        PixelDialog(if (ok) tr("Imported") else tr("Import"), onDismiss = { report = emptyList() }) {
-            for ((text, good) in report) {
-                PixelText(text, size = Ts.Body, color = if (good) Bl.TextDim else Bl.Bad)
+        PixelDialog(if (ok) tr("Imported") else tr("WorldsAndCharacters"), onDismiss = { report = emptyList() }) {
+            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                for ((text, good) in report) {
+                    PixelText(text, size = Ts.Body, color = if (good) Bl.TextDim else Bl.Bad)
+                }
             }
             if (ok) {
                 PixelText(tr("ImportedHint"), size = Ts.Small, color = Bl.TextFaint)

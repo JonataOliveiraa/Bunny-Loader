@@ -439,5 +439,11 @@
   "Author": "ผู้สร้าง",
   "CompilingMod": "กำลังคอมไพล์ %1$s...",
   "CompileFailed": "คอมไพล์ม็อดไม่สำเร็จ",
-  "OpenGameAnyway": "เปิดต่อไป"
+  "OpenGameAnyway": "เปิดต่อไป",
+  "ExportWorld": "ส่งออกโลก",
+  "ExportCharacter": "ส่งออกตัวละคร",
+  "ShareSave": "แชร์ ZIP",
+  "SaveExported": "ส่งออกแล้ว",
+  "SaveWorking": "กำลังโอนข้อมูล…",
+  "SaveZipHint": "นำเข้า ZIP ได้ด้วย ไฟล์ตัวละครที่ส่งออกจะรวมแผนที่ด้วย"
 }

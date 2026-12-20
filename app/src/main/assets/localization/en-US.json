@@ -439,5 +439,11 @@
   "Author": "Author",
   "CompilingMod": "Compiling %1$s...",
   "CompileFailed": "The mod did not compile",
-  "OpenGameAnyway": "Open anyway"
+  "OpenGameAnyway": "Open anyway",
+  "ExportWorld": "Export world",
+  "ExportCharacter": "Export character",
+  "ShareSave": "Share ZIP",
+  "SaveExported": "Save exported",
+  "SaveWorking": "Transferring save…",
+  "SaveZipHint": "You can also import a ZIP. Character exports include their maps."
 }

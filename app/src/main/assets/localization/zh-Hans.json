@@ -439,5 +439,11 @@
   "Author": "作者",
   "CompilingMod": "正在编译 %1$s...",
   "CompileFailed": "模组编译失败",
-  "OpenGameAnyway": "仍然打开"
+  "OpenGameAnyway": "仍然打开",
+  "ExportWorld": "导出世界",
+  "ExportCharacter": "导出角色",
+  "ShareSave": "分享 ZIP",
+  "SaveExported": "已导出存档",
+  "SaveWorking": "正在传输存档…",
+  "SaveZipHint": "也可导入 ZIP。导出的角色压缩包包含地图。"
 }
