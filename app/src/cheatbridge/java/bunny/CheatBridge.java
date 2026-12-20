@@ -26,7 +26,9 @@ import android.text.Spanned;
 import android.text.style.TypefaceSpan;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.StateListDrawable;
 import android.graphics.ColorFilter;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -1379,6 +1381,8 @@ public class CheatBridge {
     }
 
     static boolean sMenuOn = true, sEditorOn = true, sRestartOn = true;
+    private static boolean sDisabled;
+    private static View sToggle;
 
     private static void readDevSettings(Activity act) {
         try {
@@ -1420,6 +1424,7 @@ public class CheatBridge {
         lp.gravity = Gravity.TOP | Gravity.START;
         restorePosition(act, lp);
         act.addContentView(b, lp);
+        sToggle = b;
         watchWorld(act, b);
     }
 
@@ -1499,6 +1504,7 @@ public class CheatBridge {
                 boolean inWorld;
                 try { inWorld = nInWorld(); } catch (Throwable t) { inWorld = true; }
                 try { if (inWorld && nCheatsBlocked()) inWorld = false; } catch (Throwable t) { }
+                if (sDisabled) inWorld = false;
                 int vis = inWorld ? View.VISIBLE : View.GONE;
                 if (b.getVisibility() != vis) b.setVisibility(vis);
                 if (!inWorld && sOverlay != null && sOverlay.getVisibility() == View.VISIBLE) {
@@ -1540,6 +1546,7 @@ public class CheatBridge {
     }
 
     private static void toggleMenu(Activity act) {
+        if (sDisabled) return;
         if (sOverlay != null && sOverlay.getVisibility() != View.VISIBLE
                 && !sCatalogLoading && isStale()) {
             closeSlider();
@@ -1595,8 +1602,17 @@ public class CheatBridge {
         aside.setOrientation(LinearLayout.VERTICAL);
         aside.setGravity(Gravity.CENTER_HORIZONTAL);
         aside.setPadding(0, px(act, 6), 0, px(act, 4));
-        ImageView logo = icon(act, sprite(act, "ic_bunny_menu"), 28);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(px(act, 28), px(act, 28));
+        ImageView logo = icon(act, sprite(act, "ic_bunny_menu"), 44);
+        logo.setPadding(px(act, 8), px(act, 8), px(act, 8), px(act, 8));
+        logo.setContentDescription(tr("DisableModMenu"));
+        StateListDrawable logoBg = new StateListDrawable();
+        logoBg.addState(new int[] {android.R.attr.state_pressed}, panel(act, PANEL_LIT, OUTLINE));
+        logoBg.addState(new int[] {}, new ColorDrawable(0));
+        logo.setBackground(logoBg);
+        logo.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { confirmDisable(act); }
+        });
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(px(act, 44), px(act, 44));
         llp.bottomMargin = px(act, 4);
         aside.addView(logo, llp);
 
@@ -1630,12 +1646,89 @@ public class CheatBridge {
 
         body.addView(aside, new LinearLayout.LayoutParams(px(act, SIDE), LinearLayout.LayoutParams.MATCH_PARENT));
         body.addView(seam(act, true));
-        body.addView(content, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        LinearLayout main = new LinearLayout(act);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.addView(content, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        TextView hint = text(act, tr("DisableModMenuHint"), 10, INK_DIM);
+        hint.setPadding(px(act, 10), px(act, 2), px(act, 10), px(act, 5));
+        main.addView(hint);
+        body.addView(main, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
         body.addView(seam(act, true));
         body.addView(rail(act), new LinearLayout.LayoutParams(px(act, RAIL), LinearLayout.LayoutParams.MATCH_PARENT));
 
         select(act, content, all, buttons, 0);
         return root;
+    }
+
+    private static View sDisableDialog;
+
+    private static void confirmDisable(final Activity act) {
+        if (sDisableDialog != null) return;
+        final FrameLayout scrim = new FrameLayout(act);
+        scrim.setBackgroundColor(SCRIM);
+        scrim.setClickable(true);
+
+        LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(panelBig(act, PANEL, OUTLINE));
+        card.setPadding(px(act, 16), px(act, 14), px(act, 16), px(act, 14));
+        card.setClickable(true);
+
+        TextView title = text(act, tr("DisableModMenu"), 16, INK);
+        card.addView(title);
+        TextView msg = text(act, tr("DisableModMenuWarning"), 11, INK_DIM);
+        msg.setPadding(0, px(act, 10), 0, px(act, 12));
+        card.addView(msg);
+
+        LinearLayout buttons = new LinearLayout(act);
+        buttons.setGravity(Gravity.END);
+        TextView disable = text(act, tr("Disable"), 11, INK);
+        disable.setGravity(Gravity.CENTER);
+        disable.setBackground(actionBackground(act, false));
+        disable.setPadding(px(act, 10), 0, px(act, 10), 0);
+        disable.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { disableMenu(); }
+        });
+        buttons.addView(disable, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, px(act, 30)));
+        TextView cancel = text(act, tr("Cancel"), 11, INK);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setBackground(actionBackground(act, true));
+        cancel.setPadding(px(act, 10), 0, px(act, 10), 0);
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeDisableDialog(); }
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, px(act, 30));
+        clp.leftMargin = px(act, 6);
+        buttons.addView(cancel, clp);
+        card.addView(buttons);
+
+        int width = Math.min(px(act, 460),
+            act.getResources().getDisplayMetrics().widthPixels - px(act, 40));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            width, FrameLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.CENTER;
+        scrim.addView(card, lp);
+        act.addContentView(scrim, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        sDisableDialog = scrim;
+    }
+
+    private static void closeDisableDialog() {
+        if (sDisableDialog == null) return;
+        ViewGroup parent = (ViewGroup) sDisableDialog.getParent();
+        if (parent != null) parent.removeView(sDisableDialog);
+        sDisableDialog = null;
+    }
+
+    private static void disableMenu() {
+        sDisabled = true;
+        closeDisableDialog();
+        closeSlider();
+        if (sOverlay != null) sOverlay.setVisibility(View.GONE);
+        if (sToggle != null) sToggle.setVisibility(View.GONE);
     }
 
     private static final float RAIL = 48;
