@@ -59,6 +59,7 @@ import dev.bunnyloader.game.Eligibility
 import dev.bunnyloader.ui.AppSplash
 import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.ExplorarTab
+import dev.bunnyloader.ui.ImportOverlay
 import dev.bunnyloader.ui.InicioTab
 import dev.bunnyloader.ui.ModBackdrop
 import dev.bunnyloader.ui.ModDetail
@@ -192,6 +193,10 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                 },
             )
         }
+        if (showDialogs) ImportOverlay(
+            shell,
+            Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 124.dp),
+        )
         if (showDialogs) ModUpdatesDialog(shell)
         blocked?.let { GameBlockedDialog(it) { blocked = null } }
         if (showDialogs && askLanguage) LanguageConfirmDialog {
