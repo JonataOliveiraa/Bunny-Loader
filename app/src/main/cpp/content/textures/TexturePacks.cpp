@@ -7,7 +7,6 @@
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
-#include "il2cpp/Signature.h"
 #include "hook/HookManager.h"
 
 #include <algorithm>
@@ -54,20 +53,6 @@ int g_sweepRounds = 0;
 thread_local bool g_bypass = false;
 void (*g_load)(Il2CppObject*, const MethodInfo*) = nullptr;
 bool g_hooked = false;
-// DrawMap draws the frame from a Texture2D directly, so hook that Draw.
-constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
-struct FrameRect { int32_t x, y, w, h; };
-using DrawMapFn = void (*)(void*, const MethodInfo*);
-using DrawFrameFn = void (*)(void*, void*, FrameRect, uint32_t, const MethodInfo*);
-DrawMapFn g_drawMap = nullptr;
-DrawFrameFn g_drawFrame = nullptr;
-bool g_drawMapHooked = false;
-bool g_drawFrameHooked = false;
-Il2CppObject* g_frameTexture = nullptr;
-uint32_t g_frameHandle = 0;
-std::string g_framePath;
-thread_local int t_drawMapDepth = 0;
-thread_local bool t_framePending = false;
 std::mutex g_uiMutex;
 std::map<Il2CppObject*, UiTexture> g_uiTextures;
 std::vector<Il2CppObject*> g_uiPending;
@@ -366,11 +351,6 @@ void drainQueue() {
 
 bool restore() {
     auto& a = il2cpp::api();
-    if (g_frameTexture) content::destroyGameTexture(g_frameTexture);
-    if (g_frameHandle) a.gchandle_free(g_frameHandle);
-    g_frameTexture = nullptr;
-    g_frameHandle = 0;
-    g_framePath.clear();
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -458,69 +438,6 @@ void index(const std::vector<Pack>& packs) {
     addHudAliases(packs);
 }
 
-void drawMapHook(void* self, const MethodInfo* method) {
-    if (t_drawMapDepth == 0) t_framePending = g_frameTexture != nullptr;
-    ++t_drawMapDepth;
-    g_drawMap(self, method);
-    if (--t_drawMapDepth == 0) t_framePending = false;
-}
-
-void drawFrameHook(void* self, void* texture, FrameRect rect, uint32_t color, const MethodInfo* method) {
-    if (t_framePending && t_drawMapDepth > 0) {
-        t_framePending = false;
-        if (g_frameTexture) texture = g_frameTexture;
-    }
-    g_drawFrame(self, texture, rect, color, method);
-}
-
-// Decode once here, not in draw; only the Default style file counts.
-void loadMinimapFrameTexture(std::vector<Candidate>& candidates) {
-    if (g_frameTexture) return;
-    for (auto& candidate : candidates) {
-        if (candidate.failed || candidate.path == g_framePath) continue;
-        int w = 0, h = 0;
-        Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
-        uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
-        if (!handle) {
-            if (texture) content::destroyGameTexture(texture);
-            candidate.failed = true;
-            BL_WARN("Texture pack %s: could not load the minimap frame %s; keeping the original frame",
-                    candidate.uid.c_str(), candidate.name.c_str());
-            continue;
-        }
-        g_frameTexture = texture;
-        g_frameHandle = handle;
-        g_framePath = candidate.path;
-        BL_INFO("Texture pack %s: minimap frame %s (%dx%d) will replace the mobile map frame, scaled to its rectangle",
-                candidate.uid.c_str(), candidate.name.c_str(), w, h);
-        return;
-    }
-}
-
-void installMinimapFrameHooks() {
-    if (!g_drawMapHooked) {
-        Il2CppClass* map = il2cpp::findClass({"", "GUIMap", {}});
-        const MethodInfo* drawMap = map ? il2cpp::api().class_get_method_from_name(map, "DrawMap", 0) : nullptr;
-        g_drawMapHooked = drawMap && hook::install(drawMap, drawMapHook, &g_drawMap);
-        if (!g_drawMapHooked) BL_WARN("Texture packs: GUIMap.DrawMap hook is unavailable; the minimap frame stays original");
-    }
-    if (!g_drawFrameHooked) {
-        Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
-        const MethodInfo* draw = batch ? il2cpp::findMethodBySignature(
-            batch, il2cpp::parseSignature("void Draw(Texture2D texture, Rectangle destinationRectangle, Color color)")) : nullptr;
-        g_drawFrameHooked = draw && hook::install(draw, drawFrameHook, &g_drawFrame);
-        if (!g_drawFrameHooked) BL_WARN("Texture packs: SpriteBatch.Draw hook is unavailable; the minimap frame stays original");
-    }
-}
-
-// No pack frame, no hooks.
-void prepareMinimapFrame() {
-    auto candidates = g_named.find(kMinimapFrameKey);
-    if (candidates == g_named.end()) return;
-    loadMinimapFrameTexture(candidates->second);
-    if (g_frameTexture) installMinimapFrameHooks();
-}
-
 void installLoadHook() {
     if (g_hooked) return;
     textures::installBatchOrder();
@@ -571,7 +488,6 @@ void finish() {
     g_queueStart = std::chrono::steady_clock::now();
     g_finished = true;
     drainQueue();
-    prepareMinimapFrame();
 }
 }
 
