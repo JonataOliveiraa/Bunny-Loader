@@ -457,15 +457,13 @@ class Shell(context: Context) {
     var importProgress by mutableStateOf<Float?>(null)
         private set
 
-    // Card minimizado do import: título/ícone de quem está importando agora.
     var importTitle by mutableStateOf<String?>(null)
         private set
     var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
         private set
     var importMinimized by mutableStateOf(false)
 
-    // Cadeia de vários arquivos: entre um e outro o progresso zera por um
-    // instante, e o card não pode resetar no meio.
+    // Sem isso o card reseta entre arquivos da cadeia.
     var importChainActive = false
 
     fun resetImportCard() {
@@ -480,7 +478,10 @@ class Shell(context: Context) {
     private var pendingResult: ((Result<ModManifest>) -> Unit)? = null
 
     fun importPackage(uri: Uri, onResult: (Result<ModManifest>) -> Unit) {
-        if (importProgress != null || pendingUpdate != null) return
+        if (importProgress != null || pendingUpdate != null) {
+            onResult(Result.failure(IllegalStateException(tr("ImportBusy"))))
+            return
+        }
         importTitle = displayName(sourceContext, uri)
         importIcon = null
         importProgress = 0f
@@ -516,23 +517,32 @@ class Shell(context: Context) {
         }
     }
 
-    fun importPackages(uris: List<Uri>, onDone: (Int, Int, Int) -> Unit) {
-        if (uris.isEmpty()) return
+    fun importPackages(uris: List<Uri>, onDone: (Int, Int, List<String>) -> Unit) {
+        if (uris.isEmpty()) {
+            onDone(0, 0, emptyList())
+            return
+        }
         importChainActive = true
         var installed = 0
-        var failed = 0
         var cancelled = 0
+        val failures = mutableListOf<String>()
         fun next(index: Int) {
             if (index >= uris.size) {
                 importChainActive = false
                 resetImportCard()
-                onDone(installed, failed, cancelled)
+                onDone(installed, cancelled, failures)
                 return
             }
             importPackage(uris[index]) { result ->
                 result.fold(
                     onSuccess = { installed++ },
-                    onFailure = { if (it is ImportCancelled) cancelled++ else failed++ },
+                    onFailure = {
+                        if (it is ImportCancelled) cancelled++
+                        else failures += listOfNotNull(
+                            displayName(sourceContext, uris[index]),
+                            it.message?.takeIf(String::isNotBlank),
+                        ).joinToString(": ")
+                    },
                 )
                 next(index + 1)
             }
