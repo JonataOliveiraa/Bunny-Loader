@@ -26,6 +26,8 @@ Il2CppObject* loadGameTexture(const std::string& path, const unsigned char* data
                               const std::string& what, int filterMode, int* width, int* height);
 Il2CppObject* loadPackTexture(const std::string& path, int* width, int* height);
 void destroyGameTexture(Il2CppObject* texture);
+bool gameTextureSize(Il2CppObject* texture, int* width, int* height);
+bool swapGameTextures(Il2CppObject* a, Il2CppObject* b);
 
 bool textureAssetSize(Il2CppObject* asset, int* width, int* height);
 std::string textureAssetName(Il2CppObject* asset);
