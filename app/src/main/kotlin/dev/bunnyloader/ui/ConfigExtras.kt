@@ -176,9 +176,9 @@ fun SavesCard(modifier: Modifier = Modifier) {
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelButton(tr("ExportWorld"), { if (!busy && worlds.isNotEmpty()) exporting = SaveFiles.Kind.WORLD }, Modifier.weight(1f),
-                    fill = if (worlds.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
+                    icon = R.drawable.ic_folder, fill = if (worlds.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
                 PixelButton(tr("ExportCharacter"), { if (!busy && players.isNotEmpty()) exporting = SaveFiles.Kind.PLAYER }, Modifier.weight(1f),
-                    fill = if (players.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
+                    icon = R.drawable.ic_folder, fill = if (players.isEmpty() || busy) Bl.Panel else Bl.Button, fontSize = Ts.Small)
             }
             if (busy) PixelText(tr("SaveWorking"), size = Ts.Small, color = Bl.PressedText)
         }
