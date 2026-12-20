@@ -4,6 +4,8 @@ import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.Author
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.mods.RemoteDownload
+import dev.bunnyloader.mods.RemoteMod
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -148,6 +150,20 @@ class PackageFiltersTest {
         assertEquals(listOf("a", "c", "b"),
             sortExplore(packages, ExploreSort.POPULAR, mapOf("c" to 5L, "a" to 9L)).map { it.uid })
         assertEquals(listOf("a", "b", "c"), sortExplore(packages, ExploreSort.POPULAR, emptyMap()).map { it.uid })
+    }
+
+    @Test fun exploreSortsByNewestWithMissingDateLast() {
+        fun dated(uid: String, name: String, publishedAt: String?) = mod(uid, name, 1).copy(
+            remote = RemoteMod(uid, download = RemoteDownload("", ""), publishedAt = publishedAt))
+        val entries = listOf(
+            dated("old", "Beta", "2026-11-16T00:00:00Z"),
+            dated("none", "Alfa", null),
+            dated("new", "Zulu", "2026-12-18T00:00:00Z"),
+            dated("same", "Alfa", "2026-12-18T00:00:00Z"),
+            dated("bad", "Beta", "not-a-date"),
+        )
+        assertEquals(listOf("same", "new", "old", "none", "bad"),
+            sortExplore(entries, ExploreSort.NEWEST, emptyMap()).map { it.uid })
     }
 
     @Test fun exploreSortsByNameAndSize() {
