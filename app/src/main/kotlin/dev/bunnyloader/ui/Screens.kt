@@ -372,10 +372,6 @@ private fun SourceTab(text: String, selected: Boolean, modifier: Modifier, onCli
 
 @Composable
 private fun ImportDialogs(shell: Shell) {
-    shell.importProgress?.let { ImportProgressDialog(it) }
-    shell.pendingUpdate?.let { pkg ->
-        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
-    }
     shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell::answerSubpacks) }
 }
 

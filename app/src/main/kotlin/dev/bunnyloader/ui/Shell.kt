@@ -593,6 +593,8 @@ class Shell(context: Context) {
     internal fun importSteamListing(item: dev.bunnyloader.mods.SteamWorkshop.Listing) {
         if (importBusy) return
         steamMessage = null
+        importTitle = item.title
+        importIcon = null
         importSteam(item.id) { result ->
             steamMessage = result.fold(
                 onSuccess = { tr("SteamImported", item.title) },
@@ -637,9 +639,35 @@ class Shell(context: Context) {
                     zip.delete()
                 }
             }
-            staged.fold(
-                onSuccess = { pkg ->
-                    if (pkg.installed != null) {
+            handleStaged(staged, onResult)
+        }
+    }
+
+    private fun progressReporter(): (Float) -> Unit {
+        var shown = -1
+        return { p ->
+            val pct = (p * 100).toInt()
+            if (pct != shown) {
+                shown = pct
+                scope.launch { if (importProgress != null) importProgress = p }
+            }
+        }
+    }
+
+    private fun handleStaged(
+        staged: Result<ModRepository.StagedPackage>,
+        onResult: (Result<List<ModManifest>>) -> Unit,
+    ) {
+        staged.fold(
+            onSuccess = { pkg ->
+                when {
+                    pkg.choices.isNotEmpty() -> {
+                        importMinimized = false
+                        importProgress = null
+                        pendingResult = onResult
+                        pendingSubpacks = pkg
+                    }
+                    pkg.installed != null -> {
                         importMinimized = false
                         importProgress = null
                         pendingResult = onResult
