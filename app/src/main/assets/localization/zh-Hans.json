@@ -396,6 +396,7 @@
   "FeaturedPosition": "精选 %1$s / %2$s",
   "SortLabel": "排序：",
   "SortMostDownloaded": "下载最多",
+  "SortNewest": "最新",
   "SortSmallest": "最小",
   "SortLargest": "最大",
   "SortAZ": "A-Z",

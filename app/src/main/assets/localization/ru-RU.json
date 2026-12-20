@@ -396,6 +396,7 @@
   "FeaturedPosition": "Рекомендация %1$s из %2$s",
   "SortLabel": "Сортировка:",
   "SortMostDownloaded": "Популярные",
+  "SortNewest": "Сначала новые",
   "SortSmallest": "Самые лёгкие",
   "SortLargest": "Самые тяжёлые",
   "SortAZ": "А-Я",
