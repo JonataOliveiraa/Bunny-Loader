@@ -49,7 +49,7 @@ internal fun searchPackages(
         ?: PackageSearchIndex(packages, language))
     val wantedCategory = category?.let(::searchText)
     return packages.filter {
-        (type == null || it.manifest.packType == type) &&
+        (type == null || type in it.manifest.packTypes) &&
             (wantedCategory == null || searchText(it.manifest.category) == wantedCategory) &&
             (search == null || search.matches(it.uid, terms))
     }
