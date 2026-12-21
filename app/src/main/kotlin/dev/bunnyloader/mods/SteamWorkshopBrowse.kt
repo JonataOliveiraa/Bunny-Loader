@@ -2,38 +2,47 @@ package dev.bunnyloader.mods
 
 import java.net.HttpURLConnection
 import java.net.URLEncoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 internal object SteamWorkshopBrowse {
-    private val EXCLUDED_BROWSE_TAGS = listOf(
+    private val WORLD_TAGS = listOf(
         "Adventure Worlds", "All Items Worlds", "Challenge Worlds",
         "Classic Worlds", "Corruption Worlds", "Crimson Worlds",
-        "Expert Worlds", "Journey Worlds", "Large Worlds", "Master Worlds",
-        "Medium Worlds", "Other Worlds", "Small Worlds",
+        "Expert Worlds", "Golf Worlds", "Journey Worlds", "Large Worlds",
+        "Master Worlds", "Medium Worlds", "Other Worlds", "Small Worlds",
+        "Starter Worlds",
     )
 
-    fun browse(query: String, page: Int): List<SteamWorkshop.Listing> {
-        val safePage = page.coerceIn(1, 1000)
-        val search = query.trim().take(80)
+    internal data class Results(val ids: List<String>, val total: Int?, val last: Boolean)
+
+    internal fun browseUrl(search: SteamWorkshop.Search, page: Int): String {
+        val text = search.text.trim().take(80)
+        // w/ text, the default order is relevance
+        val sort = if (text.isNotEmpty() && search.sort == SteamWorkshop.Sort.TREND) "textsearch"
+                   else search.sort.steamName
         val params = mutableListOf(
             "appid" to SteamWorkshop.TERRARIA_APP_ID.toString(),
             "section" to "readytouseitems",
-            "p" to safePage.toString(),
+            "p" to page.coerceIn(1, 1000).toString(),
+            "browsesort" to sort,
+            "actualsort" to sort,
         )
-        if (search.isEmpty()) {
-            params += "browsesort" to "trend"
-            params += "actualsort" to "trend"
-            params += "days" to "7"
-        } else {
-            params += "searchtext" to search
-            params += "browsesort" to "textsearch"
-            params += "actualsort" to "textsearch"
-        }
-        for (tag in EXCLUDED_BROWSE_TAGS) params += "excludedtags[]" to tag
-        val url = "https://steamcommunity.com/workshop/browse/?" +
+        if (sort == "trend") params += "days" to "7"
+        if (text.isNotEmpty()) params += "searchtext" to text
+        for (tag in search.tags) params += "requiredtags[]" to tag.steamName
+        for (tag in WORLD_TAGS) params += "excludedtags[]" to tag
+        return "https://steamcommunity.com/workshop/browse/?" +
             params.joinToString("&") {
                 URLEncoder.encode(it.first, "UTF-8") + "=" + URLEncoder.encode(it.second, "UTF-8")
             }
+    }
+
+    fun browse(search: SteamWorkshop.Search, page: Int): SteamWorkshop.Page {
+        val url = browseUrl(search, page)
         val conn = SteamWorkshopSupport.connect(url)
         val html = try {
             conn.setRequestProperty("Accept", "text/html")
@@ -46,10 +55,33 @@ internal object SteamWorkshopBrowse {
         } finally {
             conn.disconnect()
         }
-        val ids = parseBrowseIds(html)
-        if (ids.isEmpty()) return emptyList()
-        return fetchListings(ids)
+        val results = parseResults(html)
+            ?: parseBrowseIds(html).let { Results(it, null, it.isEmpty()) }
+        val items = if (results.ids.isEmpty()) emptyList() else fetchListings(results.ids)
+        return SteamWorkshop.Page(items, results.total, results.last)
     }
+
+    // exact list from the page's JSON; links alone also match items cited in descriptions
+    internal fun parseResults(html: String): Results? = runCatching {
+        val open = html.indexOf('>', html.indexOf("id=\"valve-ssr-data\"").also { require(it >= 0) })
+        val data = SteamWorkshopSupport.json
+            .parseToJsonElement(html.substring(open + 1, html.indexOf("</script>", open))).jsonObject
+        val queries = SteamWorkshopSupport.json
+            .parseToJsonElement(data.getValue("renderContext").jsonObject.getValue("queryData").jsonPrimitive.content)
+            .jsonObject.getValue("queries").jsonArray
+        val found = queries.first {
+            SteamWorkshopSupport.stringOf((it.jsonObject["queryKey"] as? JsonArray)?.firstOrNull()) == "workshop_browse"
+        }.jsonObject.getValue("state").jsonObject.getValue("data").jsonObject
+        val ids = found.getValue("results").jsonArray.mapNotNull {
+            runCatching { SteamWorkshopIds.checked(SteamWorkshopSupport.stringOf(it.jsonObject["publishedfileid"])) }
+                .getOrNull()
+        }.distinct()
+        Results(
+            ids = ids,
+            total = SteamWorkshopSupport.longOf(found["total_count"]).toInt().coerceAtLeast(0),
+            last = SteamWorkshopSupport.longOf(found["current_page"]) >= SteamWorkshopSupport.longOf(found["total_pages"]),
+        )
+    }.getOrNull()
 
     internal fun parseBrowseIds(html: String): List<String> {
         val out = LinkedHashSet<String>()
@@ -71,7 +103,7 @@ internal object SteamWorkshopBrowse {
 
     internal fun parseListings(text: String, requested: Set<String>): List<SteamWorkshop.Listing> {
         val response = SteamWorkshopSupport.responseObject(text) ?: return emptyList()
-        val details = response["publishedfiledetails"] as? kotlinx.serialization.json.JsonArray
+        val details = response["publishedfiledetails"] as? JsonArray
             ?: return emptyList()
         val byId = LinkedHashMap<String, SteamWorkshop.Listing>()
         for (element in details) {
@@ -80,7 +112,7 @@ internal object SteamWorkshopBrowse {
             if (id !in requested || SteamWorkshopSupport.invalidReason(detail) != null) continue
             val size = SteamWorkshopSupport.longOf(detail["file_size"])
             if (size <= 0 || size > SteamWorkshop.MAX_DOWNLOAD_BYTES) continue
-            val tags = (detail["tags"] as? kotlinx.serialization.json.JsonArray)
+            val tags = (detail["tags"] as? JsonArray)
                 ?.mapNotNull { tag -> (tag as? JsonObject)?.let { SteamWorkshopSupport.stringOf(it["tag"]) } }
                 ?.filter { it.isNotBlank() }?.take(12).orEmpty()
             if (tags.any { it.endsWith(" Worlds", ignoreCase = true) }) continue

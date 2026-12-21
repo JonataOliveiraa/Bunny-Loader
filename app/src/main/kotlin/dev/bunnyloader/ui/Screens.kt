@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,8 @@ import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.mods.SteamTag
+import dev.bunnyloader.mods.SteamWorkshop
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.formatCount
 import dev.bunnyloader.mods.formatSize
@@ -299,22 +302,25 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        SearchField(query, { query = it }, Modifier.padding(horizontal = EdgePad, vertical = 10.dp))
         Row(
-            Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             SourceTab(tr("Explore"), !steamSource, Modifier.weight(1f)) { steamSource = false }
             SourceTab(tr("SteamWorkshop"), steamSource, Modifier.weight(1f)) { steamSource = true }
         }
+        SearchField(
+            query, { query = it }, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp),
+            placeholder = tr(if (steamSource) "SteamSearchPlaceholder" else "SearchPlaceholder"),
+        )
         if (steamSource) {
-            SteamExplore(shell, query, Modifier.weight(1f))
+            SteamExplore(shell, query, { query = it }, Modifier.weight(1f))
             return@Column
         }
         PackTypeTabs(type, counts, { type = it }, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
         FilterResultLine(list.size, query.isNotBlank(),
             { query = "" }, Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
-            SortButton(sort) { sort = it; prefs.exploreSort = it.name }
+            SortButton(sort, ExploreSort.entries, { it.label }) { sort = it; prefs.exploreSort = it.name }
         }
         RemoteStatusLine(shell, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
 
@@ -363,10 +369,23 @@ private fun SourceTab(text: String, selected: Boolean, modifier: Modifier, onCli
     Box(
         modifier.pixelPanel(fill = if (selected) Bl.TitleFill else Bl.Select, raised = selected)
             .pixelClickable { onClick() }
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         PixelText(text, size = Ts.Small, color = if (selected) Bl.PressedText else Bl.TextDim, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Unit, modifier: Modifier) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = EdgePad),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SourceTab(tr("FilterAll"), selected.isEmpty(), Modifier) { onToggle(null) }
+        for (tag in SteamTag.entries) {
+            SourceTab(tr(tag.label), tag in selected, Modifier) { onToggle(tag) }
+        }
     }
 }
 
@@ -376,14 +395,16 @@ private fun ImportDialogs(shell: Shell) {
 }
 
 @Composable
-private fun SteamExplore(shell: Shell, query: String, modifier: Modifier = Modifier) {
+private fun SteamExplore(
+    shell: Shell, query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier,
+) {
     val state = shell.steamListState
     ImportDialogs(shell)
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, shell.steamTags, shell.steamSort) {
         delay(450)
-        shell.loadSteam(query, reset = true)
-        state.scrollToItem(0)
+        // same search on return: keep the scroll
+        if (shell.loadSteam(query, reset = true)) state.scrollToItem(0)
     }
     LaunchedEffect(state, shell.steamItems.size, shell.steamLoading, shell.steamEnd) {
         snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -394,10 +415,14 @@ private fun SteamExplore(shell: Shell, query: String, modifier: Modifier = Modif
             }
     }
     Column(modifier.fillMaxWidth()) {
-        PixelText(
-            tr("SteamWorkshopHint"), size = Ts.Small, color = Bl.TextDim,
-            modifier = Modifier.padding(horizontal = EdgePad, vertical = 4.dp),
-        )
+        SteamTagFilter(shell.steamTags, shell::toggleSteamTag, Modifier.padding(bottom = 8.dp))
+        FilterResultLine(shell.steamTotal, query.isNotBlank() || shell.steamTags.isNotEmpty(),
+            { onQuery(""); shell.toggleSteamTag(null) },
+            Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
+            SortButton(shell.steamSort, SteamWorkshop.Sort.entries, {
+                tr(if (it == SteamWorkshop.Sort.TREND && query.isNotBlank()) "SortRelevance" else it.label)
+            }) { shell.steamSort = it }
+        }
         shell.steamMessage?.let {
             PixelText(it, size = Ts.Small, color = Bl.PressedText,
                 modifier = Modifier.padding(horizontal = EdgePad, vertical = 4.dp))
@@ -444,7 +469,7 @@ private fun SteamExplore(shell: Shell, query: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun SteamRow(item: dev.bunnyloader.mods.SteamWorkshop.Listing, shell: Shell) {
+private fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
     val preview by produceState(shell.steamPreview(item), item.id) {
         if (value == null) value = shell.loadSteamPreview(item)
     }
@@ -469,7 +494,8 @@ private fun SteamRow(item: dev.bunnyloader.mods.SteamWorkshop.Listing, shell: Sh
                     PixelText(item.title, size = Ts.Item, color = Bl.Text,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (item.tags.isNotEmpty()) {
-                        PixelText(item.tags.take(3).joinToString(" · "), size = Ts.Small,
+                        PixelText(item.tags.map { tag -> SteamTag.of(tag)?.let { tr(it.label) } ?: tag }
+                            .joinToString(" · "), size = Ts.Small,
                             color = Bl.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp))
                     }
@@ -480,7 +506,6 @@ private fun SteamRow(item: dev.bunnyloader.mods.SteamWorkshop.Listing, shell: Sh
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PixelTag(tr("TexturesFonts"))
                 PixelText(formatSize(item.fileSize), size = Ts.Small, color = Bl.TextFaint,
                     maxLines = 1)
                 if (item.subscriptions > 0) DownloadCount(item.subscriptions)
@@ -876,12 +901,12 @@ private fun rememberPackageSearchIndex(packages: List<Catalog.Entry>): PackageSe
 
 @Composable
 private fun FilterResultLine(
-    count: Int, active: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier,
+    count: Int?, active: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PixelText(tr(if (count == 1) "PackageCountOne" else "PackageCountOther", count), size = Ts.Small,
-            color = Bl.TextFaint, modifier = Modifier.weight(1f))
+        PixelText(count?.let { tr(if (it == 1) "PackageCountOne" else "PackageCountOther", it) }.orEmpty(),
+            size = Ts.Small, color = Bl.TextFaint, modifier = Modifier.weight(1f))
         if (active) {
             Box(Modifier.pixelClickable(onReset).padding(horizontal = 8.dp, vertical = 4.dp)) {
                 PixelText(tr("ClearSearch"), size = Ts.Small, color = Bl.PressedText)
@@ -892,7 +917,7 @@ private fun FilterResultLine(
 }
 
 @Composable
-private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
+private fun <T> SortButton(sort: T, options: List<T>, label: @Composable (T) -> String, onSort: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var height by remember { mutableIntStateOf(0) }
     Box {
@@ -905,7 +930,7 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             PixelText(tr("SortLabel"), size = Ts.Small, color = Bl.TextFaint)
-            PixelText(sort.label, size = Ts.Small, color = Bl.PressedText)
+            PixelText(label(sort), size = Ts.Small, color = Bl.PressedText)
             PixelIcon(R.drawable.ic_seta_dir, 14.dp, Modifier.rotate(if (open) -90f else 90f))
         }
         if (open) {
@@ -920,7 +945,7 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
                         .pixelPanel(corner = PixelCorner.LARGE).padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    for (option in ExploreSort.entries) {
+                    for (option in options) {
                         val on = option == sort
                         Box(
                             Modifier.fillMaxWidth()
@@ -928,7 +953,7 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
                                 .pixelClickable { onSort(option); open = false }
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
                         ) {
-                            PixelText(option.label, size = Ts.Body, color = if (on) Bl.PressedText else Bl.Text)
+                            PixelText(label(option), size = Ts.Body, color = if (on) Bl.PressedText else Bl.Text)
                         }
                     }
                 }

@@ -518,7 +518,12 @@ class Shell(context: Context) {
         private set
     var steamMessage by mutableStateOf<String?>(null)
         private set
-    private var steamQuery: String? = null
+    var steamTotal by mutableStateOf<Int?>(null)
+        private set
+    internal var steamTags by mutableStateOf(emptySet<dev.bunnyloader.mods.SteamTag>())
+        private set
+    internal var steamSort by mutableStateOf(dev.bunnyloader.mods.SteamWorkshop.Sort.TREND)
+    private var steamSearch: dev.bunnyloader.mods.SteamWorkshop.Search? = null
     private var steamPage = 0
     private var steamGeneration = 0
     private val steamPreviewCache = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(24, 0.75f, true) {
@@ -527,44 +532,58 @@ class Shell(context: Context) {
         ): Boolean = size > 24
     }
 
-    fun loadSteam(query: String, reset: Boolean = false) {
-        val normalized = query.trim().take(80)
-        if (steamLoading) return
+    // reads the state on tap: two quick taps must not undo each other. null = all
+    internal fun toggleSteamTag(tag: dev.bunnyloader.mods.SteamTag?) {
+        steamTags = when (tag) {
+            null -> emptySet()
+            in steamTags -> steamTags - tag
+            else -> steamTags + tag
+        }
+    }
+
+    fun loadSteam(query: String, reset: Boolean = false): Boolean {
+        val search = dev.bunnyloader.mods.SteamWorkshop.Search(query.trim().take(80), steamTags, steamSort)
+        val changed = steamSearch != search
+        // new search wins over a running one (generation drops the old reply)
+        if (steamLoading && !(reset && changed)) return false
         // Sem guarda de "já tem itens": ela impedia a página 2; sem reset = paginação.
-        if (!reset && steamQuery != null && steamQuery != normalized) return
+        if (!reset && steamSearch != null && changed) return false
         // Mesma busca ao voltar não recarrega; reset é busca nova ou TryAgain vazio/erro.
-        if (reset && steamQuery == normalized && steamItems.isNotEmpty() &&
+        if (reset && !changed && steamItems.isNotEmpty() &&
             steamError == null
-        ) return
-        if (reset || steamQuery != normalized) {
-            steamQuery = normalized
+        ) return false
+        if (reset || changed) {
+            steamSearch = search
             steamPage = 0
             steamItems = emptyList()
+            steamTotal = null
             steamEnd = false
             steamGeneration++
         }
-        if (steamEnd) return
+        if (steamEnd) return false
         val generation = steamGeneration
         val nextPage = steamPage + 1
         steamLoading = true
         steamError = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { dev.bunnyloader.mods.SteamWorkshop.browse(normalized, nextPage) }
+                runCatching { dev.bunnyloader.mods.SteamWorkshop.browse(search, nextPage) }
             }
             if (generation != steamGeneration) return@launch
             steamLoading = false
             result.onSuccess { found ->
                 steamPage = nextPage
                 val known = steamItems.mapTo(HashSet()) { it.id }
-                val fresh = found.filter { it.id !in known }
+                val fresh = found.items.filter { it.id !in known }
                 steamItems = steamItems + fresh
                 // Sem item novo, parar: senão a paginação entra em loop infinito.
-                steamEnd = found.isEmpty() || fresh.isEmpty()
+                steamEnd = found.last || (found.total == null && fresh.isEmpty())
+                steamTotal = found.total
             }.onFailure {
                 steamError = networkMessage(it)
             }
         }
+        return true
     }
 
     internal fun steamPreview(item: dev.bunnyloader.mods.SteamWorkshop.Listing): androidx.compose.ui.graphics.ImageBitmap? =
