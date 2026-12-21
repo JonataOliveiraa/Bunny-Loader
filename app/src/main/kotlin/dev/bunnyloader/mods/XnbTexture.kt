@@ -1,0 +1,112 @@
+package dev.bunnyloader.mods
+
+internal class XnbTexture(val width: Int, val height: Int, private val rgba: ByteArray) {
+    // XNB is premultiplied, PNG is not
+    fun argb(x: Int, y: Int): Int {
+        val o = (y * width + x) * 4
+        val a = rgba[o + 3].toInt() and 0xFF
+        if (a == 0) return 0
+        return (a shl 24) or (channel(o, a) shl 16) or (channel(o + 1, a) shl 8) or channel(o + 2, a)
+    }
+
+    private fun channel(at: Int, a: Int) = minOf(255, ((rgba[at].toInt() and 0xFF) * 255 + a / 2) / a)
+
+    companion object {
+        fun read(r: XnbReader): XnbTexture {
+            val format = r.i32()
+            val width = r.i32()
+            val height = r.i32()
+            val mips = r.i32()
+            require(width in 1..8192 && height in 1..8192) { "bad texture size ${width}x$height" }
+            val pixels = r.take(r.i32())
+            repeat(mips - 1) { r.take(r.i32()) }
+            return XnbTexture(width, height, decode(pixels, width, height, format))
+        }
+
+        private fun decode(data: ByteArray, width: Int, height: Int, format: Int): ByteArray = when (format) {
+            0 -> {
+                require(data.size >= width * height * 4) { "truncated texture" }
+                data.copyOf(width * height * 4)
+            }
+            4, 5, 6 -> decodeDxt(data, width, height, format)
+            else -> throw IllegalArgumentException("texture format $format not supported")
+        }
+
+        private fun decodeDxt(data: ByteArray, width: Int, height: Int, format: Int): ByteArray {
+            val blockSize = if (format == 4) 8 else 16
+            val bw = (width + 3) / 4
+            val bh = (height + 3) / 4
+            require(data.size >= bw * bh * blockSize) { "truncated texture" }
+            val out = ByteArray(width * height * 4)
+            val palette = Array(4) { IntArray(4) }
+            val alpha = IntArray(16)
+            for (by in 0 until bh) for (bx in 0 until bw) {
+                val base = (by * bw + bx) * blockSize
+                val color = base + blockSize - 8
+                val c0 = u16(data, color)
+                val c1 = u16(data, color + 2)
+                rgb565(c0, palette[0])
+                rgb565(c1, palette[1])
+                val punch = format == 4 && c0 <= c1
+                for (k in 0..2) {
+                    if (punch) {
+                        palette[2][k] = (palette[0][k] + palette[1][k]) / 2
+                        palette[3][k] = 0
+                    } else {
+                        palette[2][k] = (2 * palette[0][k] + palette[1][k]) / 3
+                        palette[3][k] = (palette[0][k] + 2 * palette[1][k]) / 3
+                    }
+                }
+                val bits = u32(data, color + 4)
+                when (format) {
+                    4 -> for (i in 0 until 16) alpha[i] = if (punch && ((bits ushr (2 * i)) and 3L) == 3L) 0 else 255
+                    5 -> for (i in 0 until 16) alpha[i] = ((data[base + i / 2].toInt() ushr (4 * (i % 2))) and 15) * 17
+                    else -> dxt5Alpha(data, base, alpha)
+                }
+                for (i in 0 until 16) {
+                    val x = bx * 4 + i % 4
+                    val y = by * 4 + i / 4
+                    if (x >= width || y >= height) continue
+                    val p = palette[((bits ushr (2 * i)) and 3L).toInt()]
+                    val o = (y * width + x) * 4
+                    out[o] = p[0].toByte()
+                    out[o + 1] = p[1].toByte()
+                    out[o + 2] = p[2].toByte()
+                    out[o + 3] = alpha[i].toByte()
+                }
+            }
+            return out
+        }
+
+        private fun dxt5Alpha(data: ByteArray, base: Int, alpha: IntArray) {
+            val a0 = data[base].toInt() and 0xFF
+            val a1 = data[base + 1].toInt() and 0xFF
+            val table = IntArray(8)
+            table[0] = a0
+            table[1] = a1
+            if (a0 > a1) {
+                for (i in 1..6) table[i + 1] = ((7 - i) * a0 + i * a1) / 7
+            } else {
+                for (i in 1..4) table[i + 1] = ((5 - i) * a0 + i * a1) / 5
+                table[6] = 0
+                table[7] = 255
+            }
+            var bits = 0L
+            for (i in 0 until 6) bits = bits or ((data[base + 2 + i].toLong() and 0xFF) shl (8 * i))
+            for (i in 0 until 16) alpha[i] = table[((bits ushr (3 * i)) and 7L).toInt()]
+        }
+
+        private fun rgb565(c: Int, out: IntArray) {
+            val r = (c shr 11) and 31
+            val g = (c shr 5) and 63
+            val b = c and 31
+            out[0] = (r shl 3) or (r shr 2)
+            out[1] = (g shl 2) or (g shr 4)
+            out[2] = (b shl 3) or (b shr 2)
+        }
+
+        private fun u16(d: ByteArray, i: Int) = (d[i].toInt() and 0xFF) or ((d[i + 1].toInt() and 0xFF) shl 8)
+
+        private fun u32(d: ByteArray, i: Int): Long = (u16(d, i).toLong()) or (u16(d, i + 2).toLong() shl 16)
+    }
+}

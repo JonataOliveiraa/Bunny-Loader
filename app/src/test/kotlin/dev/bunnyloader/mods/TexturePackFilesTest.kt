@@ -239,4 +239,77 @@ Second line","Version":{"major":1,"minor":12}}""")
         assertFalse(ResourcePackIcon.installSteamIcon(dir, byteArrayOf(1, 2, 3)))
         assertFalse(File(dir, "icon.png").exists())
     }
+
+    private fun textureXnb(
+        format: Int, width: Int, height: Int, pixels: ByteArray, reader: String = "Texture2DReader",
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        fun i32(v: Int) { repeat(4) { out.write(v shr (it * 8)) } }
+        out.write("XNBw".toByteArray()); out.write(5); out.write(0); i32(0)
+        val name = "Microsoft.Xna.Framework.Content.$reader"
+        out.write(1); out.write(name.length); out.write(name.toByteArray()); i32(0)
+        out.write(0); out.write(1)
+        i32(format); i32(width); i32(height); i32(1); i32(pixels.size); out.write(pixels)
+        val bytes = out.toByteArray()
+        repeat(4) { bytes[6 + it] = (bytes.size shr (it * 8)).toByte() }
+        return bytes
+    }
+
+    private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+
+    @Test fun readsXnbTextureWithStraightAlpha() {
+        val t = XnbTextureConverter.read(textureXnb(0, 3, 1, bytes(
+            255, 0, 0, 255, 64, 32, 0, 128, 9, 9, 9, 0,
+        )))
+        assertEquals(3, t.width)
+        assertEquals(0xFFFF0000.toInt(), t.argb(0, 0))
+        assertEquals(0x80804000.toInt(), t.argb(1, 0))
+        assertEquals(0, t.argb(2, 0))
+    }
+
+    @Test fun readsDxt1XnbTexture() {
+        // red and blue ends, first row uses indexes 0 1 2 3
+        val t = XnbTextureConverter.read(textureXnb(4, 4, 4, bytes(0x00, 0xF8, 0x1F, 0x00, 0xE4, 0, 0, 0)))
+        assertEquals(
+            listOf(0xFFFF0000, 0xFF0000FF, 0xFFAA0055, 0xFF5500AA).map { it.toInt() },
+            (0..3).map { t.argb(it, 0) },
+        )
+        assertEquals(0xFFFF0000.toInt(), t.argb(3, 3))
+    }
+
+    @Test fun refusesXnbThatIsNotATexture() {
+        assertThrows(IllegalArgumentException::class.java) {
+            XnbTextureConverter.read(textureXnb(0, 1, 1, ByteArray(4), reader = "SoundEffectReader"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            XnbTextureConverter.read(textureXnb(0, 2, 2, ByteArray(4)))
+        }
+    }
+
+    @Test fun pngWinsOverXnbWithTheSameName() = temporary { dir ->
+        File(dir, "Content/Images").mkdirs()
+        File(dir, "Content/Images/Item_1.png").writeBytes(byteArrayOf(7))
+        File(dir, "Content/Images/Item_1.xnb").writeBytes(textureXnb(0, 1, 1, ByteArray(4)))
+        File(dir, "pack.json").writeText("{\"Name\":\"Os dois\"}")
+        assertEquals("texture", ResourcePackConvert.convertPcPack(dir)!!.type)
+        assertArrayEquals(byteArrayOf(7), File(dir, "Images/Item_1.png").readBytes())
+        assertFalse(File(dir, "Images/Item_1.xnb").exists())
+    }
+
+    @Test fun brokenXnbTextureExplainsWhyUnlessTheRestInstalls() = temporary { dir ->
+        val only = File(dir, "only/Content/Images").apply { mkdirs() }
+        File(only, "Item_1.xnb").writeBytes(byteArrayOf(1, 2, 3))
+        File(dir, "only/pack.json").writeText("{\"Name\":\"Quebrado\"}")
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ResourcePackConvert.convertPcPack(File(dir, "only"))
+        }
+        assertTrue(error.message, "Item_1.xnb: not an XNB file" in error.message!!)
+
+        File(dir, "mixed/Content/Images").mkdirs()
+        File(dir, "mixed/Content/Images/Item_1.xnb").writeBytes(byteArrayOf(1, 2, 3))
+        File(dir, "mixed/Content/Music").mkdirs()
+        File(dir, "mixed/Content/Music/Music_1.ogg").writeBytes(byteArrayOf(1))
+        File(dir, "mixed/pack.json").writeText("{\"Name\":\"Misto\"}")
+        assertEquals("sound", ResourcePackConvert.convertPcPack(File(dir, "mixed"))!!.type)
+    }
 }

@@ -16,7 +16,7 @@ internal object ResourcePackNormalize {
         require(code == null) {
             "resource pack contém código (${code?.relativeTo(root)?.path}); download da Steam só instala textura/fonte/som"
         }
-        normalizeKind(root, "Images", setOf("png"))
+        normalizeKind(root, "Images", setOf("png", "xnb"))
         normalizeKind(root, "Fonts", setOf("xnb", "json"))
         normalizeKind(root, "Sounds", ResourcePackLayout.SOUND_EXTENSIONS + "xnb")
         normalizeKind(root, "Music", ResourcePackLayout.SOUND_EXTENSIONS + "xnb")
@@ -41,7 +41,7 @@ internal object ResourcePackNormalize {
         }
         if (sources.isEmpty() && !hasKind(target, extensions)) {
             val looseExt = when (kind) {
-                "Images" -> extensions
+                "Images" -> setOf("png")
                 "Fonts" -> setOf("xnb")
                 "Sounds" -> extensions
                 else -> emptySet()
