@@ -61,6 +61,7 @@
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
 #include "il2cpp/Signature.h"
+#include "menu/CheatButton.h"
 #include "menu/ModMenu.h"
 #include "mods/ModLoader.h"
 #include "dotnet/Console.h"
@@ -264,6 +265,7 @@ struct NativeApi {
     void (*spriteMatrixDrop)(void* batch);
     int32_t* (*spriteMatrixPending)();
     int32_t (*soundPackInfo)(char* out, int32_t size);
+    int32_t (*showMenuButton)(int32_t visible);
 };
 
 struct Extra {
@@ -1368,6 +1370,7 @@ const NativeApi kNativeApi{
     graphics::spriteMatrixDrop,
     graphics::spriteMatrixPending,
     nativeSoundPackInfo,
+    [](int32_t visible) -> int32_t { return ui::showCheatButton(visible != 0) ? 1 : 0; },
 };
 
 }
