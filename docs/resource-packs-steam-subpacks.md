@@ -51,7 +51,9 @@ mundos são excluídos por tag. A lista sai do JSON da página
 (`valve-ssr-data`); se o formato mudar, o app volta a ler os links.
 Só entram itens públicos do Terraria; a importação valida o
 conteúdo antes de instalar. Texturas, fontes, sons e música são
-aceitos; código é recusado. Estruturas variantes de pasta são
+aceitos; código é recusado. Texturas `.xnb` em `Content/Images` (Color,
+DXT1, DXT3, DXT5) viram PNG na importação, sem alfa pré-multiplicado;
+se houver PNG com o mesmo nome, vale o PNG. Estruturas variantes de pasta são
 normalizadas e vários `pack.json` viram escolha de subpacks.
 
 ## Identidade dos subpacks

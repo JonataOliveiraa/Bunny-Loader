@@ -19,11 +19,11 @@ internal object ResourcePackConvert {
         val name = ResourcePackJson.text(pc, "Name")
         val author = ResourcePackJson.text(pc, "Author")
         require(name.isNotBlank()) { "pack.json sem Name" }
-        val images = ResourcePackLayout.hasImages(root)
+        val images = convertPcTextures(root)
         val fonts = convertPcFonts(root)
         val sounds = convertPcSounds(root, images || fonts)
         require(images || fonts || sounds) {
-            "resource pack sem PNGs em Content/Images, fontes em Content/Fonts " +
+            "resource pack sem texturas em Content/Images, fontes em Content/Fonts " +
                 "nem sons em Content/Sounds ou Content/Music"
         }
         val (major, minor) = ResourcePackJson.version(pc)
@@ -71,6 +71,14 @@ internal object ResourcePackConvert {
     }
 
 
+    private fun convertPcTextures(root: File): Boolean = convertPcKind(
+        listOfNotNull(ResourcePackLayout.images(root)), XnbTextureConverter::convertFolder,
+        "texture", "texturas", {
+            !ResourcePackLayout.hasImages(root) && ResourcePackLayout.fonts(root) == null &&
+                ResourcePackLayout.sounds(root) == null && ResourcePackLayout.music(root) == null
+        },
+    ) { ResourcePackLayout.hasImages(root) }
+
     private fun convertPcFonts(root: File): Boolean = convertPcKind(
         listOfNotNull(ResourcePackLayout.fonts(root)), XnbFontConverter::convertFolder,
         "font", "fontes", { !ResourcePackLayout.hasImages(root) },
@@ -98,7 +106,8 @@ internal object ResourcePackConvert {
             converted += done
             failures += failed
         }
-        failures.forEach { Log.w(ResourcePackLayout.TAG, "resource pack $logKind: $it") }
+        // no Log in unit tests
+        runCatching { failures.forEach { Log.w(ResourcePackLayout.TAG, "resource pack $logKind: $it") } }
         if (converted == 0 && failures.isNotEmpty() && blocked()) {
             throw IllegalArgumentException(
                 "$errorKind do resource pack não converteram: ${failures.joinToString("; ")}",
