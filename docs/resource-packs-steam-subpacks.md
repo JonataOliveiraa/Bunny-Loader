@@ -43,8 +43,13 @@ Quando o item não tem `file_url`, o download usa SteamPipe anônimo:
 login anônimo, chave do depot, manifest e chunks da CDN Steam, com
 SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário.
 
-A fonte **Oficina Steam** do Explorar tem busca por nome e paginação.
-A lista só mostra itens públicos do Terraria; a importação valida o
+A fonte **Oficina Steam** do Explorar tem busca por nome, filtro pelas
+tags oficiais da Steam para resource packs (várias marcadas = o pack tem
+todas), ordenação, total de resultados e paginação. A busca, as tags e a
+ordem vão para a Steam (`searchtext`, `requiredtags[]`, `browsesort`);
+mundos são excluídos por tag. A lista sai do JSON da página
+(`valve-ssr-data`); se o formato mudar, o app volta a ler os links.
+Só entram itens públicos do Terraria; a importação valida o
 conteúdo antes de instalar. Texturas, fontes, sons e música são
 aceitos; código é recusado. Estruturas variantes de pasta são
 normalizadas e vários `pack.json` viram escolha de subpacks.

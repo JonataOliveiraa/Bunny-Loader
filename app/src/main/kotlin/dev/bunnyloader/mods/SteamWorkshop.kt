@@ -18,6 +18,20 @@ data class Listing(
     val tags: List<String>,
 )
 
+enum class Sort(val steamName: String, val label: String) {
+    TREND("trend", "SortTrending"),
+    POPULAR("totaluniquesubscribers", "SortMostDownloaded"),
+    NEWEST("mostrecent", "SortNewest"),
+}
+
+data class Search(
+    val text: String = "",
+    val tags: Set<SteamTag> = emptySet(),
+    val sort: Sort = Sort.TREND,
+)
+
+data class Page(val items: List<Listing>, val total: Int?, val last: Boolean)
+
 data class Item(
     val id: String,
     val title: String,
@@ -28,8 +42,8 @@ data class Item(
         val previewUrl: String = "",
 )
 
-    fun browse(query: String, page: Int): List<Listing> =
-        SteamWorkshopBrowse.browse(query, page)
+    fun browse(search: Search, page: Int): Page =
+        SteamWorkshopBrowse.browse(search, page)
 
     fun downloadPreview(url: String): ByteArray? =
         SteamWorkshopBrowse.downloadPreview(url)

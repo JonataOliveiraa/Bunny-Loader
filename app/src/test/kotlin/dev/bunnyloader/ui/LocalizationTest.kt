@@ -2,6 +2,8 @@ package dev.bunnyloader.ui
 
 import bunny.TranslationCatalog
 import dev.bunnyloader.game.Eligibility
+import dev.bunnyloader.mods.SteamTag
+import dev.bunnyloader.mods.SteamWorkshop
 import java.io.File
 import java.util.Locale
 import kotlinx.serialization.json.Json
@@ -67,6 +69,8 @@ class LocalizationTest {
             assertTrue("$status title", status.titleKey in english)
             assertTrue("$status message", status.messageKey in english)
         }
+        for (key in SteamTag.entries.map { it.label } + SteamWorkshop.Sort.entries.map { it.label } +
+            listOf("SortRelevance", "SteamSearchPlaceholder", "SearchPlaceholder")) assertTrue(key, key in english)
     }
 
     @Test fun everyTranslationPreservesPlaceholdersAndUnicode() {

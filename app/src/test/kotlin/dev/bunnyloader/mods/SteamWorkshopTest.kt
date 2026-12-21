@@ -107,4 +107,54 @@ class SteamWorkshopTest {
             SteamWorkshopBrowse.checkedPreviewUrl("https://steamusercontent.com.evil.example.com/x.jpg")
         }
     }
+
+    private fun page(data: String): String {
+        val queries = """{"queries":[
+            {"state":{"data":null},"queryKey":["AOWarningCookie"]},
+            {"state":{"data":$data},"queryKey":["workshop_browse",{"appid":105600},1]}
+        ]}"""
+        val root = """{"renderContext":{"queryData":${kotlinx.serialization.json.JsonPrimitive(queries)}}}"""
+        return """<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=999">cited</a>
+            <script type="application/json" id="valve-ssr-data" nonce="x">$root</script><script>1</script>"""
+    }
+
+    @Test fun readsTheExactResultListInsteadOfCitedLinks() {
+        val found = SteamWorkshopBrowse.parseResults(page(
+            """{"current_page":1,"total_pages":7,"total_count":206,
+                "results":[{"publishedfileid":"111"},{"publishedfileid":"222"},{"publishedfileid":"111"}]}""",
+        ))!!
+        assertEquals(listOf("111", "222"), found.ids)
+        assertEquals(206, found.total)
+        assertEquals(false, found.last)
+        assertTrue(SteamWorkshopBrowse.parseResults(page(
+            """{"current_page":7,"total_pages":7,"total_count":206,"results":[{"publishedfileid":"5"}]}""",
+        ))!!.last)
+    }
+
+    @Test fun emptySearchEndsTheListAndUnknownPageFallsBackToLinks() {
+        val empty = SteamWorkshopBrowse.parseResults(page(
+            """{"current_page":0,"total_pages":0,"total_count":0,"results":[]}""",
+        ))!!
+        assertEquals(emptyList<String>(), empty.ids)
+        assertEquals(0, empty.total)
+        assertTrue(empty.last)
+        assertEquals(null, SteamWorkshopBrowse.parseResults("<html>other layout</html>"))
+        assertEquals(null, SteamWorkshopBrowse.parseResults(page("null")))
+    }
+
+    @Test fun browseUrlCarriesTextTagsAndOrder() {
+        val plain = SteamWorkshopBrowse.browseUrl(SteamWorkshop.Search(), 1)
+        assertTrue(plain, "browsesort=trend&actualsort=trend&days=7" in plain)
+        assertTrue(plain, "searchtext" !in plain && "requiredtags" !in plain)
+        assertTrue(plain, "excludedtags%5B%5D=Golf+Worlds" in plain)
+
+        val filtered = SteamWorkshopBrowse.browseUrl(
+            SteamWorkshop.Search(" calamity & co ", setOf(SteamTag.MUSIC, SteamTag.FUN)), 3)
+        assertTrue(filtered, "p=3&browsesort=textsearch&actualsort=textsearch&searchtext=calamity+%26+co" in filtered)
+        assertTrue(filtered, "requiredtags%5B%5D=Music&requiredtags%5B%5D=Fun%2FSilly" in filtered)
+
+        val popular = SteamWorkshopBrowse.browseUrl(
+            SteamWorkshop.Search("ui", sort = SteamWorkshop.Sort.POPULAR), 1)
+        assertTrue(popular, "browsesort=totaluniquesubscribers" in popular && "searchtext=ui" in popular)
+    }
 }
