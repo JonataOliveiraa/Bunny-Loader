@@ -465,5 +465,17 @@
   "SteamTagOther": "Khác",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "ExportWorld": "Xuất thế giới",
+  "ExportCharacter": "Xuất nhân vật",
+  "ShareSave": "Chia sẻ ZIP",
+  "SaveExported": "Đã xuất bản lưu",
+  "SaveWorking": "Đang chuyển bản lưu…",
+  "SaveZipHint": "Bạn cũng có thể nhập ZIP. Tệp ZIP của nhân vật có cả bản đồ.",
+  "FromTerraria": "Nhập từ Terraria",
+  "TerrariaFolderHint": "Mở Terraria ở thanh bên, vào Players hoặc Worlds và chọn Dùng thư mục này. Lặp lại cho thư mục kia. Bản gốc được giữ nguyên.",
+  "TerrariaVersionHint": "Nếu không thấy Terraria, hãy mở trò chơi một lần. Bản lưu từ phiên bản mới hơn có thể không mở được.",
+  "TerrariaEmpty": "Không có bản lưu trong thư mục này.",
+  "TerrariaResult": "Đã chép %1$s · Đã có %2$s · Lỗi %3$s",
+  "TerrariaDisconnect": "Quên thư mục Terraria"
 }

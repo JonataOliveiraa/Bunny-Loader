@@ -465,5 +465,17 @@
   "SteamTagOther": "Другое",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "ExportWorld": "Экспорт мира",
+  "ExportCharacter": "Экспорт персонажа",
+  "ShareSave": "Поделиться ZIP",
+  "SaveExported": "Сохранение экспортировано",
+  "SaveWorking": "Перенос сохранения…",
+  "SaveZipHint": "Можно импортировать ZIP. Архив персонажа включает его карты.",
+  "FromTerraria": "Импорт из Terraria",
+  "TerrariaFolderHint": "Откройте Terraria в боковом меню, выберите Players или Worlds и нажмите «Использовать эту папку». Повторите для второй папки. Оригиналы сохранятся.",
+  "TerrariaVersionHint": "Если Terraria нет в списке, откройте игру один раз. Сохранения новых версий могут не загрузиться.",
+  "TerrariaEmpty": "В этой папке нет сохранений.",
+  "TerrariaResult": "Скопировано %1$s · Уже есть %2$s · Ошибок %3$s",
+  "TerrariaDisconnect": "Забыть папку Terraria"
 }

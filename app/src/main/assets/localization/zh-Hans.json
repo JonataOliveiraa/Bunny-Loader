@@ -465,5 +465,17 @@
   "SteamTagOther": "其他",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "ExportWorld": "导出世界",
+  "ExportCharacter": "导出角色",
+  "ShareSave": "分享 ZIP",
+  "SaveExported": "已导出存档",
+  "SaveWorking": "正在传输存档…",
+  "SaveZipHint": "也可导入 ZIP。导出的角色压缩包包含地图。",
+  "FromTerraria": "从 Terraria 导入",
+  "TerrariaFolderHint": "在侧栏打开 Terraria，进入 Players 或 Worlds，然后点按“使用此文件夹”。对另一个文件夹重复此操作。原文件将保留。",
+  "TerrariaVersionHint": "如果找不到 Terraria，请先启动一次原版游戏。较新版本的存档可能无法加载。",
+  "TerrariaEmpty": "此文件夹中没有存档。",
+  "TerrariaResult": "已复制 %1$s · 已存在 %2$s · 失败 %3$s",
+  "TerrariaDisconnect": "忘记 Terraria 文件夹"
 }

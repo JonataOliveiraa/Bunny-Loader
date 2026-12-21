@@ -465,5 +465,17 @@
   "SteamTagOther": "Outros",
   "SteamLoading": "Carregando Oficina Steam...",
   "SteamNoResults": "Nenhum pack público encontrado.",
-  "SteamImported": "%1$s importado da Steam."
+  "SteamImported": "%1$s importado da Steam.",
+  "ExportWorld": "Exportar mundo",
+  "ExportCharacter": "Exportar personagem",
+  "ShareSave": "Compartilhar ZIP",
+  "SaveExported": "Save exportado",
+  "SaveWorking": "Transferindo save…",
+  "SaveZipHint": "Você também pode importar um ZIP. O ZIP do personagem inclui os mapas.",
+  "FromTerraria": "Trazer saves do Terraria",
+  "TerrariaFolderHint": "No menu lateral, abra Terraria e entre em Players ou Worlds. Toque em Usar esta pasta. Repita para a outra pasta. Os originais ficam intactos.",
+  "TerrariaVersionHint": "Se Terraria não aparecer, abra o jogo original uma vez. Saves de versões mais novas podem não abrir aqui.",
+  "TerrariaEmpty": "Nenhum save encontrado nesta pasta.",
+  "TerrariaResult": "Copiados %1$s · Já estavam aqui %2$s · Falhas %3$s",
+  "TerrariaDisconnect": "Esquecer pasta do Terraria"
 }

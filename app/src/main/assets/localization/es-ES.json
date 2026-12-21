@@ -465,5 +465,17 @@
   "SteamTagOther": "Otros",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "ExportWorld": "Exportar mundo",
+  "ExportCharacter": "Exportar personaje",
+  "ShareSave": "Compartir ZIP",
+  "SaveExported": "Partida exportada",
+  "SaveWorking": "Transfiriendo partida…",
+  "SaveZipHint": "También puedes importar un ZIP. El ZIP del personaje incluye sus mapas.",
+  "FromTerraria": "Importar de Terraria",
+  "TerrariaFolderHint": "Abre Terraria en el menú lateral, entra en Players o Worlds y pulsa Usar esta carpeta. Repite con la otra. Los originales se conservan.",
+  "TerrariaVersionHint": "Si no ves Terraria, ábrelo una vez. Las partidas de versiones más recientes podrían no abrirse.",
+  "TerrariaEmpty": "No hay partidas en esta carpeta.",
+  "TerrariaResult": "Copiados %1$s · Existentes %2$s · Errores %3$s",
+  "TerrariaDisconnect": "Olvidar carpeta de Terraria"
 }
