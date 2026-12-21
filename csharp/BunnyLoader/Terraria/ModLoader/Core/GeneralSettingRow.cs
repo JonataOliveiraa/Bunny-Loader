@@ -15,38 +15,64 @@ internal sealed class GeneralSettingRow
     static GeneralSettingRow[] rows = Array.Empty<GeneralSettingRow>();
 
     readonly string title;
-    readonly Func<string> value;
     readonly Action press;
+    readonly Func<GUISettingEntry> create;
+    Func<string> value = () => "";
+    Func<bool> isOn = () => false;
     GameHandle? entry;
 
-    GeneralSettingRow(string title, Func<string> value, Action press)
+    GeneralSettingRow(string title, Action press, Func<GUISettingEntry> create)
     {
         this.title = title;
-        this.value = value;
         this.press = press;
+        this.create = create;
     }
 
-    internal static void Add(string title, Func<string> value, Action press) =>
-        ItemHooks.Once("GeneralSettingRow " + title, () =>
+    internal static void AddButton(string title, Func<string> value, Action press) =>
+        Add(new(title, press, () => GUIOpenUIButtonSetting.New((GUISettingID)SettingNone)) { value = value }, "button", InstallButtonHooks);
+
+    internal static void AddToggle(string title, Func<bool> isOn, Action press) =>
+        Add(new(title, press, () => GUIToggleSetting.New((GUISettingID)SettingNone)) { isOn = isOn }, "toggle", InstallToggleHooks);
+
+    static void Add(GeneralSettingRow row, string kind, Action installHooks) =>
+        ItemHooks.Once("GeneralSettingRow " + row.title, () =>
         {
-            rows = [.. rows, new GeneralSettingRow(title, value, press)];
-            ItemHooks.Once("GeneralSettingRow", InstallHooks);
+            rows = [.. rows, row];
+            ItemHooks.Once("GeneralSettingRow", () => On_GUISettingsOverlay.SetCategory += SetCategory);
+            ItemHooks.Once("GeneralSettingRow." + kind, installHooks);
         });
 
-    static void InstallHooks()
+    static void InstallButtonHooks()
     {
-        On_GUISettingsOverlay.SetCategory += SetCategory;
-        On_GUIOpenUIButtonSetting.GetOption += GetOption;
+        On_GUIOpenUIButtonSetting.GetOption += (orig, self) => Of(self.Pointer) is { } row ? Text(row.title) : orig(self);
         On_GUIOpenUIButtonSetting.GetButtonCaption += GetButtonCaption;
-        On_GUIOpenUIButtonSetting.OpenUI += OpenUI;
+        On_GUIOpenUIButtonSetting.OpenUI += (orig, self) =>
+        {
+            if (Of(self.Pointer) is { } row) row.press();
+            else orig(self);
+        };
+    }
+
+    static void InstallToggleHooks()
+    {
+        On_GUIToggleSetting.GetOption += (orig, self) => Of(self.Pointer) is { } row ? Text(row.title) : orig(self);
+        // game has no On/Off text for our id
+        On_GUIToggleSetting.GetOptionOn += (orig, self) => Of(self.Pointer) != null ? Language.GetTextValue("Mobile.ToggleSettingOn") : orig(self);
+        On_GUIToggleSetting.GetOptionOff += (orig, self) => Of(self.Pointer) != null ? Language.GetTextValue("Mobile.ToggleSettingOff") : orig(self);
+        On_GUIToggleSetting.GetSelected += (orig, self) => Of(self.Pointer) is { } row ? row.isOn() : orig(self);
+        On_GUIToggleSetting.Toggle += (orig, self) =>
+        {
+            if (Of(self.Pointer) is { } row) row.press();
+            else orig(self);
+        };
     }
 
     internal static string Text(string key) => Language.GetTextValue("BunnyLoader." + key);
 
-    static GeneralSettingRow? Of(GUIOpenUIButtonSetting self)
+    static GeneralSettingRow? Of(nint pointer)
     {
         foreach (GeneralSettingRow row in rows)
-            if (row.entry != null && row.entry.Target == self.Pointer) return row;
+            if (row.entry != null && row.entry.Target == pointer) return row;
         return null;
     }
 
@@ -70,28 +96,20 @@ internal sealed class GeneralSettingRow
 
         if (entry == null)
         {
-            GUIOpenUIButtonSetting created = GUIOpenUIButtonSetting.New((GUISettingID)SettingNone);
+            GUISettingEntry created = create();
             created._category = (SettingsOverlayOptionCategories_Layout.Category)GeneralCategory;
             entry = new GameHandle(created.Pointer);
         }
         if (list.IndexOf(entry.Target) >= 0) return;
 
         int at = 0;
-        for (int k = 0; k < list.Count; k++)
-        {
-            var item = new GameObject(list[k]);
-            if (!GUIOpenUIButtonSetting.Is(item) || (int)new GUIOpenUIButtonSetting(list[k])._id != SettingNone) break;
-            at = k + 1;
-        }
+        while (at < list.Count && (int)new GUISettingEntry(list[at])._id == SettingNone) at++;
         list.Insert(at, entry.Target);
     }
 
-    static string? GetOption(On_GUIOpenUIButtonSetting.orig_GetOption orig, GUIOpenUIButtonSetting self) =>
-        Of(self) is { } row ? Text(row.title) : orig(self);
-
     static string? GetButtonCaption(On_GUIOpenUIButtonSetting.orig_GetButtonCaption orig, GUIOpenUIButtonSetting self)
     {
-        if (Of(self) is not { } row) return orig(self);
+        if (Of(self.Pointer) is not { } row) return orig(self);
 
         string value = row.value();
         try { return Fit(value, self.GetLayout().Caption); }
@@ -112,11 +130,5 @@ internal sealed class GeneralSettingRow
         string cut = value;
         while (cut.Length > 1 && Measure(cut + "...") > width) cut = cut[..^1];
         return cut + "...";
-    }
-
-    static void OpenUI(On_GUIOpenUIButtonSetting.orig_OpenUI orig, GUIOpenUIButtonSetting self)
-    {
-        if (Of(self) is { } row) row.press();
-        else orig(self);
     }
 }

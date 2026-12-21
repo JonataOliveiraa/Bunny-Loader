@@ -10,7 +10,7 @@ internal static class ScreenEffectsSetting
     static bool restored;
 
     internal static void Install() =>
-        GeneralSettingRow.Add("ScreenEffectsRow", Caption, () => Set(!ScreenEffects.Enabled));
+        GeneralSettingRow.AddButton("ScreenEffectsRow", Caption, () => Set(!ScreenEffects.Enabled));
 
     static string Caption()
     {

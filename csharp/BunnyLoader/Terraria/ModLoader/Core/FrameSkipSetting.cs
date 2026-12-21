@@ -22,7 +22,7 @@ internal static class FrameSkipSetting
         ItemHooks.Once("FrameSkipSetting", () =>
         {
             Restore();
-            GeneralSettingRow.Add("FrameSkipRow", () => GeneralSettingRow.Text("FrameSkip" + Mode), () => Set((FrameSkipOption)(((int)Mode + 1) % 3)));
+            GeneralSettingRow.AddButton("FrameSkipRow", () => GeneralSettingRow.Text("FrameSkip" + Mode), () => Set((FrameSkipOption)(((int)Mode + 1) % 3)));
         });
 
     static void Restore()

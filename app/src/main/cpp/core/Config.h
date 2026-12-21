@@ -33,6 +33,7 @@ struct Config {
     std::string logPath;
     std::string cmdPath;
     bool showErrors = true;
+    bool modMenu = true;
     bool verboseLog = false;
     int64_t gameVersion = 0;
     std::string dotnetDir;
