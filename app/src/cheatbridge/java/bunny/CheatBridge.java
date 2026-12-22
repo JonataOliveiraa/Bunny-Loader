@@ -1,9 +1,10 @@
 package bunny;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -20,12 +21,14 @@ import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.text.TextPaint;
+import android.text.TextUtils;
 import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.TypefaceSpan;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.ColorFilter;
 import android.graphics.Path;
@@ -34,6 +37,8 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.text.Editable;
@@ -48,6 +53,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -3155,9 +3162,13 @@ public class CheatBridge {
         if (button != null) button.setVisibility(n == 0 ? View.INVISIBLE : View.VISIBLE);
     }
 
-    private static AlertDialog sErrorDialog;
+    private static final int ERROR_PANEL = 0xFF2B335A, ERROR_BORDER = 0xFF4E5275,
+        ERROR_INNER = 0xFF1A1E39, ERROR_BUTTON = 0xFF323471,
+        ERROR_TITLE = 0xFFF9E141, ERROR_TEXT = 0xFFD5DAF2;
+    private static Dialog sErrorDialog;
+    private static TextView sErrorTitle, sErrorMods, sErrorBody;
+    private static ScrollView sErrorScroll;
     private static String sErrorText = "";
-
     public static void showError(final String text) {
         final Activity act = sActivity;
         if (act == null) return;
@@ -3167,33 +3178,240 @@ public class CheatBridge {
             }
         });
     }
-
+    private static boolean genericTag(String name) {
+        return java.util.Arrays.asList("mod", "Mod", "i", "System", "Microsoft",
+            "Terraria", "Mono", "UnityEngine", "log4net").contains(name);
+    }
+    private static String bracketName(String line) {
+        int open = line.indexOf('[');
+        while (open >= 0 && open <= 96) {
+            int end = line.indexOf(']', open);
+            if (end <= open + 1 || end - open > 61) return null;
+            String name = line.substring(open + 1, end).trim();
+            boolean valid = name.length() > 0 && name.indexOf(':') < 0 && name.indexOf('/') < 0;
+            if (valid && !genericTag(name)) return name;
+            open = line.indexOf('[', end);
+        }
+        return null;
+    }
+    private static String stripTags(String line) {
+        String s = line.trim();
+        int open = s.indexOf('[');
+        if (open > 0 && open <= 24) s = s.substring(open);
+        boolean strippedName = false;
+        while (s.startsWith("[")) {
+            int end = s.indexOf(']');
+            if (end <= 1 || end > 61) break;
+            String name = s.substring(1, end).trim();
+            if (!genericTag(name)) {
+                if (strippedName) break;
+                strippedName = true;
+            }
+            s = s.substring(end + 1).trim();
+            if (s.startsWith(": ")) s = s.substring(2).trim();
+            if (strippedName) break;
+        }
+        return s;
+    }
+    private static String namespaceOf(String fullName) {
+        int dot = fullName.indexOf('.');
+        if (dot <= 0) return null;
+        String root = fullName.substring(0, dot);
+        return genericTag(root) ? null : root;
+    }
+    private static String errorModName(String text) {
+        if (text == null) return null;
+        String[] lines = text.split("\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            String name = bracketName(lines[i]);
+            if (name != null) return name;
+        }
+        String s = "";
+        for (int i = lines.length - 1; i >= 0 && s.length() == 0; i--) s = lines[i].trim();
+        s = stripTags(s);
+        if (s.startsWith("mod ")) {
+            int colon = s.indexOf(':');
+            if (colon > 4 && colon <= 84) {
+                String uid = s.substring(4, colon).trim();
+                if (uid.length() > 0) return "Mod " + uid;
+            }
+            return null;
+        }
+        for (String prefix : new String[] {"buff ", "cloud ", "net: ", "hook "}) {
+            if (!s.startsWith(prefix)) continue;
+            String rest = s.substring(prefix.length());
+            int cut = rest.length();
+            int colon = rest.indexOf(':'), space = rest.indexOf(' ');
+            if (colon >= 0) cut = Math.min(cut, colon);
+            if (space >= 0) cut = Math.min(cut, space);
+            return namespaceOf(rest.substring(0, cut));
+        }
+        int colon = s.indexOf(':');
+        if (colon > 0) {
+            String head = s.substring(0, colon);
+            if (head.indexOf(' ') < 0) return namespaceOf(head);
+        }
+        return null;
+    }
+    private static String jsonField(String json, String field) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+            "\"" + field + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
+        String value = m.find() ? m.group(1).replace("\\\"", "\"")
+            .replace("\\\\", "\\").trim() : "";
+        return value.length() > 0 ? value : null;
+    }
+    // Errors carry only the uid; resolve it to the installed mod's name.
+    private static String installedModName(Activity act, String uid) {
+        try {
+            File external = act.getExternalFilesDir(null);
+            File base = external != null && external.getParentFile() != null
+                ? external.getParentFile() : act.getFilesDir();
+            File dir = new File(new File(base, "bunny_packs"), uid);
+            for (String manifestName : new String[] {"manifest.json", "mod.json"}) {
+                File manifest = new File(dir, manifestName);
+                if (!manifest.isFile()) continue;
+                byte[] bytes = new byte[(int) Math.min(manifest.length(), 65536)];
+                try (InputStream in = new FileInputStream(manifest)) {
+                    int read = in.read(bytes);
+                    if (read <= 0) continue;
+                    String json = new String(bytes, 0, read, "UTF-8");
+                    String name = jsonField(json, "name");
+                    if (name == null) name = jsonField(json, "id");
+                    if (name != null) return name;
+                }
+            }
+        } catch (Throwable t) { }
+        return null;
+    }
+    private static java.util.List<String> errorModNames(Activity act, String text) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (text == null) return names;
+        for (String line : text.split("\n")) {
+            String name = bracketName(line);
+            if (name != null && !names.contains(name)) names.add(name);
+        }
+        java.util.regex.Matcher uids = java.util.regex.Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+            .matcher(text);
+        while (uids.find()) {
+            String name = installedModName(act, uids.group().toLowerCase(java.util.Locale.ROOT));
+            if (name != null && !names.contains(name)) names.add(name);
+        }
+        return names;
+    }
+    // Short title; long mod names go in the wrapping subtitle below it.
+    private static String errorTitle(Activity act, String text) {
+        int names = errorModNames(act, text).size();
+        if (names > 1) return "Mod errors (" + names + ")";
+        if (names == 1 || errorModName(text) != null) return "Mod error";
+        if (text != null) for (String line : text.split("\n")) {
+            if (line.trim().startsWith("[mod]")) return "Mod error";
+        }
+        return "Bunny Loader error";
+    }
+    private static String errorMods(Activity act, String text) {
+        java.util.List<String> names = errorModNames(act, text);
+        if (!names.isEmpty()) return String.join(", ", names);
+        String mod = errorModName(text);
+        return mod != null && !mod.startsWith("Mod ") ? mod : "";
+    }
+    private static String errorBody(Activity act, String text) {
+        if (text == null) return "";
+        String[] lines = text.split("\n", -1);
+        boolean several = errorModNames(act, text).size() > 1;
+        for (int i = 0; i < lines.length; i++) {
+            if (bracketName(lines[i]) == null) continue;
+            StringBuilder body = new StringBuilder();
+            for (int j = i; j < lines.length; j++) {
+                String name = bracketName(lines[j]);
+                String line = name != null
+                    ? (several ? name + ": " + stripTags(lines[j]) : stripTags(lines[j]))
+                    : lines[j];
+                if (body.length() == 0 && line.trim().length() == 0) continue;
+                if (body.length() > 0) body.append('\n');
+                body.append(line);
+            }
+            String out = body.toString().trim();
+            if (out.length() > 0) return out;
+            break;
+        }
+        lines[0] = stripTags(lines[0]);
+        return String.join("\n", lines).trim();
+    }
+    private static int errorBodyHeight(Activity act, String body) {
+        int lines = 1 + body.length() / 58;
+        for (int i = 0; i < body.length(); i++) if (body.charAt(i) == '\n') lines++;
+        return px(act, Math.max(48, Math.min(150, 30 + lines * 13)));
+    }
+    private static void updateError(Activity act, String text) {
+        String body = errorBody(act, text);
+        sErrorTitle.setText(errorTitle(act, text));
+        String mods = errorMods(act, text);
+        sErrorMods.setText(mods);
+        sErrorMods.setVisibility(mods.length() > 0 ? View.VISIBLE : View.GONE);
+        sErrorBody.setText(body);
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) sErrorScroll.getLayoutParams();
+        params.height = errorBodyHeight(act, body);
+        sErrorScroll.setLayoutParams(params);
+        sErrorScroll.scrollTo(0, 0);
+    }
+    private static Button errorButton(Activity act, String label) {
+        Button b = new Button(act);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextColor(INK);
+        b.setTypeface(font(act));
+        b.setMinimumWidth(0);
+        b.setMinimumHeight(0);
+        applyTextSize(act, b, 14);
+        b.setBackground(panel(act, ERROR_BUTTON, OUTLINE));
+        b.setPadding(px(act, 10), px(act, 6), px(act, 10), px(act, 6));
+        b.setLayoutParams(new LinearLayout.LayoutParams(px(act, 104), px(act, 42)));
+        return b;
+    }
     private static void buildError(final Activity act, String text) {
         if (act.isFinishing()) return;
         sErrorText = text;
         if (sErrorDialog != null && sErrorDialog.isShowing()) {
-            sErrorDialog.setMessage(text);
+            updateError(act, text);
             return;
         }
-
-        final AlertDialog dlg = new AlertDialog.Builder(act)
-            .setTitle("Bunny Loader — error")
-            .setMessage(text)
-            .setPositiveButton("OK", null)
-            .setNeutralButton("Copy", null)
-            .create();
-        sErrorDialog = dlg;
-        dlg.show();
-
-        TextView message = dlg.findViewById(android.R.id.message);
-        if (message != null) {
-            message.setTypeface(Typeface.MONOSPACE);
-            message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        }
-
-        Button copyButton = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
-        if (copyButton == null) return;
-        copyButton.setOnClickListener(new View.OnClickListener() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(panelBig(act, ERROR_PANEL, ERROR_BORDER));
+        int pad = px(act, 16);
+        root.setPadding(pad, pad, pad, pad);
+        sErrorTitle = text(act, "", 18, ERROR_TITLE);
+        sErrorTitle.setSingleLine(true);
+        sErrorTitle.setEllipsize(TextUtils.TruncateAt.END);
+        root.addView(sErrorTitle);
+        sErrorMods = text(act, "", 14, ERROR_TEXT);
+        sErrorMods.setMaxLines(2);
+        sErrorMods.setEllipsize(TextUtils.TruncateAt.END);
+        root.addView(sErrorMods);
+        sErrorScroll = new ScrollView(act);
+        sErrorScroll.setBackground(pixel(act, ERROR_INNER, false, false));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, px(act, 48));
+        scrollParams.topMargin = px(act, 10);
+        sErrorScroll.setLayoutParams(scrollParams);
+        sErrorBody = new TextView(act);
+        sErrorBody.setTextColor(ERROR_TEXT);
+        sErrorBody.setTypeface(Typeface.MONOSPACE);
+        sErrorBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        int inner = px(act, 10);
+        sErrorBody.setPadding(inner, inner, inner, inner);
+        sErrorScroll.addView(sErrorBody);
+        root.addView(sErrorScroll);
+        updateError(act, text);
+        LinearLayout buttons = new LinearLayout(act);
+        buttons.setGravity(Gravity.END);
+        LinearLayout.LayoutParams buttonRow = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        buttonRow.topMargin = px(act, 12);
+        buttons.setLayoutParams(buttonRow);
+        Button copy = errorButton(act, "Copy");
+        copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ClipboardManager cm =
                     (ClipboardManager) act.getSystemService(Activity.CLIPBOARD_SERVICE);
@@ -3201,5 +3419,35 @@ public class CheatBridge {
                 Toast.makeText(act, "Log copied", Toast.LENGTH_SHORT).show();
             }
         });
+        buttons.addView(copy);
+        final Dialog dlg = new Dialog(act);
+        Button ok = errorButton(act, "OK");
+        ((LinearLayout.LayoutParams) ok.getLayoutParams()).leftMargin = px(act, 10);
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        buttons.addView(ok);
+        root.addView(buttons);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setContentView(root);
+        Window window = dlg.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(0));
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.width = (int) (act.getResources().getDisplayMetrics().widthPixels * 0.84f);
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            window.setAttributes(params);
+        }
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface dialog) {
+                if (sErrorDialog != dlg) return;
+                sErrorDialog = null;
+                sErrorTitle = sErrorMods = sErrorBody = null;
+                sErrorScroll = null;
+            }
+        });
+        sErrorDialog = dlg;
+        dlg.show();
     }
+
 }
