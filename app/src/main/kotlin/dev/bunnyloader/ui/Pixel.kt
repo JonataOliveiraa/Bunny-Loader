@@ -55,8 +55,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
@@ -66,8 +66,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
 
@@ -121,18 +119,22 @@ fun PixelText(
     align: TextAlign? = null,
     minLines: Int = 1,
 ) {
-    val edge = with(LocalDensity.current) { 1.dp.toPx() }
-    val style = LocalTextStyle.current
-    BasicText(
-        text, modifier = modifier,
-        style = style.copy(
-            color = color, fontFamily = PixelFont, fontSize = size.sp,
-            textAlign = align ?: style.textAlign,
-            shadow = Shadow(outline, Offset(edge, edge), 0f),
-        ),
-        maxLines = maxLines, minLines = minLines, overflow = overflow,
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text, color = color,
+        modifier = modifier.drawBehind {
+            val measured = layout ?: return@drawBehind
+            for ((dx, dy) in OUTLINE_OFFSETS) {
+                drawText(measured, color = outline, topLeft = Offset(dx.dp.toPx(), dy.dp.toPx()))
+            }
+        },
+        fontFamily = PixelFont, fontSize = size.sp,
+        maxLines = maxLines, minLines = minLines, overflow = overflow, textAlign = align,
+        onTextLayout = { layout = it },
     )
 }
+
+private val OUTLINE_OFFSETS = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
 
 enum class PixelCorner(internal vararg val steps: Int) {
     NONE(), SMALL(2, 1), LARGE(4, 2, 1, 1);

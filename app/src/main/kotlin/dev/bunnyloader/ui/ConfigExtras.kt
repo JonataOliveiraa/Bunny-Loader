@@ -43,8 +43,10 @@ internal fun displayName(context: Context, uri: Uri): String =
 fun SavesCard(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
-    val players = remember(version) { SaveFiles.players(ctx).size }
-    val worlds = remember(version) { SaveFiles.worlds(ctx).size }
+    // recount when the tab comes back
+    val visible = LocalTabVisible.current
+    val players = remember(version, visible) { SaveFiles.players(ctx).size }
+    val worlds = remember(version, visible) { SaveFiles.worlds(ctx).size }
     var asking by remember { mutableStateOf<SaveFiles.Kind?>(null) }
     var report by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
 

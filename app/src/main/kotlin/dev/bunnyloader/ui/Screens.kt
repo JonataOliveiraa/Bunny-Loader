@@ -392,7 +392,7 @@ private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Uni
 }
 
 @Composable
-private fun ImportDialogs(shell: Shell) {
+internal fun ImportDialogs(shell: Shell) {
     shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell::answerSubpacks) }
 }
 
@@ -401,7 +401,6 @@ private fun SteamExplore(
     shell: Shell, query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val state = shell.steamListState
-    ImportDialogs(shell)
 
     LaunchedEffect(query, shell.steamTags, shell.steamSort) {
         delay(450)
@@ -713,7 +712,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             }
         }
     }
-    ImportDialogs(shell)
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -1156,8 +1154,9 @@ private fun LanguagePicker() {
 @Composable
 private fun QuickStartSetting(prefs: Prefs) {
     val ctx = LocalContext.current
-    val saves by produceState<Pair<List<SaveFiles.Save>, List<SaveFiles.Save>>?>(null, ctx) {
-        value = withContext(Dispatchers.IO) { SaveFiles.players(ctx) to SaveFiles.worlds(ctx) }
+    val visible = LocalTabVisible.current
+    val saves by produceState<Pair<List<SaveFiles.Save>, List<SaveFiles.Save>>?>(null, ctx, visible) {
+        if (visible) value = withContext(Dispatchers.IO) { SaveFiles.players(ctx) to SaveFiles.worlds(ctx) }
     }
     val players = saves?.first.orEmpty()
     val worlds = saves?.second.orEmpty()

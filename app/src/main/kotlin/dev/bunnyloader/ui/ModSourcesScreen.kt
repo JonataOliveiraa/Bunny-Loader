@@ -34,8 +34,9 @@ fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
     var exportProject by rememberSaveable { mutableStateOf<String?>(null) }
     var localError by remember { mutableStateOf<String?>(null) }
     val busy = shell.sourceBusy
-    BackHandler { onBack() }
-    LaunchedEffect(Unit) { shell.refreshSources() }
+    val visible = LocalTabVisible.current
+    BackHandler(enabled = visible) { onBack() }
+    LaunchedEffect(visible) { if (visible) shell.refreshSources() }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val key = exportProject
         exportProject = null

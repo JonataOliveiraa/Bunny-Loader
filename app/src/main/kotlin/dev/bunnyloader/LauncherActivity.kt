@@ -64,6 +64,7 @@ import dev.bunnyloader.ui.PauseListAnimations
 import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.AppSplash
+import dev.bunnyloader.ui.ImportDialogs
 import dev.bunnyloader.ui.ImportOverlay
 import dev.bunnyloader.ui.InicioTab
 import dev.bunnyloader.ui.ModBackdrop
@@ -86,6 +87,7 @@ import dev.bunnyloader.ui.Ts
 import dev.bunnyloader.ui.Prefs
 import dev.bunnyloader.ui.LocalRemoteFiles
 import dev.bunnyloader.ui.LocalRemoteMedia
+import dev.bunnyloader.ui.LocalTabVisible
 
 class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,7 +103,7 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var intro by rememberSaveable { mutableStateOf(savedInstanceState == null) }
-                LauncherScreen(model.shell, showDialogs = !intro && !model.shell.refreshingPackages)
+                LauncherScreen(model.shell, showDialogs = !intro)
                 if (intro) AppSplash({ !model.shell.refreshingPackages }) { intro = false }
             }
         }
@@ -212,6 +214,8 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                 prefs.launchedBefore = true
                 askLanguage = false
             }
+            // once here: cached tabs would each show it
+            if (showDialogs) ImportDialogs(shell)
             if (showDialogs) ImportOverlay(
                 shell,
                 Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 124.dp),
@@ -230,12 +234,14 @@ private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String)
             layout(0, 0) {}
         }
     }) {
-        PauseListAnimations({ !visible }) {
-            when (tab) {
-                Tab.INICIO -> InicioTab(shell, onOpen)
-                Tab.EXPLORAR -> ExplorarTab(shell, onOpen)
-                Tab.PACOTES -> PacotesTab(shell, onOpen)
-                Tab.CONFIG -> ConfigTab(shell)
+        androidx.compose.runtime.CompositionLocalProvider(LocalTabVisible provides visible) {
+            PauseListAnimations({ !visible }) {
+                when (tab) {
+                    Tab.INICIO -> InicioTab(shell, onOpen)
+                    Tab.EXPLORAR -> ExplorarTab(shell, onOpen)
+                    Tab.PACOTES -> PacotesTab(shell, onOpen)
+                    Tab.CONFIG -> ConfigTab(shell)
+                }
             }
         }
     }
