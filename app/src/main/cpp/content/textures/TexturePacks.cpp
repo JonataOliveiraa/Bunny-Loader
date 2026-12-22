@@ -26,7 +26,7 @@ struct Pack {
     std::string uid, images;
     bool operator==(const Pack& o) const { return uid == o.uid && images == o.images; }
 };
-struct Candidate { std::string uid, path, name; bool failed = false; };
+struct Candidate { std::string uid, path, name; bool failed = false; bool alias = false; };
 struct NamedSaved { uint32_t asset, value, source, replacement; int state; };
 struct UiTexture { std::string key; uint32_t texture = 0, replacement = 0; };
 std::mutex g_mutex;
@@ -47,6 +47,9 @@ FieldInfo* g_asyncLoaded = nullptr;
 FieldInfo* g_showSplash = nullptr;
 std::map<std::string, std::vector<Candidate>> g_named;
 std::map<Il2CppObject*, NamedSaved> g_namedSaved;
+// Seen, no pack match; name never changes, don't re-canonicalize in sweep.
+std::unordered_set<Il2CppObject*> g_namedChecked;
+int g_sweepRounds = 0;
 thread_local bool g_bypass = false;
 void (*g_load)(Il2CppObject*, const MethodInfo*) = nullptr;
 bool g_hooked = false;
@@ -117,7 +120,9 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     auto& a = il2cpp::api();
     auto saved = g_namedSaved.find(original);
     if (saved != g_namedSaved.end()) {
-        return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement), nullptr);
+        // Keep original Source: reload/Wait must not see a sourceless asset.
+        return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement),
+                                                 saved->second.source ? a.gchandle_get_target(saved->second.source) : nullptr);
     }
     const bool bypass = g_bypass;
     g_bypass = true;
@@ -137,14 +142,17 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
         uint32_t replacementHandle = replacement ? a.gchandle_new(replacement, false) : 0;
         textures::inheritBatchOrder(replacement, value);
         if (!assetHandle || (value && !valueHandle) || (source && !sourceHandle) || !replacementHandle ||
-            !content::replaceTextureAssetValue(original, replacement, nullptr)) {
+            !content::replaceTextureAssetValue(original, replacement, source)) {
             if (replacement) content::destroyGameTexture(replacement);
             for (auto handle : {assetHandle, valueHandle, sourceHandle, replacementHandle}) if (handle) a.gchandle_free(handle);
             candidate.failed = true;
             BL_WARN("Texture pack %s: could not apply %s; keeping original/lower priority asset", candidate.uid.c_str(), candidate.name.c_str());
             continue;
         }
-        if (dimensions && (ow != w || oh != h))
+        if (dimensions && (ow != w || oh != h) && candidate.alias)
+            BL_INFO("Texture pack %s: %s feeds %s as a HUD alias; PNG %dx%d, original %dx%d, drawn scaled to the HUD slot",
+                    candidate.uid.c_str(), candidate.name.c_str(), name.c_str(), w, h, ow, oh);
+        else if (dimensions && (ow != w || oh != h))
             BL_WARN("Texture pack %s: %s size mismatch: PNG %dx%d, original %dx%d; sprite frames may break", candidate.uid.c_str(), candidate.name.c_str(), w, h, ow, oh);
         else if (!dimensions)
             BL_DEBUG("Texture pack %s: original dimensions unavailable for %s; PNG size was not verified", candidate.uid.c_str(), candidate.name.c_str());
@@ -274,8 +282,12 @@ void loadHook(Il2CppObject* asset, const MethodInfo* method) {
     g_assetLoad = outer;
 }
 
+void sweepNamedAssets();
+
+// Named assets loaded outside the load hook kept vanilla Value forever
+// (HUD fills aren't table assets); revisit them, never force-load unused ones.
 void sweep() {
-    if (g_tableAssets.empty() || ++g_sweep < 30) return;
+    if ((g_tableAssets.empty() && g_named.empty()) || ++g_sweep < 30) return;
     g_sweep = 0;
     auto& a = il2cpp::api();
     for (Il2CppObject* asset : g_tableAssets) {
@@ -283,6 +295,30 @@ void sweep() {
         if (!value) continue;
         auto saved = g_namedSaved.find(asset);
         if (saved == g_namedSaved.end() || a.gchandle_get_target(saved->second.replacement) != value) applyNamed(asset);
+    }
+    if (!g_named.empty()) sweepNamedAssets();
+}
+
+// Failed once != failed forever; retry occasionally (bounded).
+void retryFailedCandidates() {
+    if (++g_sweepRounds < 20) return;
+    g_sweepRounds = 0;
+    for (auto& [key, candidates] : g_named)
+        for (auto& candidate : candidates) candidate.failed = false;
+}
+
+void sweepNamedAssets() {
+    retryFailedCandidates();
+    auto& a = il2cpp::api();
+    for (Il2CppObject* asset : content::textureAssets()) {
+        auto saved = g_namedSaved.find(asset);
+        if (saved != g_namedSaved.end()) {
+            if (a.gchandle_get_target(saved->second.replacement) != content::textureAssetValue(asset)) applyNamed(asset);
+            continue;
+        }
+        if (g_namedChecked.count(asset) || !content::textureAssetValue(asset)) continue;
+        if (g_named.count(canonical(content::textureAssetName(asset)))) applyNamed(asset);
+        else g_namedChecked.insert(asset);
     }
 }
 
@@ -338,6 +374,57 @@ std::vector<Pack> packsOf(const std::string& root, const std::vector<ModSpec>& e
     return packs;
 }
 
+// HUD styles have separate files; alias another style's only when the pack
+// lacks that style's own, keeping pack priority. Panels/_B/_Honey: no alias.
+const Candidate* candidateOfPack(const std::vector<Candidate> original[3], const char* const group[3],
+                                 const char* styleKey, const std::string& uid) {
+    for (int i = 0; i < 3; ++i) {
+        if (std::string(group[i]) != styleKey) continue;
+        for (const auto& candidate : original[i])
+            if (candidate.uid == uid) return &candidate;
+    }
+    return nullptr;
+}
+
+const Candidate* aliasOfPack(const std::vector<Candidate> original[3], const char* const group[3],
+                             const char* styleKey, const std::string& uid) {
+    for (int i = 0; i < 3; ++i) {
+        if (std::string(group[i]) == styleKey) continue;
+        for (const auto& candidate : original[i])
+            if (candidate.uid == uid) return &candidate;
+    }
+    return nullptr;
+}
+
+void addHudAliases(const std::vector<Pack>& packs) {
+    static constexpr const char* groups[][3] = {
+        {"images/heart", "images/ui/playerresourcesets/fancyclassic/heart_fill",
+         "images/ui/playerresourcesets/horizontalbars/hp_fill"},
+        {"images/mana", "images/ui/playerresourcesets/fancyclassic/star_fill",
+         "images/ui/playerresourcesets/horizontalbars/mp_fill"},
+    };
+    for (const auto& group : groups) {
+        // Snapshot first: rebuilding one key must not feed the next key's merge.
+        std::vector<Candidate> original[3];
+        for (int i = 0; i < 3; ++i) {
+            auto it = g_named.find(group[i]);
+            if (it != g_named.end()) original[i] = it->second;
+        }
+        for (const char* styleKey : group) {
+            std::vector<Candidate> merged;
+            for (const auto& pack : packs) {
+                const Candidate* exact = candidateOfPack(original, group, styleKey, pack.uid);
+                const Candidate* pick = exact ? exact : aliasOfPack(original, group, styleKey, pack.uid);
+                if (!pick) continue;
+                merged.push_back(*pick);
+                merged.back().alias = exact == nullptr;
+                merged.back().failed = false;
+            }
+            if (!merged.empty()) g_named[styleKey] = std::move(merged);
+        }
+    }
+}
+
 void index(const std::vector<Pack>& packs) {
     g_named.clear();
     for (const auto& pack : packs) {
@@ -348,6 +435,7 @@ void index(const std::vector<Pack>& packs) {
         }
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
+    addHudAliases(packs);
 }
 
 void installLoadHook() {
@@ -435,6 +523,8 @@ void tickTexturePacks() {
         }
         g_tableAssets.clear();
         g_tableSet.clear();
+        g_namedChecked.clear();
+        g_sweepRounds = 0;
         g_queue.clear();
         g_queueAt = 0;
         g_finished = false;
