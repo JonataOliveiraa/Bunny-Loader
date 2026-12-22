@@ -21,7 +21,6 @@ import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.text.TextPaint;
-import android.text.TextUtils;
 import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -3166,7 +3165,7 @@ public class CheatBridge {
         ERROR_INNER = 0xFF1A1E39, ERROR_BUTTON = 0xFF323471,
         ERROR_TITLE = 0xFFF9E141, ERROR_TEXT = 0xFFD5DAF2;
     private static Dialog sErrorDialog;
-    private static TextView sErrorTitle, sErrorMods, sErrorBody;
+    private static TextView sErrorType, sErrorBody;
     private static ScrollView sErrorScroll;
     private static String sErrorText = "";
 
@@ -3217,24 +3216,15 @@ public class CheatBridge {
         return names;
     }
 
-    private static String errorTitle(ErrorReport report) {
-        int mods = report.mods().size();
-        if (mods > 1) return tr("ErrorTitleMods", mods);
-        return tr(report.fromMod() ? "ErrorTitleMod" : "ErrorTitleLoader");
-    }
-
     private static int errorBodyHeight(Activity act, String body) {
         int lines = 1 + body.length() / 58;
         for (int i = 0; i < body.length(); i++) if (body.charAt(i) == '\n') lines++;
-        return px(act, Math.max(48, Math.min(150, 30 + lines * 13)));
+        return px(act, Math.max(48, Math.min(185, 30 + lines * 13)));
     }
 
     private static void updateError(Activity act, ErrorReport report) {
         String body = report.body();
-        sErrorTitle.setText(errorTitle(report));
-        String mods = String.join(", ", report.mods());
-        sErrorMods.setText(mods);
-        sErrorMods.setVisibility(mods.length() > 0 ? View.VISIBLE : View.GONE);
+        sErrorType.setText(tr(report.fromMod() ? "ErrorTypeMod" : "ErrorTypeLoader"));
         sErrorBody.setText(body);
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) sErrorScroll.getLayoutParams();
         params.height = errorBodyHeight(act, body);
@@ -3271,19 +3261,12 @@ public class CheatBridge {
         root.setBackground(panelBig(act, ERROR_PANEL, ERROR_BORDER));
         int pad = px(act, 16);
         root.setPadding(pad, pad, pad, pad);
-        sErrorTitle = text(act, "", 18, ERROR_TITLE);
-        sErrorTitle.setSingleLine(true);
-        sErrorTitle.setEllipsize(TextUtils.TruncateAt.END);
-        root.addView(sErrorTitle);
-        sErrorMods = text(act, "", 14, ERROR_TEXT);
-        sErrorMods.setMaxLines(2);
-        sErrorMods.setEllipsize(TextUtils.TruncateAt.END);
-        root.addView(sErrorMods);
+        root.addView(text(act, tr("ErrorTitle"), 18, ERROR_TITLE));
         sErrorScroll = new ScrollView(act);
         sErrorScroll.setBackground(pixel(act, ERROR_INNER, false, false));
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, px(act, 48));
-        scrollParams.topMargin = px(act, 10);
+        scrollParams.topMargin = px(act, 6);
         sErrorScroll.setLayoutParams(scrollParams);
         sErrorBody = new TextView(act);
         sErrorBody.setTextColor(ERROR_TEXT);
@@ -3293,14 +3276,20 @@ public class CheatBridge {
         sErrorBody.setPadding(inner, inner, inner, inner);
         sErrorScroll.addView(sErrorBody);
         root.addView(sErrorScroll);
+        sErrorType = text(act, "", 11, ERROR_TEXT);
+        sErrorType.setBackground(panel(act, ERROR_INNER, OUTLINE));
+        sErrorType.setPadding(px(act, 8), px(act, 4), px(act, 8), px(act, 4));
         updateError(act, report);
         LinearLayout buttons = new LinearLayout(act);
-        buttons.setGravity(Gravity.END);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
         buttons.setBaselineAligned(false);
         LinearLayout.LayoutParams buttonRow = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         buttonRow.topMargin = px(act, 12);
         buttons.setLayoutParams(buttonRow);
+        buttons.addView(sErrorType);
+        // spacer: tag left, buttons right
+        buttons.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
         Button copy = errorButton(act, tr("Copy"));
         copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -3333,7 +3322,7 @@ public class CheatBridge {
             @Override public void onDismiss(DialogInterface dialog) {
                 if (sErrorDialog != dlg) return;
                 sErrorDialog = null;
-                sErrorTitle = sErrorMods = sErrorBody = null;
+                sErrorType = sErrorBody = null;
                 sErrorScroll = null;
             }
         });
