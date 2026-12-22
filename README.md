@@ -22,13 +22,19 @@
   <a href="https://discord.gg/HgH3CfC8yV">Community</a>
 </p>
 
-Bunny Loader is a community-driven mod loader for Terraria on Android. It lets
-you play and create mods, alone or with friends, and its modding API follows
-[tModLoader](https://github.com/tModLoader/tModLoader)'s.
+Bunny Loader is a mod loader for the Android version of Terraria. It opens the
+copy of the game installed on the device and runs a .NET runtime in the same
+process, where mods written in C# are loaded and can call and hook the game's
+own code.
 
-You need your own copy of
+The modding API is modeled on
+[tModLoader](https://github.com/tModLoader/tModLoader)'s, with the same
+namespaces, class names and member signatures.
+[Under the hood](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Under-the-Hood) explains how it works.
+
 [Terraria from Google Play](https://play.google.com/store/apps/details?id=com.and.games505.TerrariaPaid)
-to use it. The code in this repository can be ahead of the latest release.
+is required, and no game files are distributed here. The code in this
+repository can be ahead of the latest release.
 
 ## Getting started
 
