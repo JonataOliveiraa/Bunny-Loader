@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,8 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -71,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
 private val resourceImages = HashMap<Int, ImageBitmap>()
 
@@ -372,6 +368,7 @@ fun PixelTag(text: String, fill: Color = Bl.TitleFill, modifier: Modifier = Modi
 @Composable
 fun PixelScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
     Scrollbar(
+        scrolling = state.isScrollInProgress,
         value = { state.value },
         max = { state.maxValue },
         viewport = { state.viewportSize },
@@ -382,6 +379,7 @@ fun PixelScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
 @Composable
 fun PixelScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
     Scrollbar(
+        scrolling = state.isScrollInProgress,
         value = {
             val info = state.layoutInfo
             val visible = info.visibleItemsInfo
@@ -401,6 +399,7 @@ fun PixelScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Scrollbar(
+    scrolling: Boolean,
     value: () -> Int,
     max: () -> Int,
     viewport: () -> Int,
@@ -409,16 +408,13 @@ private fun Scrollbar(
     var show by remember { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (show) 1f else 0f, label = "scrollbar")
 
-    val position by rememberUpdatedState(value)
-    LaunchedEffect(Unit) {
-        snapshotFlow { position() }.collectLatest {
-            show = true
-            delay(900)
-            show = false
-        }
+    LaunchedEffect(scrolling) {
+        if (!scrolling) delay(900)
+        show = scrolling
     }
 
     Canvas(modifier.fillMaxHeight().wrapContentWidth(Alignment.End).width(4.dp)) {
+        if (alpha == 0f) return@Canvas
         val v = value()
         val m = max().coerceAtLeast(1)
         val port = viewport().coerceAtLeast(1)

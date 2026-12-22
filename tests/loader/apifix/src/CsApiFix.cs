@@ -174,6 +174,12 @@ public sealed class CsApiFixMod : Mod
         Report("PrefixID.Search knows the names", PrefixID.Search.GetName(PrefixID.Awkward) == "Awkward", PrefixID.Search.GetName(PrefixID.Awkward));
 
         Report("ReinitializeDuringResizeArrays sizes the set for the mod items", FixSets.Flag.Length == ItemLoader.ItemCount && FixSets.Flag[ItemID.DirtBlock] && FixSets.Flag[ModContent.ItemType<ShimmerItem>()] && !FixSets.Flag[ItemID.GoldBar], $"length={FixSets.Flag.Length} count={ItemLoader.ItemCount}");
+        bool[] listed = ItemID.Sets.Factory.CreateBoolSet(ItemID.DirtBlock, ModContent.ItemType<ShimmerItem>());
+        bool[] inverted = ItemID.Sets.Factory.CreateBoolSet(true, ItemID.DirtBlock);
+        ushort[] shorts = ItemID.Sets.Factory.CreateUshortSet(1, (ushort)ItemID.DirtBlock, 7);
+        float[] floats = ItemID.Sets.Factory.CreateFloatSet(1f, ItemID.DirtBlock, 2.5f);
+        Report("CreateBoolSet takes the types one by one", listed.Length == ItemLoader.ItemCount && listed[ItemID.DirtBlock] && listed[ModContent.ItemType<ShimmerItem>()] && !listed[ItemID.GoldBar] && !inverted[ItemID.DirtBlock] && inverted[ItemID.GoldBar], $"length={listed.Length}");
+        Report("CreateUshortSet and CreateFloatSet take type and value pairs", shorts[ItemID.DirtBlock] == 7 && shorts[ItemID.GoldBar] == 1 && floats[ItemID.DirtBlock] == 2.5f && floats[ItemID.GoldBar] == 1f);
         Report("a named set is shared between registrations", ReferenceEquals(FixSets.Shared, FixSets.SharedAgain) && FixSets.Shared[ItemID.DirtBlock] == 7 && FixSets.Shared[ItemID.StoneBlock] == 9 && FixSets.Shared[ItemID.GoldBar] == -1);
 
         var builder = new PosData<byte>.OrderedSparseLookupBuilder(compressEqualValues: false);

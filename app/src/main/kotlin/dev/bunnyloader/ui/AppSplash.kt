@@ -42,9 +42,9 @@ private val SplashFrames = intArrayOf(
     R.drawable.splash_bunny_6,
     R.drawable.splash_bunny_7,
 )
-private const val FRAME_MILLIS = 120L
-private const val FADE_MILLIS = 220
-private const val MAX_WAIT_MILLIS = 8_000L
+private const val FRAME_MILLIS = 100L
+private const val FADE_MILLIS = 110
+private const val MAX_WAIT_MILLIS = 1_150L
 private val SplashArtHeight = 144.dp
 
 @Composable
@@ -68,7 +68,7 @@ fun AppSplash(ready: () -> Boolean, onFinished: () -> Unit) {
     LaunchedEffect(Unit) {
         val start = SystemClock.uptimeMillis()
         var shown = 0
-        while (shown < frames.size || (!ready() && SystemClock.uptimeMillis() - start < MAX_WAIT_MILLIS)) {
+        while ((shown < frames.size || !ready()) && SystemClock.uptimeMillis() - start < MAX_WAIT_MILLIS) {
             frame = shown % frames.size
             delay(FRAME_MILLIS)
             shown++

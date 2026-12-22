@@ -1,9 +1,10 @@
 package bunny;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,6 +27,7 @@ import android.text.Spanned;
 import android.text.style.TypefaceSpan;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.ColorFilter;
 import android.graphics.Path;
@@ -34,6 +36,8 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.text.Editable;
@@ -48,6 +52,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -3155,51 +3161,172 @@ public class CheatBridge {
         if (button != null) button.setVisibility(n == 0 ? View.INVISIBLE : View.VISIBLE);
     }
 
-    private static AlertDialog sErrorDialog;
+    private static final int ERROR_PANEL = 0xFF2B335A, ERROR_BORDER = 0xFF4E5275,
+        ERROR_INNER = 0xFF1A1E39, ERROR_BUTTON = 0xFF323471,
+        ERROR_TITLE = 0xFFF9E141, ERROR_TEXT = 0xFFD5DAF2;
+    private static Dialog sErrorDialog;
+    private static TextView sErrorType, sErrorBody;
+    private static ScrollView sErrorScroll;
     private static String sErrorText = "";
+
+    // one thread: reads the packages once and keeps the errors in order
+    private static final java.util.concurrent.ExecutorService ERRORS =
+        java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static Map<String, String> sInstalled;
 
     public static void showError(final String text) {
         final Activity act = sActivity;
         if (act == null) return;
-        act.runOnUiThread(new Runnable() {
+        ERRORS.execute(new Runnable() {
             @Override public void run() {
-                try { buildError(act, text); } catch (Throwable t) { }
+                if (sInstalled == null) sInstalled = installedMods(act);
+                final ErrorReport report = new ErrorReport(text, sInstalled);
+                act.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try { buildError(act, text, report); }
+                        catch (Throwable t) { Log.w("BunnyLoader", "error panel failed", t); }
+                    }
+                });
             }
         });
     }
 
-    private static void buildError(final Activity act, String text) {
+    // uid and id -> name
+    private static Map<String, String> installedMods(Activity act) {
+        Map<String, String> names = new HashMap<>();
+        File external = act.getExternalFilesDir(null);
+        File base = external != null && external.getParentFile() != null
+            ? external.getParentFile() : act.getFilesDir();
+        File[] folders = new File(base, "bunny_packs").listFiles();
+        if (folders == null) return names;
+        for (File folder : folders) {
+            File manifest = new File(folder, "manifest.json");
+            if (!manifest.isFile()) continue;
+            try (InputStream in = new FileInputStream(manifest)) {
+                byte[] bytes = new byte[(int) manifest.length()];
+                new java.io.DataInputStream(in).readFully(bytes);
+                org.json.JSONObject json = new org.json.JSONObject(new String(bytes, "UTF-8"));
+                String id = json.optString("id"), name = json.optString("name", id);
+                names.put(folder.getName(), name);
+                if (!id.isEmpty()) names.put(id, name);
+            } catch (Exception broken) {
+                Log.w("BunnyLoader", "error panel: unreadable " + manifest + ": " + broken);
+            }
+        }
+        return names;
+    }
+
+    private static int errorBodyHeight(Activity act, String body) {
+        int lines = 1 + body.length() / 58;
+        for (int i = 0; i < body.length(); i++) if (body.charAt(i) == '\n') lines++;
+        return px(act, Math.max(48, Math.min(185, 30 + lines * 13)));
+    }
+
+    private static void updateError(Activity act, ErrorReport report) {
+        String body = report.body();
+        sErrorType.setText(tr(report.fromMod() ? "ErrorTypeMod" : "ErrorTypeLoader"));
+        sErrorBody.setText(body);
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) sErrorScroll.getLayoutParams();
+        params.height = errorBodyHeight(act, body);
+        sErrorScroll.setLayoutParams(params);
+        sErrorScroll.scrollTo(0, 0);
+    }
+
+    private static Button errorButton(Activity act, String label) {
+        Button b = new Button(act);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextColor(INK);
+        b.setTypeface(font(act));
+        b.setMinimumWidth(px(act, 104)); // grows with long translations
+        b.setMinimumHeight(0);
+        applyTextSize(act, b, 14);
+        b.setBackground(panel(act, ERROR_BUTTON, OUTLINE));
+        b.setPadding(px(act, 10), px(act, 6), px(act, 10), px(act, 6));
+        b.setSingleLine(true);
+        b.setLayoutParams(new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, px(act, 42)));
+        return b;
+    }
+
+    private static void buildError(final Activity act, String text, ErrorReport report) {
         if (act.isFinishing()) return;
         sErrorText = text;
         if (sErrorDialog != null && sErrorDialog.isShowing()) {
-            sErrorDialog.setMessage(text);
+            updateError(act, report);
             return;
         }
-
-        final AlertDialog dlg = new AlertDialog.Builder(act)
-            .setTitle("Bunny Loader — error")
-            .setMessage(text)
-            .setPositiveButton("OK", null)
-            .setNeutralButton("Copy", null)
-            .create();
-        sErrorDialog = dlg;
-        dlg.show();
-
-        TextView message = dlg.findViewById(android.R.id.message);
-        if (message != null) {
-            message.setTypeface(Typeface.MONOSPACE);
-            message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        }
-
-        Button copyButton = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
-        if (copyButton == null) return;
-        copyButton.setOnClickListener(new View.OnClickListener() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(panelBig(act, ERROR_PANEL, ERROR_BORDER));
+        int pad = px(act, 16);
+        root.setPadding(pad, pad, pad, pad);
+        root.addView(text(act, tr("ErrorTitle"), 18, ERROR_TITLE));
+        sErrorScroll = new ScrollView(act);
+        sErrorScroll.setBackground(pixel(act, ERROR_INNER, false, false));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, px(act, 48));
+        scrollParams.topMargin = px(act, 6);
+        sErrorScroll.setLayoutParams(scrollParams);
+        sErrorBody = new TextView(act);
+        sErrorBody.setTextColor(ERROR_TEXT);
+        sErrorBody.setTypeface(Typeface.MONOSPACE);
+        sErrorBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        int inner = px(act, 10);
+        sErrorBody.setPadding(inner, inner, inner, inner);
+        sErrorScroll.addView(sErrorBody);
+        root.addView(sErrorScroll);
+        sErrorType = text(act, "", 11, ERROR_TEXT);
+        sErrorType.setBackground(panel(act, ERROR_INNER, OUTLINE));
+        sErrorType.setPadding(px(act, 8), px(act, 4), px(act, 8), px(act, 4));
+        updateError(act, report);
+        LinearLayout buttons = new LinearLayout(act);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        buttons.setBaselineAligned(false);
+        LinearLayout.LayoutParams buttonRow = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        buttonRow.topMargin = px(act, 12);
+        buttons.setLayoutParams(buttonRow);
+        buttons.addView(sErrorType);
+        // spacer: tag left, buttons right
+        buttons.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
+        Button copy = errorButton(act, tr("Copy"));
+        copy.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ClipboardManager cm =
                     (ClipboardManager) act.getSystemService(Activity.CLIPBOARD_SERVICE);
                 if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("bunny", sErrorText));
-                Toast.makeText(act, "Log copied", Toast.LENGTH_SHORT).show();
+                Toast.makeText(act, tr("LogCopied"), Toast.LENGTH_SHORT).show();
             }
         });
+        buttons.addView(copy);
+        final Dialog dlg = new Dialog(act);
+        Button ok = errorButton(act, "OK"); // run-suite.sh taps this text
+        ((LinearLayout.LayoutParams) ok.getLayoutParams()).leftMargin = px(act, 10);
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dlg.dismiss(); }
+        });
+        buttons.addView(ok);
+        root.addView(buttons);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setContentView(root);
+        Window window = dlg.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(0));
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.width = (int) (act.getResources().getDisplayMetrics().widthPixels * 0.84f);
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            window.setAttributes(params);
+        }
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface dialog) {
+                if (sErrorDialog != dlg) return;
+                sErrorDialog = null;
+                sErrorType = sErrorBody = null;
+                sErrorScroll = null;
+            }
+        });
+        sErrorDialog = dlg;
+        dlg.show();
     }
 }
