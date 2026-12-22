@@ -159,7 +159,7 @@ private fun HomeHeader(shell: Shell) {
         contentDescription = "Bunny Loader",
         filterQuality = FilterQuality.None,
         contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxWidth().aspectRatio(403f / 121f)
+        modifier = Modifier.fillMaxWidth().aspectRatio(373f / 82f)
             .padding(top = 10.dp, bottom = 6.dp),
     )
     Column(Modifier.padding(horizontal = EdgePad)) {
