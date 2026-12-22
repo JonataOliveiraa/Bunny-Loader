@@ -133,6 +133,7 @@ class GameActivity : Activity() {
                             .also { it.parentFile?.mkdirs() }.absolutePath
                     } else "",
                     showErrors = prefs.errorPanel,
+                    modMenu = prefs.devModMenu,
                     verboseLog = prefs.verboseLog,
                     gameVersion = BundledRuntime.VERSION_CODE,
                     fastBoot = prefs.quickStart,

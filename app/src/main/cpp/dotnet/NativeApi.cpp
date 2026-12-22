@@ -61,6 +61,7 @@
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
 #include "il2cpp/Signature.h"
+#include "menu/CheatButton.h"
 #include "menu/ModMenu.h"
 #include "mods/ModLoader.h"
 #include "dotnet/Console.h"
@@ -263,6 +264,8 @@ struct NativeApi {
     int32_t (*spriteMatrixGet)(void* batch, float* matrix);
     void (*spriteMatrixDrop)(void* batch);
     int32_t* (*spriteMatrixPending)();
+    int32_t (*soundPackInfo)(char* out, int32_t size);
+    int32_t (*showMenuButton)(int32_t visible);
 };
 
 struct Extra {
@@ -804,13 +807,23 @@ int32_t nativePackInfo(char* out, int32_t size) {
     json += "],\"textures\":[";
     first = true;
     for (const ModSpec& spec : config().enabledMods) {
-        if (spec.entry != "@texture") continue;
+        if (!entryHasKind(spec.entry, "texture")) continue;
         if (!first) json += ',';
         first = false;
         json += "\"" + jsonEscape(spec.id) + "\"";
     }
     json += "]}";
     return copyOut(json, out, size);
+}
+
+int32_t nativeSoundPackInfo(char* out, int32_t size) {
+    std::string lines;
+    for (const ModSpec& spec : config().enabledMods) {
+        if (!entryHasKind(spec.entry, "sound")) continue;
+        if (!lines.empty()) lines += '\n';
+        lines += config().modsDir + "/" + spec.id;
+    }
+    return copyOut(lines, out, size);
 }
 
 int32_t nativeServerSync(const char* method, const char* arg, char* out, int32_t size) {
@@ -1356,6 +1369,8 @@ const NativeApi kNativeApi{
     graphics::spriteMatrixGet,
     graphics::spriteMatrixDrop,
     graphics::spriteMatrixPending,
+    nativeSoundPackInfo,
+    [](int32_t visible) -> int32_t { return ui::showCheatButton(visible != 0) ? 1 : 0; },
 };
 
 }

@@ -254,7 +254,10 @@ void applyLegend(const Refs& r, uint16_t pos, size_t count, bool force) {
     Il2CppObject* holder = nullptr;
     Il2CppArray* legend = legendTexts(r, &holder);
     if (!legend) return;
-    const uintptr_t want = static_cast<uintptr_t>(pos) + count;
+    // keep vanilla legend len if longer
+    const uintptr_t want = legend != g_legendOurs && legend->length > static_cast<uintptr_t>(pos) + count
+                               ? legend->length
+                               : static_cast<uintptr_t>(pos) + count;
     if (legend == g_legendOurs && legend->length == want && !force) return;
     Il2CppArray* out = legend->length == want ? legend : TypeTables::resizedCopy(legend, want);
     if (!out) {
@@ -666,6 +669,8 @@ int addModTileMapEntry(int type, int r, int g, int b, const std::string& nameKey
 void applyModTileMap(int total, bool rebuilt) {
     const Refs& r = refs();
     if (!r.ok) return;
+    // lock whole read-decide-write (init hook + 2 ticks)
+    std::lock_guard<std::mutex> l(g_mx);
     if (rebuilt) g_dirty.store(true);
     Il2CppArray* lookup = readStaticArray(r.lookup);
     Il2CppArray* options = readStaticArray(r.options);
@@ -695,10 +700,17 @@ void applyModTileMap(int total, bool rebuilt) {
     if (!fresh && !g_dirty.load() && legendTexts(r, &holder) == g_legendOurs) return;
     g_dirty.store(false);
 
-    std::lock_guard<std::mutex> l(g_mx);
-    const uint16_t pos = fresh ? static_cast<uint16_t>(hell + 1) : g_modPosition.load();
+    // mod colors after real vanilla end, not hell+1
+    const int freshPos = static_cast<int>(colors->length) > hell + 1 ? static_cast<int>(colors->length) : hell + 1;
+    if (fresh && freshPos > 0xFFFF) {
+        BL_WARN("mod tiles: map guard: colorLookup with %d colors and the underworld at %d leaves no room; "
+                "mod tiles stay off the map",
+                static_cast<int>(colors->length), hell);
+        return;
+    }
+    const uint16_t pos = fresh ? static_cast<uint16_t>(freshPos) : g_modPosition.load();
     if (fresh && colors->length != static_cast<uintptr_t>(hell) + 1) {
-        BL_WARN("mod tiles: colorLookup with %d colors and the underworld at %d; mod colors start at %d",
+        BL_WARN("mod tiles: map guard: colorLookup with %d colors and the underworld at %d; mod colors start at %d",
                 static_cast<int>(colors->length), hell, pos);
     }
     auto* lk = static_cast<uint16_t*>(arrayData(lookup));
@@ -763,6 +775,7 @@ void applyModTileMap(int total, bool rebuilt) {
         g_wallBase.assign(g_wallBase.size(), 0);
         return;
     }
+    // writes start at pos: vanilla [0,pos) never touched, no snapshot needed
     auto* col = static_cast<uint8_t*>(arrayData(out));
     for (size_t k = 0; k < count; ++k) writeColor(col + (pos + k) * 4, entryAt(k));
     if (out != colors) il2cpp::api().field_static_set_value(r.colors, out);

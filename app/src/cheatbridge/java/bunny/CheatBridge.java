@@ -80,6 +80,7 @@ public class CheatBridge {
     public static native void nSetPower(int id, int level);
     public static native boolean nInWorld();
     public static native boolean nCheatsBlocked();
+    public static native boolean nButtonVisible();
     public static native void nSetTimeOfDay(int which);
     public static native int[] nWorldState();
     public static native int nVanillaItemCount();
@@ -1499,7 +1500,7 @@ public class CheatBridge {
                 boolean inWorld;
                 try { inWorld = nInWorld(); } catch (Throwable t) { inWorld = true; }
                 try { if (inWorld && nCheatsBlocked()) inWorld = false; } catch (Throwable t) { }
-                int vis = inWorld ? View.VISIBLE : View.GONE;
+                int vis = inWorld && nButtonVisible() ? View.VISIBLE : View.GONE;
                 if (b.getVisibility() != vis) b.setVisibility(vis);
                 if (!inWorld && sOverlay != null && sOverlay.getVisibility() == View.VISIBLE) {
                     sOverlay.setVisibility(View.GONE);

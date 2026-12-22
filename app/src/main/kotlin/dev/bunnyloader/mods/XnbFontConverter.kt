@@ -2,8 +2,6 @@ package dev.bunnyloader.mods
 
 import android.graphics.Bitmap
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -16,11 +14,9 @@ internal object XnbFontConverter {
 
     private val TARGETS = listOf("Mouse_Text", "Item_Stack", "Death_Text", "Combat_Text", "Combat_Crit")
 
-    class Page(val width: Int, val height: Int, val rgba: ByteArray)
-
     class Glyph(val code: Int, val page: Int, val bounds: IntArray, val cropping: IntArray, val kerning: FloatArray)
 
-    class Font(val spacing: Float, val lineSpacing: Int, val pages: List<Page>, val glyphs: List<Glyph>)
+    class Font(val spacing: Float, val lineSpacing: Int, val pages: List<XnbTexture>, val glyphs: List<Glyph>)
 
     fun convertFolder(folder: File): Pair<Int, List<String>> {
         var converted = 0
@@ -114,13 +110,9 @@ internal object XnbFontConverter {
             if (spot[0] != index || g.bounds[2] <= 0 || g.bounds[3] <= 0) continue
             val source = font.pages[g.page]
             for (row in 0 until g.bounds[3]) for (col in 0 until g.bounds[2]) {
-                val o = ((g.bounds[1] + row) * source.width + g.bounds[0] + col) * 4
-                val a = source.rgba[o + 3].toInt() and 0xFF
-                if (a == 0) continue
-                val r = unpremultiply(source.rgba[o].toInt() and 0xFF, a)
-                val gr = unpremultiply(source.rgba[o + 1].toInt() and 0xFF, a)
-                val b = unpremultiply(source.rgba[o + 2].toInt() and 0xFF, a)
-                pixels[(spot[2] + row) * PAGE + spot[1] + col] = (a shl 24) or (r shl 16) or (gr shl 8) or b
+                val color = source.argb(g.bounds[0] + col, g.bounds[1] + row)
+                if (color ushr 24 == 0) continue
+                pixels[(spot[2] + row) * PAGE + spot[1] + col] = color
             }
         }
         val bitmap = Bitmap.createBitmap(PAGE, height, Bitmap.Config.ARGB_8888)
@@ -129,59 +121,11 @@ internal object XnbFontConverter {
         return bitmap
     }
 
-    private fun unpremultiply(c: Int, a: Int) = minOf(255, (c * 255 + a / 2) / a)
-
-    private class Reader(val data: ByteArray, var pos: Int) {
-        private val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-
-        fun take(n: Int): ByteArray {
-            require(n >= 0 && pos + n <= data.size) { "truncated XNB" }
-            return data.copyOfRange(pos, pos + n).also { pos += n }
-        }
-
-        fun u8(): Int {
-            require(pos < data.size) { "truncated XNB" }
-            return data[pos++].toInt() and 0xFF
-        }
-
-        fun i32(): Int {
-            require(pos + 4 <= data.size) { "truncated XNB" }
-            return buffer.getInt(pos).also { pos += 4 }
-        }
-
-        fun f32(): Float = java.lang.Float.intBitsToFloat(i32())
-
-        fun var7(): Int {
-            var value = 0
-            var shift = 0
-            while (true) {
-                val b = u8()
-                value = value or ((b and 0x7F) shl shift)
-                shift += 7
-                if (b and 0x80 == 0) return value
-                require(shift < 35) { "bad XNB length" }
-            }
-        }
-
-        fun text(): String = String(take(var7()), Charsets.UTF_8)
-
-        fun char(): Int {
-            require(pos < data.size) { "truncated XNB" }
-            val first = data[pos].toInt() and 0xFF
-            val n = if (first < 0x80) 1 else if (first < 0xE0) 2 else if (first < 0xF0) 3 else 4
-            return String(take(n), Charsets.UTF_8).codePointAt(0)
-        }
-
-        fun count(): Int = i32().also { require(it in 0..0x10000) { "bad XNB list size" } }
-    }
-
     fun read(data: ByteArray): Font {
         require(data.size > 10 && data[0] == 'X'.code.toByte() && data[1] == 'N'.code.toByte() && data[2] == 'B'.code.toByte()) {
             "not an XNB file"
         }
-        require(data[4].toInt() == 5) { "XNB version ${data[4]} (expected 5)" }
-        require(data[5].toInt() and 0xC0 == 0) { "compressed XNB; decompress it first (e.g. with xnbcli)" }
-        val r = Reader(data, 10)
+        val r = XnbReader(XnbDecompressor.body(data), "truncated XNB", "bad XNB length")
         val readers = List(r.var7()) { r.text().also { r.i32() } }
         require(readers.firstOrNull()?.contains("DynamicSpriteFontReader") == true) { "not a ReLogic DynamicSpriteFont" }
         r.var7()
@@ -189,19 +133,13 @@ internal object XnbFontConverter {
         val spacing = r.f32()
         val lineSpacing = r.i32()
         r.char()
-        val pages = mutableListOf<Page>()
+        val pages = mutableListOf<XnbTexture>()
         val glyphs = mutableListOf<Glyph>()
         val seen = HashSet<Int>()
         repeat(r.count()) { index ->
             r.var7()
-            val format = r.i32()
-            val width = r.i32()
-            val height = r.i32()
-            val mips = r.i32()
-            require(width in 1..8192 && height in 1..8192) { "bad texture size ${width}x$height" }
-            val pixels = r.take(r.i32())
-            repeat(mips - 1) { r.take(r.i32()) }
-            pages += Page(width, height, decode(pixels, width, height, format))
+            val texture = XnbTexture.read(r)
+            pages += texture
 
             r.var7()
             val bounds = List(r.count()) { IntArray(4) { r.i32() } }
@@ -216,97 +154,11 @@ internal object XnbFontConverter {
                 if (i >= bounds.size || i >= cropping.size || i >= kerning.size) break
                 if (code <= 0 || code >= 0xFFFF || !seen.add(code)) continue
                 val (x, y, w, h) = bounds[i].toList()
-                if (x < 0 || y < 0 || w < 0 || h < 0 || x + w > width || y + h > height) continue
+                if (x < 0 || y < 0 || w < 0 || h < 0 || x + w > texture.width || y + h > texture.height) continue
                 glyphs += Glyph(code, index, bounds[i], cropping[i], kerning[i])
             }
         }
         require(pages.isNotEmpty() && glyphs.isNotEmpty()) { "font without glyphs" }
         return Font(spacing, lineSpacing, pages, glyphs)
     }
-
-    private fun decode(data: ByteArray, width: Int, height: Int, format: Int): ByteArray = when (format) {
-        0 -> {
-            require(data.size >= width * height * 4) { "truncated texture" }
-            data.copyOf(width * height * 4)
-        }
-        4, 5, 6 -> decodeDxt(data, width, height, format)
-        else -> throw IllegalArgumentException("texture format $format not supported")
-    }
-
-    private fun decodeDxt(data: ByteArray, width: Int, height: Int, format: Int): ByteArray {
-        val blockSize = if (format == 4) 8 else 16
-        val bw = (width + 3) / 4
-        val bh = (height + 3) / 4
-        require(data.size >= bw * bh * blockSize) { "truncated texture" }
-        val out = ByteArray(width * height * 4)
-        val palette = Array(4) { IntArray(4) }
-        val alpha = IntArray(16)
-        for (by in 0 until bh) for (bx in 0 until bw) {
-            val base = (by * bw + bx) * blockSize
-            val color = base + blockSize - 8
-            val c0 = u16(data, color)
-            val c1 = u16(data, color + 2)
-            rgb565(c0, palette[0])
-            rgb565(c1, palette[1])
-            val punch = format == 4 && c0 <= c1
-            for (k in 0..2) {
-                if (punch) {
-                    palette[2][k] = (palette[0][k] + palette[1][k]) / 2
-                    palette[3][k] = 0
-                } else {
-                    palette[2][k] = (2 * palette[0][k] + palette[1][k]) / 3
-                    palette[3][k] = (palette[0][k] + 2 * palette[1][k]) / 3
-                }
-            }
-            val bits = u32(data, color + 4)
-            when (format) {
-                4 -> for (i in 0 until 16) alpha[i] = if (punch && ((bits ushr (2 * i)) and 3L) == 3L) 0 else 255
-                5 -> for (i in 0 until 16) alpha[i] = ((data[base + i / 2].toInt() ushr (4 * (i % 2))) and 15) * 17
-                else -> dxt5Alpha(data, base, alpha)
-            }
-            for (i in 0 until 16) {
-                val x = bx * 4 + i % 4
-                val y = by * 4 + i / 4
-                if (x >= width || y >= height) continue
-                val p = palette[((bits ushr (2 * i)) and 3L).toInt()]
-                val o = (y * width + x) * 4
-                out[o] = p[0].toByte()
-                out[o + 1] = p[1].toByte()
-                out[o + 2] = p[2].toByte()
-                out[o + 3] = alpha[i].toByte()
-            }
-        }
-        return out
-    }
-
-    private fun dxt5Alpha(data: ByteArray, base: Int, alpha: IntArray) {
-        val a0 = data[base].toInt() and 0xFF
-        val a1 = data[base + 1].toInt() and 0xFF
-        val table = IntArray(8)
-        table[0] = a0
-        table[1] = a1
-        if (a0 > a1) {
-            for (i in 1..6) table[i + 1] = ((7 - i) * a0 + i * a1) / 7
-        } else {
-            for (i in 1..4) table[i + 1] = ((5 - i) * a0 + i * a1) / 5
-            table[6] = 0
-            table[7] = 255
-        }
-        var bits = 0L
-        for (i in 0 until 6) bits = bits or ((data[base + 2 + i].toLong() and 0xFF) shl (8 * i))
-        for (i in 0 until 16) alpha[i] = table[((bits ushr (3 * i)) and 7L).toInt()]
-    }
-
-    private fun rgb565(c: Int, out: IntArray) {
-        val r = (c shr 11) and 31
-        val g = (c shr 5) and 63
-        val b = c and 31
-        out[0] = (r shl 3) or (r shr 2)
-        out[1] = (g shl 2) or (g shr 4)
-        out[2] = (b shl 3) or (b shr 2)
-    }
-
-    private fun u16(d: ByteArray, i: Int) = (d[i].toInt() and 0xFF) or ((d[i + 1].toInt() and 0xFF) shl 8)
-
-    private fun u32(d: ByteArray, i: Int): Long = (u16(d, i).toLong()) or (u16(d, i + 2).toLong() shl 16)
 }

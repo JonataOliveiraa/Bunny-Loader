@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +48,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -68,7 +73,10 @@ import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.SaveFiles
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.mods.SteamTag
+import dev.bunnyloader.mods.SteamWorkshop
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.formatCount
 import dev.bunnyloader.mods.formatSize
@@ -258,6 +266,7 @@ private const val NEW_SPOTLIGHT = 3
 @Composable
 fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    var steamSource by rememberSaveable { mutableStateOf(false) }
     var type by rememberSaveable { mutableStateOf(PackType.MOD) }
     val prefs = Prefs(LocalContext.current)
     var sort by rememberSaveable {
@@ -266,7 +275,7 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     LaunchedEffect(Unit) { shell.refreshRemote() }
     val all = shell.catalogEntries
     val search = rememberPackageSearchIndex(all)
-    val counts = remember(all) { all.groupingBy { it.manifest.packType }.eachCount() }
+    val counts = remember(all) { all.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
     val downloads = shell.downloadCounts
     val language = UiLocalization.language
     val list = remember(all, type, query, search, sort, downloads, language) {
@@ -277,8 +286,9 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
         all.filter { it.remote?.isNew(now) == true }.sortedByDescending { it.remote?.publishedMillis }
     }
     val newIds = remember(newest) { newest.map { it.uid }.toSet() }
-    val spotlight = remember(newest, type, query) {
-        if (query.isNotBlank()) emptyList() else newest.filter { it.manifest.packType == type }.take(NEW_SPOTLIGHT)
+    val spotlight = remember(newest, type, query, sort) {
+        if (query.isNotBlank() || sort == ExploreSort.NEWEST) emptyList()
+        else newest.filter { type in it.manifest.packTypes }.take(NEW_SPOTLIGHT)
     }
     val state = rememberLazyListState()
     LaunchedEffect(type, query, sort) { state.scrollToItem(0) }
@@ -292,11 +302,25 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        SearchField(query, { query = it }, Modifier.padding(horizontal = EdgePad, vertical = 10.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SourceTab(tr("Explore"), !steamSource, Modifier.weight(1f)) { steamSource = false }
+            SourceTab(tr("SteamWorkshop"), steamSource, Modifier.weight(1f)) { steamSource = true }
+        }
+        SearchField(
+            query, { query = it }, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp),
+            placeholder = tr(if (steamSource) "SteamSearchPlaceholder" else "SearchPlaceholder"),
+        )
+        if (steamSource) {
+            SteamExplore(shell, query, { query = it }, Modifier.weight(1f))
+            return@Column
+        }
         PackTypeTabs(type, counts, { type = it }, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
         FilterResultLine(list.size, query.isNotBlank(),
             { query = "" }, Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
-            SortButton(sort) { sort = it; prefs.exploreSort = it.name }
+            SortButton(sort, ExploreSort.entries, { it.label }) { sort = it; prefs.exploreSort = it.name }
         }
         RemoteStatusLine(shell, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
 
@@ -337,6 +361,162 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                 PixelScrollbar(state, Modifier.fillMaxSize())
             }
             }
+    }
+}
+
+@Composable
+private fun SourceTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.pixelPanel(fill = if (selected) Bl.TitleFill else Bl.Select, raised = selected)
+            .pixelClickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        PixelText(text, size = Ts.Small, color = if (selected) Bl.PressedText else Bl.TextDim, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Unit, modifier: Modifier) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = EdgePad),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SourceTab(tr("FilterAll"), selected.isEmpty(), Modifier) { onToggle(null) }
+        for (tag in SteamTag.entries) {
+            SourceTab(tr(tag.label), tag in selected, Modifier) { onToggle(tag) }
+        }
+    }
+}
+
+@Composable
+private fun ImportDialogs(shell: Shell) {
+    shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell::answerSubpacks) }
+}
+
+@Composable
+private fun SteamExplore(
+    shell: Shell, query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier,
+) {
+    val state = shell.steamListState
+    ImportDialogs(shell)
+
+    LaunchedEffect(query, shell.steamTags, shell.steamSort) {
+        delay(450)
+        // same search on return: keep the scroll
+        if (shell.loadSteam(query, reset = true)) state.scrollToItem(0)
+    }
+    LaunchedEffect(state, shell.steamItems.size, shell.steamLoading, shell.steamEnd) {
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (last >= shell.steamItems.size - 10 && shell.steamItems.isNotEmpty()) {
+                    shell.loadSteam(query)
+                }
+            }
+    }
+    Column(modifier.fillMaxWidth()) {
+        SteamTagFilter(shell.steamTags, shell::toggleSteamTag, Modifier.padding(bottom = 8.dp))
+        FilterResultLine(shell.steamTotal, query.isNotBlank() || shell.steamTags.isNotEmpty(),
+            { onQuery(""); shell.toggleSteamTag(null) },
+            Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
+            SortButton(shell.steamSort, SteamWorkshop.Sort.entries, {
+                tr(if (it == SteamWorkshop.Sort.TREND && query.isNotBlank()) "SortRelevance" else it.label)
+            }) { shell.steamSort = it }
+        }
+        shell.steamMessage?.let {
+            PixelText(it, size = Ts.Small, color = Bl.PressedText,
+                modifier = Modifier.padding(horizontal = EdgePad, vertical = 4.dp))
+        }
+        shell.steamError?.let { message ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PixelText(tr("Failed", message), size = Ts.Small, color = Bl.Bad,
+                    modifier = Modifier.weight(1f))
+                PixelButton(tr("TryAgain"), { shell.loadSteam(query, reset = true) }, fontSize = Ts.Small)
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            PauseListAnimations({ state.isScrollInProgress }) {
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = EdgePad, end = EdgePad, bottom = 16.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(shell.steamItems, key = { "steam:" + it.id }, contentType = { "steam" }) { item ->
+                        SteamRow(item, shell)
+                    }
+                    if (shell.steamLoading) {
+                        item(key = "steam-loading", contentType = "loading") {
+                            PixelText(tr("SteamLoading"), size = Ts.Small, color = Bl.TextFaint,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                align = TextAlign.Center)
+                        }
+                    } else if (shell.steamItems.isEmpty() && shell.steamError == null) {
+                        item(key = "steam-empty", contentType = "empty") {
+                            Empty(tr("SteamNoResults"))
+                        }
+                    }
+                }
+            }
+            PixelScrollbar(state, Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
+    val preview by produceState(shell.steamPreview(item), item.id) {
+        if (value == null) value = shell.loadSteamPreview(item)
+    }
+    val importing = shell.importBusy
+    PixelCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp).fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(64.dp).pixelPanel(fill = Bl.Select, raised = false),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (preview != null) {
+                        Image(
+                            bitmap = preview!!, contentDescription = item.title,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        PixelText("Steam", size = Ts.Small, color = Bl.TextFaint)
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    PixelText(item.title, size = Ts.Item, color = Bl.Text,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (item.tags.isNotEmpty()) {
+                        PixelText(item.tags.map { tag -> SteamTag.of(tag)?.let { tr(it.label) } ?: tag }
+                            .joinToString(" · "), size = Ts.Small,
+                            color = Bl.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PixelText(formatSize(item.fileSize), size = Ts.Small, color = Bl.TextFaint,
+                    maxLines = 1)
+                if (item.subscriptions > 0) DownloadCount(item.subscriptions)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                PixelButton(
+                    if (importing) tr("Importing") else tr("SteamDownload"),
+                    { if (!importing) shell.importSteamListing(item) },
+                    fontSize = Ts.Small,
+                )
+            }
+        }
     }
 }
 
@@ -433,11 +613,14 @@ private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun SearchField(
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
+    placeholder: String = tr("SearchPlaceholder"), clearable: Boolean = true,
+) {
     Box(modifier.fillMaxWidth().pixelPanel(fill = Bl.Select, raised = false)
         .padding(horizontal = 12.dp, vertical = 10.dp)) {
         if (value.isEmpty()) {
-            PixelText(tr("SearchPlaceholder"), size = Ts.Body, color = Bl.TextMuted)
+            PixelText(placeholder, size = Ts.Body, color = Bl.TextMuted)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
@@ -450,7 +633,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
                 cursorBrush = SolidColor(Bl.PressedText),
                 modifier = Modifier.weight(1f),
             )
-            if (value.isNotEmpty()) {
+            if (clearable && value.isNotEmpty()) {
                 Box(Modifier.semantics { contentDescription = tr("ClearSearch") }
                     .pixelClickable { onChange("") }.padding(4.dp)) {
                     PixelIcon(R.drawable.ic_fechar, 18.dp)
@@ -468,10 +651,16 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     val packages = remember(shell.packages, shell.enabled, type, query, search) {
         filterPackages(shell.packages, shell.enabled, PackageStatus.ALL, PackageSort.LOAD, type, query, index = search)
     }
-    val counts = remember(shell.packages) { shell.packages.groupingBy { it.manifest.packType }.eachCount() }
+    val counts = remember(shell.packages) { shell.packages.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
     val manualOrder = query.isBlank()
-    val state = rememberLazyListState()
-    LaunchedEffect(type, query) { state.scrollToItem(0) }
+    // A posição vive no Shell: voltar do detalhe não reseta a lista.
+    val state = shell.packagesListState
+    var lastFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(type, query) {
+        val key = "$type|$query"
+        if (lastFilter != null && lastFilter != key) state.scrollToItem(0)
+        lastFilter = key
+    }
     var moves by remember { mutableIntStateOf(0) }
     var animateMoves by remember { mutableStateOf(false) }
     var movedUid by remember { mutableStateOf<String?>(null) }
@@ -481,29 +670,48 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         delay(MOVE_MS + 250L)
         animateMoves = false
     }
-    var aviso by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var asking by remember { mutableStateOf(false) }
-    val importing = shell.importProgress != null || shell.pendingUpdate != null
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(shell.packages) {
+        val installed = shell.packages.map { it.uid }.toSet()
+        if (selected.any { it !in installed }) selected = selected intersect installed
+    }
+    val importing = shell.importBusy
+    val reportImport: (Result<List<ModManifest>>) -> Unit = { result ->
+        shell.importNotice = result.fold(
+            onSuccess = { installed ->
+                if (installed.size == 1) {
+                    tr("InstalledCount", installed[0].nameFor(UiLocalization.language)) to true
+                } else {
+                    tr("InstalledMany", installed.size) to true
+                }
+            },
+            onFailure = {
+                if (it is ImportCancelled) tr("ImportCancelled") to true
+                else tr("Failed", it.message) to false
+            },
+        )
+    }
 
     val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            shell.importPackage(uri) { result ->
-                aviso = result.fold(
-                    onSuccess = { tr("InstalledCount", it.nameFor(UiLocalization.language)) to true },
-                    onFailure = {
-                        if (it is ImportCancelled) tr("ImportCancelled") to true
-                        else tr("Failed", it.message) to false
-                    },
-                )
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.size == 1) {
+            shell.importPackage(uris[0], reportImport)
+        } else if (uris.isNotEmpty()) {
+            shell.importPackages(uris) { installed, cancelled, failures ->
+                val summary = buildString {
+                    append(tr("ImportSummary", installed, failures.size, cancelled))
+                    failures.take(3).forEach { append("\n").append(it) }
+                    if (failures.size > 3) append("\n").append(tr("ImportFailedMore", failures.size - 3))
+                }
+                shell.importNotice = summary to failures.isEmpty()
             }
         }
     }
-    shell.importProgress?.let { ImportProgressDialog(it) }
-    shell.pendingUpdate?.let { pkg ->
-        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
-    }
+    ImportDialogs(shell)
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -522,6 +730,32 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                 Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_folder,
             )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PixelButton(
+                if (selecting) tr("Cancel") else tr("SelectPackages"),
+                { selecting = !selecting; if (!selecting) selected = emptySet() },
+                Modifier.weight(1f), fontSize = Ts.Body,
+            )
+            if (selecting) {
+                PixelText(tr("SelectedCount", selected.size), size = Ts.Body, color = Bl.TextFaint,
+                    modifier = Modifier.align(Alignment.CenterVertically))
+            }
+        }
+        if (confirmDelete) {
+            PixelDialog(tr("Remove"), onDismiss = { confirmDelete = false }) {
+                PixelText(tr("DeleteSelectedConfirm", selected.size), size = Ts.Body, color = Bl.TextDim)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PixelButton(tr("Cancel"), { confirmDelete = false }, Modifier.weight(1f), fontSize = Ts.Body)
+                    PixelButton(tr("Remove"), {
+                        shell.uninstallMany(selected, afterMs = 780)
+                        selected = emptySet(); selecting = false; confirmDelete = false
+                    }, Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
+                }
+            }
         }
         if (asking) {
             PixelDialog(tr("ImportPackage"), onDismiss = { asking = false }) {
@@ -542,7 +776,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                 }
             }
         }
-        aviso?.let { (texto, ok) ->
+        shell.importNotice?.let { (texto, ok) ->
             PixelText(texto, size = Ts.Small, color = if (ok) Bl.TextDim else Bl.Bad,
                 modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 6.dp))
         }
@@ -553,6 +787,21 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         PackTypeTabs(type, counts, { type = it }, Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
         FilterResultLine(packages.size, query.isNotBlank(), { query = "" },
             Modifier.padding(start = EdgePad, end = EdgePad, top = 6.dp))
+        if (selecting && selected.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PixelButton(tr("EnableSelected"), {
+                    shell.setEnabledMany(selected, true); selected = emptySet(); selecting = false
+                }, Modifier.weight(1f), fontSize = Ts.Body)
+                PixelButton(tr("DisableSelected"), {
+                    shell.setEnabledMany(selected, false); selected = emptySet(); selecting = false
+                }, Modifier.weight(1f), fontSize = Ts.Body)
+                PixelButton(tr("Remove"), { confirmDelete = true },
+                    Modifier.weight(1f), fontSize = Ts.Body)
+            }
+        }
         PixelText(if (manualOrder) tr("ReorderHint")
                   else tr("ClearSearchToReorder"), size = Ts.Small, color = Bl.TextFaint,
             modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
@@ -561,9 +810,9 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             state = state,
             uids = remember(packages) { packages.map { it.uid } },
             enabledUids = shell.enabled,
-            reorderEnabled = manualOrder,
+            reorderEnabled = manualOrder && !selecting,
             onDrop = shell::moveModTo,
-            animateMoves = animateMoves,
+            animateMoves = animateMoves && shell.removing.isEmpty(),
             raisedUid = movedUid,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             empty = { Empty(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
@@ -572,7 +821,17 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         ) { index, modifier, preview ->
             val e = packages[index]
             val fill = if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
-            ModRow(e, shell.catalog, { if (!preview) onOpen(e.uid) }, modifier, fill = fill, besideIcon = if (manualOrder) ({
+            Box(modifier) {
+            ModRow(e, shell.catalog, {
+                if (!preview) {
+                    if (selecting) {
+                        selected = if (e.uid in selected) selected - e.uid else selected + e.uid
+                    } else onOpen(e.uid)
+                }
+            }, Modifier.then(if (selecting && e.uid in selected) Modifier.tremble(e.uid) else Modifier),
+                fill = fill, besideIcon = if (selecting) ({
+                SelectCheckbox(e.uid in selected)
+            }) else if (manualOrder) ({
                 val canMoveUp = index > 0 && (packages[index - 1].uid in shell.enabled) == (e.uid in shell.enabled)
                 val canMoveDown = index < packages.lastIndex && (packages[index + 1].uid in shell.enabled) == (e.uid in shell.enabled)
                 ModOrderButtons(e.manifest.nameFor(UiLocalization.language), canMoveUp, canMoveDown,
@@ -589,6 +848,46 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                     }
                 }
             }
+            if (e.uid in shell.removing) DustOverlay(e.uid)
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String) {
+    var progress by remember(seed) { mutableStateOf(0f) }
+    LaunchedEffect(seed) {
+        val start = withFrameMillis { it }
+        while (progress < 1f) {
+            withFrameMillis { frame ->
+                progress = ((frame - start) / 720f).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val particles = remember(seed) {
+        val random = kotlin.random.Random(seed.hashCode())
+        val colors = listOf(Bl.TextFaint, Bl.TextDim, Bl.PressedText, Bl.TitleFill)
+        List(140) {
+            listOf(random.nextFloat(), random.nextFloat(), random.nextFloat(), random.nextFloat())
+                .let { it to colors[random.nextInt(colors.size)] }
+        }
+    }
+    Canvas(Modifier.matchParentSize()) {
+        drawRect(Bl.BackdropBottom.copy(alpha = progress * 0.92f), Offset.Zero, size)
+        val half = size.width / 2f * progress
+        drawRect(Bl.BackdropBottom, Offset(size.width / 2f - half, 0f), Size(half * 2f, size.height))
+        for ((values, color) in particles) {
+            val x = values[0] * size.width
+            val y = values[1] * size.height
+            val startAt = kotlin.math.abs(x - size.width / 2f) / (size.width / 2f)
+            if (progress > startAt) {
+                val dt = (progress - startAt) * 1.6f
+                val dir = if (x >= size.width / 2f) 1f else -1f
+                val px = x + dir * (20f + values[2] * 70f) * dt
+                val py = y + (-24f + values[3] * 30f) * dt + 44f * dt * dt
+                drawRect(color, Offset(px, py), Size(5f, 5f))
+            }
         }
     }
 }
@@ -602,12 +901,12 @@ private fun rememberPackageSearchIndex(packages: List<Catalog.Entry>): PackageSe
 
 @Composable
 private fun FilterResultLine(
-    count: Int, active: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier,
+    count: Int?, active: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PixelText(tr(if (count == 1) "PackageCountOne" else "PackageCountOther", count), size = Ts.Small,
-            color = Bl.TextFaint, modifier = Modifier.weight(1f))
+        PixelText(count?.let { tr(if (it == 1) "PackageCountOne" else "PackageCountOther", it) }.orEmpty(),
+            size = Ts.Small, color = Bl.TextFaint, modifier = Modifier.weight(1f))
         if (active) {
             Box(Modifier.pixelClickable(onReset).padding(horizontal = 8.dp, vertical = 4.dp)) {
                 PixelText(tr("ClearSearch"), size = Ts.Small, color = Bl.PressedText)
@@ -618,7 +917,7 @@ private fun FilterResultLine(
 }
 
 @Composable
-private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
+private fun <T> SortButton(sort: T, options: List<T>, label: @Composable (T) -> String, onSort: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var height by remember { mutableIntStateOf(0) }
     Box {
@@ -631,7 +930,7 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             PixelText(tr("SortLabel"), size = Ts.Small, color = Bl.TextFaint)
-            PixelText(sort.label, size = Ts.Small, color = Bl.PressedText)
+            PixelText(label(sort), size = Ts.Small, color = Bl.PressedText)
             PixelIcon(R.drawable.ic_seta_dir, 14.dp, Modifier.rotate(if (open) -90f else 90f))
         }
         if (open) {
@@ -646,7 +945,7 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
                         .pixelPanel(corner = PixelCorner.LARGE).padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    for (option in ExploreSort.entries) {
+                    for (option in options) {
                         val on = option == sort
                         Box(
                             Modifier.fillMaxWidth()
@@ -654,7 +953,7 @@ private fun SortButton(sort: ExploreSort, onSort: (ExploreSort) -> Unit) {
                                 .pixelClickable { onSort(option); open = false }
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
                         ) {
-                            PixelText(option.label, size = Ts.Body, color = if (on) Bl.PressedText else Bl.Text)
+                            PixelText(label(option), size = Ts.Body, color = if (on) Bl.PressedText else Bl.Text)
                         }
                     }
                 }
@@ -996,21 +1295,7 @@ private fun Empty(text: String) {
 }
 
 @Composable
-private fun ImportProgressDialog(progress: Float) {
-    val pct = (progress.coerceIn(0f, 1f) * 100).toInt()
-    PixelDialog(tr("ImportingPackage"), onDismiss = {}) {
-        Box(Modifier.fillMaxWidth().height(22.dp).pixelPanel(Bl.FrameFill, raised = false)) {
-            Box(
-                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(22.dp).padding(4.dp)
-                    .background(Bl.Good),
-            )
-        }
-        PixelText(tr("PercentDone", pct), size = Ts.Body, color = Bl.TextDim)
-    }
-}
-
-@Composable
-private fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnswer: (Boolean) -> Unit) {
+internal fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnswer: (Boolean) -> Unit) {
     PixelDialog(tr("UpdateModQuestion"), onDismiss = { onAnswer(false) }) {
         PixelText(tr("AlreadyInstalled", installed.nameFor(UiLocalization.language)), size = Ts.Body)
         PixelText(tr("InstalledVersionAndFile", installed.version, file.version),
@@ -1025,6 +1310,92 @@ private fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnsw
             PixelButton(tr("Cancel"), { onAnswer(false) }, Modifier.weight(1f), fontSize = Ts.Body)
             PixelButton(tr("Update"), { onAnswer(true) }, Modifier.weight(1f), fill = Bl.TitleFill,
                 fontSize = Ts.Body)
+        }
+    }
+}
+
+@Composable
+private fun SubpackDialog(
+    staged: ModRepository.StagedPackage,
+    onAnswer: (Set<String>?) -> Unit,
+) {
+    // Reimportar mantém a escolha: instalado vem marcado; primeira vez, todos os válidos.
+    var selected by remember(staged) {
+        mutableStateOf(
+            staged.choices.filter { it.error == null && it.installed }
+                .map { it.relPath }.toSet()
+                .ifEmpty {
+                    staged.choices.filter { it.error == null }.map { it.relPath }.toSet()
+                },
+        )
+    }
+    PixelDialog(tr("SubpacksTitle"), onDismiss = { onAnswer(null) }) {
+        PixelText(tr("SubpacksHint"), size = Ts.Small, color = Bl.TextDim)
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (choice in staged.choices) {
+                val valid = choice.error == null
+                val checked = choice.relPath in selected
+                Row(
+                    Modifier.fillMaxWidth()
+                        .pixelPanel(
+                            fill = if (checked) Bl.EnabledPanel else Bl.DisabledPanel,
+                            raised = false,
+                        )
+                        .then(
+                            if (valid) {
+                                Modifier.pixelClickable {
+                                    selected = if (checked) {
+                                        selected - choice.relPath
+                                    } else {
+                                        selected + choice.relPath
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PixelText(
+                        if (checked) "[x]" else "[ ]",
+                        size = Ts.Body,
+                        color = if (valid) Bl.PressedText else Bl.TextFaint,
+                        modifier = Modifier.padding(end = 10.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        PixelText(
+                            choice.name,
+                            size = Ts.Body,
+                            color = if (valid) Bl.Text else Bl.TextFaint,
+                        )
+                        PixelText(
+                            listOf(choice.author, choice.version)
+                                .filter { it.isNotBlank() }.joinToString(" · ") +
+                                if (choice.installed) " · " + tr("SubpackInstalled") else "",
+                            size = Ts.Small,
+                            color = Bl.TextFaint,
+                        )
+                        choice.error?.let {
+                            PixelText(it, size = Ts.Small, color = Bl.Bad)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(tr("Cancel"), { onAnswer(null) }, Modifier.weight(1f), fontSize = Ts.Body)
+            PixelButton(
+                tr("InstallSelected"),
+                { if (selected.isNotEmpty()) onAnswer(selected) },
+                Modifier.weight(1f),
+                fill = Bl.TitleFill,
+                fontSize = Ts.Body,
+            )
         }
     }
 }

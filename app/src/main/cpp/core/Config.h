@@ -12,6 +12,20 @@ struct ModSpec {
 
 ModSpec parseModSpec(const std::string& texto);
 
+inline bool entryHasKind(const std::string& entry, const char* kind) {
+    if (entry.empty() || entry[0] != '@') return false;
+    size_t start = 1;
+    while (start <= entry.size()) {
+        size_t plus = entry.find('+', start);
+        if (entry.compare(start, (plus == std::string::npos ? entry.size() : plus) - start, kind) == 0) {
+            return true;
+        }
+        if (plus == std::string::npos) break;
+        start = plus + 1;
+    }
+    return false;
+}
+
 struct Config {
     std::string gameLibDir;
     std::string modsDir;
@@ -19,6 +33,7 @@ struct Config {
     std::string logPath;
     std::string cmdPath;
     bool showErrors = true;
+    bool modMenu = true;
     bool verboseLog = false;
     int64_t gameVersion = 0;
     std::string dotnetDir;

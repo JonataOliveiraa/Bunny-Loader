@@ -44,6 +44,7 @@ bool checkExc(JNIEnv* env, const char* where) {
 }
 
 jclass g_bridge = nullptr;
+std::atomic<bool> g_buttonVisible{true};
 jmethodID g_showError = nullptr;
 std::mutex g_errorSeenLock;
 std::unordered_set<size_t> g_errorSeen;
@@ -283,6 +284,10 @@ jboolean JNICALL jni_cheatsBlocked(JNIEnv*, jclass) {
     return bl::runtime::cheatsBlocked() ? JNI_TRUE : JNI_FALSE;
 }
 
+jboolean JNICALL jni_buttonVisible(JNIEnv*, jclass) {
+    return g_buttonVisible.load(std::memory_order_relaxed) ? JNI_TRUE : JNI_FALSE;
+}
+
 jboolean JNICALL jni_inWorld(JNIEnv*, jclass) {
     return runtime::inWorld() ? JNI_TRUE : JNI_FALSE;
 }
@@ -436,6 +441,11 @@ jobject loadDexFromFile(JNIEnv* env, jobject activity, jobject parent) {
 
 }
 
+bool showCheatButton(bool visible) {
+    g_buttonVisible.store(visible, std::memory_order_relaxed);
+    return config().modMenu;
+}
+
 void installCheatButton() {
     JavaVM* vm = appJavaVM();
     if (!vm) return;
@@ -508,6 +518,7 @@ void installCheatButton() {
         {"nRestartReady", "()Z", reinterpret_cast<void*>(&jni_restartReady)},
         {"nSetGameFrozen", "(Z)V", reinterpret_cast<void*>(&jni_setGameFrozen)},
         {"nCheatsBlocked", "()Z", reinterpret_cast<void*>(&jni_cheatsBlocked)},
+        {"nButtonVisible", "()Z", reinterpret_cast<void*>(&jni_buttonVisible)},
     };
     if (env->RegisterNatives(bridge, nm, sizeof(nm) / sizeof(nm[0])) != JNI_OK) {
         checkExc(env, "RegisterNatives");

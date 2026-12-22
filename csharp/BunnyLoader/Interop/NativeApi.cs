@@ -185,6 +185,8 @@ internal unsafe struct NativeApi
     public delegate* unmanaged<IntPtr, float*, int> SpriteMatrixGet;
     public delegate* unmanaged<IntPtr, void> SpriteMatrixDrop;
     public delegate* unmanaged<int*> SpriteMatrixPending;
+    public delegate* unmanaged<byte*, int, int> SoundPackInfo;
+    public delegate* unmanaged<int, int> ShowMenuButton;
 }
 
 [StructLayout(LayoutKind.Sequential)]

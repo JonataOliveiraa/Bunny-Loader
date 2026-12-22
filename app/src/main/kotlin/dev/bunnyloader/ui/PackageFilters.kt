@@ -17,7 +17,7 @@ internal enum class PackageSort(private val sourceLabel: String) {
 }
 
 internal enum class ExploreSort(private val sourceLabel: String) {
-    POPULAR("SortMostDownloaded"), NAME("SortAZ"), LIGHTEST("SortSmallest"), HEAVIEST("SortLargest");
+    POPULAR("SortMostDownloaded"), NEWEST("SortNewest"), NAME("SortAZ"), LIGHTEST("SortSmallest"), HEAVIEST("SortLargest");
     val label: String get() = tr(sourceLabel)
 }
 
@@ -49,7 +49,7 @@ internal fun searchPackages(
         ?: PackageSearchIndex(packages, language))
     val wantedCategory = category?.let(::searchText)
     return packages.filter {
-        (type == null || it.manifest.packType == type) &&
+        (type == null || type in it.manifest.packTypes) &&
             (wantedCategory == null || searchText(it.manifest.category) == wantedCategory) &&
             (search == null || search.matches(it.uid, terms))
     }
@@ -88,6 +88,7 @@ internal fun sortExplore(
     val byName = Comparator<Catalog.Entry> { a, b -> names.compare(a.manifest.nameFor(language), b.manifest.nameFor(language)) }
     return packages.sortedWith(when (sort) {
         ExploreSort.POPULAR -> compareByDescending<Catalog.Entry> { downloads[it.uid] ?: -1L }.then(byName)
+        ExploreSort.NEWEST -> compareByDescending<Catalog.Entry> { it.remote?.publishedMillis ?: Long.MIN_VALUE }.then(byName)
         ExploreSort.NAME -> byName
         ExploreSort.LIGHTEST -> compareBy<Catalog.Entry> { it.sizeBytes }.then(byName)
         ExploreSort.HEAVIEST -> compareByDescending<Catalog.Entry> { it.sizeBytes }.then(byName)
