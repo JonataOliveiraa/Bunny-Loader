@@ -23,6 +23,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -189,6 +190,7 @@ class Shell(context: Context) {
         private set
     private var refreshRequested = false
     private var refreshRunning = false
+    private var sizeJob: kotlinx.coroutines.Job? = null
 
     var imported by mutableStateOf(emptyList<Catalog.Entry>())
         private set
@@ -751,6 +753,33 @@ class Shell(context: Context) {
         }
     }
 
+    private fun measurePackages(entries: List<Catalog.Entry>, cache: android.content.SharedPreferences) {
+        sizeJob?.cancel()
+        sizeJob = scope.launch {
+            val sizes = withContext(Dispatchers.IO) {
+                val edits = cache.edit()
+                val measured = entries.associateWith { entry ->
+                    var total = 0L
+                    for (file in java.io.File(entry.assetDir).walkTopDown()) {
+                        ensureActive()
+                        if (file.isFile) total += file.length()
+                    }
+                    if (total != entry.sizeBytes) edits.putLong(entry.uid, total)
+                    total
+                }
+                ensureActive()
+                edits.apply()
+                measured
+            }
+            fun updated(entry: Catalog.Entry): Catalog.Entry {
+                val bytes = sizes[entry] ?: return entry
+                return if (entry.sizeBytes == bytes) entry else entry.copy(sizeBytes = bytes)
+            }
+            packages = packages.map(::updated)
+            imported = imported.map(::updated)
+        }
+    }
+
     /** selected null = cancelou; senão instala os subpacks marcados. */
     fun answerSubpacks(selected: Set<String>?) {
         val pkg = pendingSubpacks ?: return
@@ -855,6 +884,7 @@ class Shell(context: Context) {
     }
 
     fun rescan() {
+        val cache = sourceContext.getSharedPreferences("packageSizes", 0)
         refreshRequested = true
         if (refreshRunning) return
         refreshRunning = true
@@ -865,7 +895,7 @@ class Shell(context: Context) {
                     refreshRequested = false
                     val scanned = installLock.withLock {
                         withContext(Dispatchers.IO) {
-                            repo.list().mapNotNull { m -> repo.dirOf(m.uid)?.let { catalog.fromDisk(m, it) } }
+                            repo.list().mapNotNull { m -> repo.dirOf(m.uid)?.let { catalog.fromDisk(m, it, cache.getLong(m.uid, -1L)) } }
                         }
                     }
                     enabled = scanned.filter { !it.manifest.isOutdated && repo.isEnabled(it.uid) }
@@ -878,6 +908,7 @@ class Shell(context: Context) {
                     val catalogIds = entries.map { it.uid }.toSet()
                     imported = packages.filter { it.uid !in catalogIds }
                     updateNotices = updateNotices.filter { it.uid in installedVersions }
+                    measurePackages(scanned, cache)
                     if (remoteStatus == RemoteStatus.Ready || remoteStatus is RemoteStatus.Failed) {
                         offerUpdateNotices(remote)
                     }
