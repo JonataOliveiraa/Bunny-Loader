@@ -226,6 +226,7 @@ val d8Jar = android.sdkDirectory.resolve("build-tools").listFiles().orEmpty()
 val javaBin = File(System.getProperty("java.home"), "bin")
 val cheatBridgeSources = files(
     fileTree("src/cheatbridge/java"),
+    "src/main/java/bunny/ErrorReport.java",
     "src/main/java/bunny/TranslationCatalog.java",
     "src/main/java/bunny/MenuLocalization.java",
 )
