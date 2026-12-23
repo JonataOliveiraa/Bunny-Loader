@@ -138,9 +138,13 @@ Watched g_watched[] = {
 struct Vec2 { float x, y; };
 struct Rect { int32_t x, y, w, h; };
 struct NullableRect { uint8_t has; int32_t x, y, w, h; };
+// Terraria.Graphics.VertexColors: four Colors (dump-proven layout).
+struct VertexColors { uint32_t topLeft, topRight, bottomLeft, bottomRight; };
 // One SpriteBatch.Draw call held back until just before End (see the draw
 // hooks below); kind selects the overload to replay it through.
-enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor, RefSrc, RefSrcVector, RefSrcSimple, RefSrcColor, Fast };
+enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor, RefSrc, RefSrcVector,
+                      RefSrcSimple, RefSrcColor, Fast, PosRefSrc, PosRefSrcVector, VertexFloat, VertexVector,
+                      VertexRefSrcFloat, VertexRefSrcVector };
 struct DeferredDraw {
     void* batch;
     void* texture;
@@ -156,7 +160,9 @@ struct DeferredDraw {
     float depth;
     const MethodInfo* method;
     DrawKind kind;
+    VertexColors vertex{};
 };
+int g_drawHooksInstalled = 0;
 std::vector<DeferredDraw> g_deferredDraws;
 bool g_packdiagSweepLogged = false;
 int g_packdiagDrawLogs = 0;
@@ -819,6 +825,17 @@ using DrawRefSrcVectorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float
 using DrawRefSrcSimpleFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, float, const MethodInfo*);
 using DrawRefSrcColorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, const MethodInfo*);
 using DrawFastFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, int32_t, const MethodInfo*);
+// The remaining dump-proven overloads: position by value + ref srcRect, the
+// VertexColors family and the mega Nullable pair. Hooking every Draw /
+// Draw_Fast overload means a slot back or item can no longer slip past the
+// swap/defer through an unhooked signature, and the packdiag kind log names the
+// overload the accessory screen actually uses.
+using DrawPosRefSrcFn = void (*)(void*, void*, Vec2, Rect*, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawPosRefSrcVectorFn = void (*)(void*, void*, Vec2, Rect*, uint32_t, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawVertexFloatFn = void (*)(void*, void*, Vec2, NullableRect, VertexColors*, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawVertexVectorFn = void (*)(void*, void*, Vec2, NullableRect, VertexColors*, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawVertexRefSrcFloatFn = void (*)(void*, void*, Vec2, Rect*, VertexColors*, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawVertexRefSrcVectorFn = void (*)(void*, void*, Vec2, Rect*, VertexColors*, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
 DrawFloatFn g_drawFloat = nullptr;
 DrawRefFn g_drawRef = nullptr;
 DrawVectorFn g_drawVector = nullptr;
@@ -832,6 +849,12 @@ DrawRefSrcVectorFn g_drawRefSrcVector = nullptr;
 DrawRefSrcSimpleFn g_drawRefSrcSimple = nullptr;
 DrawRefSrcColorFn g_drawRefSrcColor = nullptr;
 DrawFastFn g_drawFast = nullptr;
+DrawPosRefSrcFn g_drawPosRefSrc = nullptr;
+DrawPosRefSrcVectorFn g_drawPosRefSrcVector = nullptr;
+DrawVertexFloatFn g_drawVertexFloat = nullptr;
+DrawVertexVectorFn g_drawVertexVector = nullptr;
+DrawVertexRefSrcFloatFn g_drawVertexRefSrcFloat = nullptr;
+DrawVertexRefSrcVectorFn g_drawVertexRefSrcVector = nullptr;
 bool g_drawHooked = false;
 // The mobile SpriteBatch groups draws by texture and flushes group by group
 // in first-use order, not call order. Vanilla panel and content share one
@@ -898,6 +921,12 @@ const char* drawKindName(DrawKind kind) {
         case DrawKind::RefSrcSimple: return "ref-src-simple";
         case DrawKind::RefSrcColor: return "ref-src-color";
         case DrawKind::Fast: return "fast";
+        case DrawKind::PosRefSrc: return "pos-ref-src";
+        case DrawKind::PosRefSrcVector: return "pos-ref-src-vector";
+        case DrawKind::VertexFloat: return "vertex-float";
+        case DrawKind::VertexVector: return "vertex-vector";
+        case DrawKind::VertexRefSrcFloat: return "vertex-ref-src-float";
+        case DrawKind::VertexRefSrcVector: return "vertex-ref-src-vector";
     }
     return "?";
 }
@@ -1053,6 +1082,78 @@ void drawFastHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* col
     g_drawFast(self, texture, pos, src, color, effects, method);
 }
 
+void drawPosRefSrcHook(void* self, void* texture, Vec2 pos, Rect* src, uint32_t color, float rot, Vec2 origin,
+                       float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (src && shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color, rot, origin, scale, {},
+                   effects, depth, method, DrawKind::PosRefSrc}))
+        return;
+    g_drawPosRefSrc(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawPosRefSrcVectorHook(void* self, void* texture, Vec2 pos, Rect* src, uint32_t color, float rot, Vec2 origin,
+                             Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (src && shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color, rot, origin, 0, scale,
+                   effects, depth, method, DrawKind::PosRefSrcVector}))
+        return;
+    g_drawPosRefSrcVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexFloatHook(void* self, void* texture, Vec2 pos, NullableRect src, VertexColors* color, float rot,
+                         Vec2 origin, float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, src, color->topLeft, rot, origin, scale, {}, effects, depth,
+                          method, DrawKind::VertexFloat};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexVectorHook(void* self, void* texture, Vec2 pos, NullableRect src, VertexColors* color, float rot,
+                          Vec2 origin, Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, src, color->topLeft, rot, origin, 0, scale, effects, depth,
+                          method, DrawKind::VertexVector};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexRefSrcFloatHook(void* self, void* texture, Vec2 pos, Rect* src, VertexColors* color, float rot,
+                               Vec2 origin, float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (src && color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color->topLeft, rot,
+                          origin, scale, {}, effects, depth, method, DrawKind::VertexRefSrcFloat};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexRefSrcFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexRefSrcVectorHook(void* self, void* texture, Vec2 pos, Rect* src, VertexColors* color, float rot,
+                                Vec2 origin, Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (src && color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color->topLeft, rot,
+                          origin, 0, scale, effects, depth, method, DrawKind::VertexRefSrcVector};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexRefSrcVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+
+
+
+
 // Replay this batch's deferred draws right before End flushes, then let
 // End run. Draws queued for another batch stay queued for its own End.
 void batchEndHook(void* self, const MethodInfo* method) {
@@ -1111,6 +1212,30 @@ void batchEndHook(void* self, const MethodInfo* method) {
                 case DrawKind::Fast:
                     g_drawFast(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.effects, draw.method);
                     break;
+                case DrawKind::PosRefSrc:
+                    g_drawPosRefSrc(self, draw.texture, draw.pos, &srcRect, draw.color, draw.rot, draw.origin,
+                                    draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::PosRefSrcVector:
+                    g_drawPosRefSrcVector(self, draw.texture, draw.pos, &srcRect, draw.color, draw.rot, draw.origin,
+                                          draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexFloat:
+                    g_drawVertexFloat(self, draw.texture, draw.pos, draw.src, &draw.vertex, draw.rot, draw.origin,
+                                      draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexVector:
+                    g_drawVertexVector(self, draw.texture, draw.pos, draw.src, &draw.vertex, draw.rot, draw.origin,
+                                       draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexRefSrcFloat:
+                    g_drawVertexRefSrcFloat(self, draw.texture, draw.pos, &srcRect, &draw.vertex, draw.rot,
+                                            draw.origin, draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexRefSrcVector:
+                    g_drawVertexRefSrcVector(self, draw.texture, draw.pos, &srcRect, &draw.vertex, draw.rot,
+                                             draw.origin, draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
             }
         }
         t_replaying = false;
@@ -1119,63 +1244,93 @@ void batchEndHook(void* self, const MethodInfo* method) {
 }
 
 // The float/ref pair is what the phone's GUIHearts/GUIMana use (same pair
-// ResourceDraws hooks for overlays; hooks chain through the trampoline).
-// Which overload the mobile inventory draws item icons through is not
-// provable from the DummyDll (signatures only, no bodies), so the other
-// plausible item overloads are hooked too; the packdiag kind in the log
-// shows which one the phone actually uses. A missing overload only loses
-// deferral for that path, never the draw itself.
+// ResourceDraws hooks for overlays; hooks chain through the trampoline) and
+// stays the gate: without it, swap/deferral stays off. Every other overload
+// is best-effort on top of it.
 void installDrawHooks() {
     if (g_drawHooked || g_named.empty()) return;
     Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
-    auto find = [&](const char* signature) {
-        return batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(signature)) : nullptr;
+    // Every Draw/Draw_Fast overload in the game dump position-based family (19), each counted and
+    // named when unavailable, so the phone log proves coverage instead of
+    // the picture suggesting a missing hook. A missing overload only loses
+    // swap/deferral for that path, never the draw itself.
+    auto hookOne = [&](const char* kind, const char* signature, auto hookFn, auto* original) {
+        const MethodInfo* method =
+            batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(signature)) : nullptr;
+        if (!method) {
+            BL_WARN("packdiag draw: %s unavailable (signature not found)", kind);
+            return false;
+        }
+        if (!hook::install(method, hookFn, original)) {
+            BL_WARN("packdiag draw: %s unavailable (hook refused)", kind);
+            return false;
+        }
+        ++g_drawHooksInstalled;
+        return true;
     };
-    const MethodInfo* drawFloat = find(
-        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)");
-    const MethodInfo* drawRef = find(
-        "void Draw(Texture2D texture, ref Vector2 position, ref Color color, float rotation, Vector2 origin, float scale)");
-    const MethodInfo* drawVector = find(
-        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)");
-    const MethodInfo* drawDest = find(
-        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)");
-    const MethodInfo* drawDestSimple = find(
-        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color)");
-    const MethodInfo* drawPosColor = find("void Draw(Texture2D texture, Vector2 position, Color color)");
-    const MethodInfo* drawPosSrcColor =
-        find("void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color)");
-    const MethodInfo* drawDestColor = find("void Draw(Texture2D texture, Rectangle destinationRectangle, Color color)");
+    const bool floatHooked = hookOne("float",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawFloatHook, &g_drawFloat);
+    const bool refHooked = hookOne("ref",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Color color, float rotation, Vector2 origin, float scale)",
+        drawRefHook, &g_drawRef);
+    g_drawHooked = floatHooked && refHooked;
+    if (!g_drawHooked) {
+        BL_WARN("packdiag draw: float/ref unavailable; draw swap/deferral off (%d/19 installed)", g_drawHooksInstalled);
+        return;
+    }
+    hookOne("vector",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawVectorHook, &g_drawVector);
+    hookOne("dest",
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)",
+        drawDestHook, &g_drawDest);
+    hookOne("dest-simple",
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color)",
+        drawDestSimpleHook, &g_drawDestSimple);
+    hookOne("pos-color", "void Draw(Texture2D texture, Vector2 position, Color color)", drawPosColorHook, &g_drawPosColor);
+    hookOne("pos-src-color",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color)",
+        drawPosSrcColorHook, &g_drawPosSrcColor);
+    hookOne("dest-color", "void Draw(Texture2D texture, Rectangle destinationRectangle, Color color)",
+            drawDestColorHook, &g_drawDestColor);
+    hookOne("ref-src",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects)",
+        drawRefSrcHook, &g_drawRefSrc);
+    hookOne("ref-src-vector",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects)",
+        drawRefSrcVectorHook, &g_drawRefSrcVector);
+    hookOne("ref-src-simple",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale)",
+        drawRefSrcSimpleHook, &g_drawRefSrcSimple);
+    hookOne("ref-src-color",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color)",
+        drawRefSrcColorHook, &g_drawRefSrcColor);
+    hookOne("fast",
+        "void Draw_Fast(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, SpriteEffects effects)",
+        drawFastHook, &g_drawFast);
+    hookOne("pos-ref-src",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawPosRefSrcHook, &g_drawPosRefSrc);
+    hookOne("pos-ref-src-vector",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawPosRefSrcVectorHook, &g_drawPosRefSrcVector);
+    hookOne("vertex-float",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, ref VertexColors color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawVertexFloatHook, &g_drawVertexFloat);
+    hookOne("vertex-vector",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, ref VertexColors color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawVertexVectorHook, &g_drawVertexVector);
+    hookOne("vertex-ref-src-float",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, ref VertexColors color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawVertexRefSrcFloatHook, &g_drawVertexRefSrcFloat);
+    hookOne("vertex-ref-src-vector",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, ref VertexColors color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawVertexRefSrcVectorHook, &g_drawVertexRefSrcVector);
     const MethodInfo* end = batch ? il2cpp::api().class_get_method_from_name(batch, "End", 0) : nullptr;
-    g_drawHooked = drawFloat && drawRef && hook::install(drawFloat, drawFloatHook, &g_drawFloat) &&
-                   hook::install(drawRef, drawRefHook, &g_drawRef);
-    const bool vectorHooked = g_drawHooked && drawVector && hook::install(drawVector, drawVectorHook, &g_drawVector);
-    const bool destHooked = g_drawHooked && drawDest && hook::install(drawDest, drawDestHook, &g_drawDest);
-    const bool destSimpleHooked =
-        g_drawHooked && drawDestSimple && hook::install(drawDestSimple, drawDestSimpleHook, &g_drawDestSimple);
-    if (g_drawHooked && drawPosColor) hook::install(drawPosColor, drawPosColorHook, &g_drawPosColor);
-    if (g_drawHooked && drawPosSrcColor) hook::install(drawPosSrcColor, drawPosSrcColorHook, &g_drawPosSrcColor);
-    if (g_drawHooked && drawDestColor) hook::install(drawDestColor, drawDestColorHook, &g_drawDestColor);
-    const MethodInfo* drawRefSrc = find(
-        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects)");
-    const MethodInfo* drawRefSrcVector = find(
-        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects)");
-    const MethodInfo* drawRefSrcSimple = find(
-        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale)");
-    const MethodInfo* drawRefSrcColor =
-        find("void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color)");
-    const MethodInfo* drawFast =
-        find("void Draw_Fast(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, SpriteEffects effects)");
-    int refSrcHooked = 0;
-    if (g_drawHooked && drawRefSrc && hook::install(drawRefSrc, drawRefSrcHook, &g_drawRefSrc)) ++refSrcHooked;
-    if (g_drawHooked && drawRefSrcVector && hook::install(drawRefSrcVector, drawRefSrcVectorHook, &g_drawRefSrcVector)) ++refSrcHooked;
-    if (g_drawHooked && drawRefSrcSimple && hook::install(drawRefSrcSimple, drawRefSrcSimpleHook, &g_drawRefSrcSimple)) ++refSrcHooked;
-    if (g_drawHooked && drawRefSrcColor && hook::install(drawRefSrcColor, drawRefSrcColorHook, &g_drawRefSrcColor)) ++refSrcHooked;
-    if (g_drawHooked && drawFast && hook::install(drawFast, drawFastHook, &g_drawFast)) ++refSrcHooked;
-    g_batchEndHooked = g_drawHooked && end && hook::install(end, batchEndHook, &g_batchEnd);
-    BL_INFO("packdiag draw: float/ref %s, vector %s, dest %s, dest-simple %s, ref-src %d/5, end %s",
-            g_drawHooked ? "installed" : "unavailable", vectorHooked ? "installed" : "unavailable",
-            destHooked ? "installed" : "unavailable", destSimpleHooked ? "installed" : "unavailable",
-            refSrcHooked, g_batchEndHooked ? "installed" : "unavailable");
+    g_batchEndHooked = end && hook::install(end, batchEndHook, &g_batchEnd);
+    BL_INFO("packdiag draw: %d/19 overloads installed, end %s", g_drawHooksInstalled,
+            g_batchEndHooked ? "installed" : "unavailable");
 }
 
 // Called from finish(), after the async load. No pack, no hooks.
