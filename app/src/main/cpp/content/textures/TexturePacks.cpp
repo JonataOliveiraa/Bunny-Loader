@@ -83,33 +83,76 @@ struct LayoutTexture {
 std::map<std::string, LayoutTexture> g_layoutTextures;
 std::unordered_set<std::string> g_layoutUnknownLogged;
 int g_packdiagLayoutLogs = 0;
-// Slot backs (Inventory_Back..25): the equipment/coin/ammo GUI caches the
-// vanilla Texture2D directly, like the minimap frame did, so neither the
-// asset swap nor the layout hook reaches it -- only the main inventory
-// (layout ids inventory_back/back3 in the phone log) changed. Every vanilla
-// pointer seen for a slot-back key (asset Value before replacement, layout
-// original) is mapped to the pack texture and swapped at draw time.
+// Slot backs: plain Inventory_Back..25, the highlighted Inventory_BackH..
+// 22H family (string literals in the game dump, including the layout
+// TextureIds Inventory_Back2H/4H/5H), LastSelected/Pulse/HighlightSlot/
+// Research and Inventory_BackHighlight..22 (TextureAssets fields). The
+// equipment/coin/ammo GUI caches the vanilla Texture2D directly, like the
+// minimap frame did, so neither the asset swap nor the layout hook reaches
+// it -- only the main inventory (layout ids inventory_back/back3 in the
+// phone log) changed. Every vanilla pointer seen for a slot-back key
+// (asset Value before replacement, layout original) is mapped to the pack
+// texture and swapped at draw time.
 std::map<void*, void*> g_slotBackSwaps;
+// Pack textures already serving as a slot back (asset replacement or layout
+// decode). A pack pointer must never be registered as the "vanilla" side
+// of a swap: the late pairing below once mapped the pack asset texture to
+// the layout texture, which at draw time could downgrade an exact variant
+// to the layout alias. Cleared with the swaps on restore, before the
+// textures are destroyed and their pointers can be reused.
+std::unordered_set<void*> g_packSlotTextures;
 int g_packdiagSlotLogs = 0;
 
 bool isSlotBackKey(const std::string& key) {
     const std::string prefix = "images/inventory_back";
     if (key.rfind(prefix, 0) != 0) return false;
     const std::string rest = key.substr(prefix.size());
-    if (rest.empty()) return true;
-    if (rest.rfind("highlight", 0) == 0) return true;
-    return std::all_of(rest.begin(), rest.end(), [](char c) { return c >= '0' && c <= '9'; });
+    if (rest.empty() || rest == "h" || rest == "lastselected" || rest == "pulse" ||
+        rest == "highlightslot" || rest == "research" || rest == "highlight")
+        return true;
+    const auto digits = [](std::string_view text) {
+        return !text.empty() &&
+               std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
+    };
+    if (digits(rest)) return true;
+    if (rest.back() == 'h' && digits(std::string_view(rest).substr(0, rest.size() - 1))) return true;
+    return rest.rfind("highlight", 0) == 0 && digits(std::string_view(rest).substr(9));
 }
 
 std::vector<std::string> slotBackKeys() {
     std::vector<std::string> keys = {"images/inventory_back"};
     for (int i = 2; i <= 25; ++i) keys.push_back("images/inventory_back" + std::to_string(i));
+    keys.push_back("images/inventory_backh");
+    for (int i = 2; i <= 22; ++i) keys.push_back("images/inventory_back" + std::to_string(i) + "h");
+    for (const char* named : {"lastselected", "pulse", "highlightslot", "research"})
+        keys.push_back(std::string("images/inventory_back") + named);
+    keys.push_back("images/inventory_backhighlight");
+    for (int i = 2; i <= 22; ++i) keys.push_back("images/inventory_backhighlight" + std::to_string(i));
     return keys;
 }
 
+// The plain counterpart a missing variant aliases from the same pack:
+// Back2H/BackHighlight2 -> Back2 (same slot kind), BackH/BackHighlight and
+// the named variants -> Inventory_Back. The generic plain back is the
+// second choice for a numbered variant.
+std::vector<std::string> slotBackFallbackKeys(const std::string& key) {
+    const std::string plain = "images/inventory_back";
+    if (key == plain) return {};
+    const std::string rest = key.substr(plain.size());
+    std::string counterpart = plain;
+    if (rest.size() > 1 && rest.back() == 'h' && rest[0] >= '0' && rest[0] <= '9')
+        counterpart = plain + rest.substr(0, rest.size() - 1);
+    else if (rest.rfind("highlight", 0) == 0 && rest.size() > 9 && rest[9] >= '0' && rest[9] <= '9')
+        counterpart = plain + rest.substr(9);
+    if (counterpart == plain) return {plain};
+    return {counterpart, plain};
+}
+
 void noteSlotBackSwap(const std::string& key, void* vanilla, void* replacement) {
-    if (!vanilla || !replacement || vanilla == replacement || !isSlotBackKey(key)) return;
-    if (g_slotBackSwaps.emplace(vanilla, replacement).second && g_packdiagSlotLogs < 24) {
+    if (!replacement || !isSlotBackKey(key)) return;
+    g_packSlotTextures.insert(replacement);
+    if (!vanilla || vanilla == replacement || g_packSlotTextures.count(vanilla)) return;
+    if (g_slotBackSwaps.emplace(vanilla, replacement).second && g_packdiagSlotLogs < 80) {
         ++g_packdiagSlotLogs;
         BL_INFO("packdiag slot: %s vanilla %p -> pack %p (draw swap)", key.c_str(), vanilla, replacement);
     }
@@ -269,8 +312,21 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     auto& a = il2cpp::api();
     auto saved = g_namedSaved.find(original);
     if (saved != g_namedSaved.end()) {
-        // Keep original Source: reload/Wait must not see a sourceless asset.
-        return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement),
+        Il2CppObject* replacement = a.gchandle_get_target(saved->second.replacement);
+        // Re-note on every reapply: an asset first applied before its
+        // vanilla Value loaded (value nullptr) never registered the vanilla
+        // pointer, and a Value the game overwrote since is exactly the
+        // vanilla texture the GUI may have cached. The pack-pointer guard
+        // in noteSlotBackSwap keeps a current pack Value from being
+        // registered as vanilla.
+        const std::string key = canonical(name);
+        noteSlotBackSwap(key, content::textureAssetValue(original), replacement);
+        if (saved->second.value)
+            noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value), replacement);
+        // Keep the original Source: the asset stays a faithful vanilla asset
+        // with only its Value swapped, so managed reload/Wait paths that
+        // consult Source do not see a sourceless asset.
+        return content::replaceTextureAssetValue(original, replacement,
                                                  saved->second.source ? a.gchandle_get_target(saved->second.source) : nullptr);
     }
     const bool bypass = g_bypass;
@@ -547,6 +603,7 @@ bool restore() {
     }
     g_layoutTextures.clear();
     g_slotBackSwaps.clear();
+    g_packSlotTextures.clear();
     g_packdiagSlotLogs = 0;
     g_packdiagFirstSlotSwapLogged = false;
     g_packdiagSeenTextures.clear();
@@ -630,9 +687,12 @@ void addHudAliases(const std::vector<Pack>& packs) {
 }
 
 // A pack that brings only some slot-back variants (often just
-// Inventory_Back) left every other slot kind vanilla. Each missing variant
-// falls back to the same pack's plain Inventory_Back (or its first variant),
-// pack by pack in priority order, exact file always winning its own key.
+// Inventory_Back) left every other slot kind vanilla -- including the
+// highlighted BackH/Highlight variants and LastSelected/Pulse/
+// HighlightSlot/Research, which no key list covered. Each missing variant
+// falls back to the same pack's plain counterpart (Back2H -> Back2, then
+// the generic Inventory_Back, then its first variant), pack by pack in
+// priority order, exact file always winning its own key.
 void addSlotBackAliases(const std::vector<Pack>& packs) {
     const auto keys = slotBackKeys();
     std::map<std::string, std::vector<Candidate>> original;
@@ -644,16 +704,25 @@ void addSlotBackAliases(const std::vector<Pack>& packs) {
     for (const auto& key : keys) {
         std::vector<Candidate> merged;
         for (const auto& pack : packs) {
-            const Candidate* pick = nullptr;
-            bool exact = false;
-            for (const auto& [other, candidates] : original) {
-                for (const auto& candidate : candidates) {
-                    if (candidate.uid != pack.uid) continue;
-                    if (other == key) { pick = &candidate; exact = true; }
-                    else if (!pick || other == keys.front()) pick = &candidate;
+            const auto candidateFrom = [&](const std::string& from) -> const Candidate* {
+                const auto it = original.find(from);
+                if (it == original.end()) return nullptr;
+                for (const auto& candidate : it->second)
+                    if (candidate.uid == pack.uid) return &candidate;
+                return nullptr;
+            };
+            const Candidate* pick = candidateFrom(key);
+            const bool exact = pick != nullptr;
+            if (!pick)
+                for (const auto& fallback : slotBackFallbackKeys(key))
+                    if ((pick = candidateFrom(fallback))) break;
+            if (!pick)
+                for (const auto& [other, candidates] : original) {
+                    (void)other;
+                    for (const auto& candidate : candidates)
+                        if (candidate.uid == pack.uid) { pick = &candidate; break; }
+                    if (pick) break;
                 }
-                if (exact) break;
-            }
             if (!pick) continue;
             merged.push_back(*pick);
             merged.back().alias = !exact;
@@ -762,6 +831,12 @@ void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
             if (otherId != id && other.texture && other.path == candidate.path) {
                 layout.texture = other.texture;
                 layout.path = candidate.path;
+                if (isSlotBackKey(id)) g_packSlotTextures.insert(layout.texture);
+                if (g_packdiagLayoutLogs < 80) {
+                    ++g_packdiagLayoutLogs;
+                    BL_INFO("packdiag layout: %s -> pack texture %p (shared decode of %s)", id.c_str(),
+                            layout.texture, candidate.name.c_str());
+                }
                 return;
             }
         }
@@ -780,7 +855,8 @@ void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
         layout.texture = texture;
         layout.handle = handle;
         layout.path = candidate.path;
-        if (g_packdiagLayoutLogs < 32) {
+        if (isSlotBackKey(id)) g_packSlotTextures.insert(texture);
+        if (g_packdiagLayoutLogs < 80) {
             ++g_packdiagLayoutLogs;
             BL_INFO("packdiag layout: %s -> pack texture %p (%dx%d, %s)", id.c_str(), texture, w, h,
                     candidate.name.c_str());
@@ -807,10 +883,17 @@ void loadPendingLayoutTextures() {
         auto layout = g_layoutTextures.find(key);
         if (layout == g_layoutTextures.end() || !layout->second.texture) continue;
         auto saved = g_namedSaved.find(asset);
-        if (saved != g_namedSaved.end() && saved->second.value)
-            noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value), layout->second.texture);
-        else if (Il2CppObject* value = content::textureAssetValue(asset))
+        if (saved != g_namedSaved.end()) {
+            if (saved->second.value)
+                noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value), layout->second.texture);
+            // Applied before the vanilla Value loaded: the current Value is
+            // the pack replacement, so registering it would map pack ->
+            // layout. The vanilla pointer is learned from the layout hook's
+            // original, or when the game overwrites the asset and the saved
+            // path in applyNamed re-notes it.
+        } else if (Il2CppObject* value = content::textureAssetValue(asset)) {
             noteSlotBackSwap(key, value, layout->second.texture);
+        }
     }
 }
 
