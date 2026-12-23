@@ -64,6 +64,30 @@ Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) 
 // cache the vanilla Texture2D directly instead of reading the asset every
 // draw; then swapping the asset Value alone never reaches the screen, so
 // the draw hooks below also swap a cached vanilla pointer for the pack
+// Mobile GUI panels are served by Texture_Layout.get_Texture from its own
+// dictionary cache, never from Main.Assets, so replacing an asset Value
+// alone never reaches them: the minimap frame proved it, and the equipment,
+// coin and ammo slot backs staying vanilla while the main inventory slots
+// swap points at the same path for them. So get_Texture is hooked generally:
+// any TextureId whose canonical name the pack brings returns the pack
+// texture for that id (see getTextureHook below). Textures load lazily, one
+// per id actually asked for, in the tick instead of inside the draw.
+constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
+struct LayoutTexture {
+    Il2CppObject* texture = nullptr;
+    uint32_t handle = 0;
+    std::string path;
+    bool failed = false;
+    bool warned = false;
+};
+std::map<std::string, LayoutTexture> g_layoutTextures;
+std::unordered_set<std::string> g_layoutUnknownLogged;
+int g_packdiagLayoutLogs = 0;
+// Watched HUD textures (packdiag): the vanilla Texture2D each asset
+// held before replacement and the pack texture that replaced it. The mobile
+// GUI may cache the vanilla Texture2D directly instead of reading the asset
+// every draw; then swapping the asset Value alone never reaches the screen,
+// so the draw hooks below also swap a cached vanilla pointer for the pack
 // one. Pointers stay alive through the g_namedSaved GC handles.
 struct Watched { const char* key; void* vanilla = nullptr; void* replacement = nullptr; bool loggedApply = false; };
 Watched g_watched[] = {
@@ -345,6 +369,7 @@ void retryFailedCandidates() {
     g_sweepRounds = 0;
     for (auto& [key, candidates] : g_named)
         for (auto& candidate : candidates) candidate.failed = false;
+    for (auto& [id, layout] : g_layoutTextures) layout.failed = false;
 }
 
 void sweepNamedAssets() {
@@ -411,7 +436,14 @@ bool restore() {
     for (auto& watched : g_watched) { watched.vanilla = nullptr; watched.replacement = nullptr; watched.loggedApply = false; }
     g_packdiagSweepLogged = false;
     g_packdiagDrawLogs = 0;
+    g_packdiagLayoutLogs = 0;
     g_deferredFills.clear();
+    g_layoutUnknownLogged.clear();
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (layout.texture) content::destroyGameTexture(layout.texture);
+        if (layout.handle) a.gchandle_free(layout.handle);
+    }
+    g_layoutTextures.clear();
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -497,6 +529,111 @@ void index(const std::vector<Pack>& packs) {
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
     addHudAliases(packs);
+}
+
+// The mobile GUI writes a path into each panel layout's TextureId (GUIMap
+// writes "Images/UI/Minimap/<Style>/MinimapFrame" for the frame) and
+// Texture_Layout.get_Texture serves it from its own dictionary cache, never
+// reading Main.Assets. Hook get_Texture generally: the original runs first
+// (its caches stay consistent for when the pack goes away), then any
+// TextureId whose canonical name the pack brings returns the pack texture
+// for that id. That covers the minimap frame, the equipment/coin/ammo slot
+// backs, boss-bar panels and any other layout panel the pack names the
+// same way; ids the pack does not bring keep the original texture.
+using GetTextureFn = void* (*)(void*, const MethodInfo*);
+GetTextureFn g_getTexture = nullptr;
+bool g_getTextureHooked = false;
+int32_t g_textureIdAt = -1;
+
+std::string layoutTextureId(void* layout) {
+    if (!layout || g_textureIdAt < 0) return {};
+    auto* id = *reinterpret_cast<Il2CppString**>(static_cast<char*>(layout) + g_textureIdAt);
+    std::string result;
+    if (id) for (int i = 0; i < id->length; ++i) {
+        if (id->chars[i] > 127) return {};
+        result += static_cast<char>(id->chars[i]);
+    }
+    return result;
+}
+
+// Bounded packdiag for ids the pack does not bring, filtered to the panels
+// under investigation: if the mobile id form differs from the pack path,
+// this log shows the real form instead of guessing aliases.
+void logUnknownLayoutId(const std::string& id) {
+    const bool watched = id.find("inventory") != std::string::npos || id.find("minimap") != std::string::npos ||
+                         id.find("boss") != std::string::npos || id.find("coin") != std::string::npos ||
+                         id.find("ammo") != std::string::npos || id.find("equipment") != std::string::npos;
+    if (!watched || g_layoutUnknownLogged.size() >= 24 || !g_layoutUnknownLogged.insert(id).second) return;
+    BL_INFO("packdiag layout: TextureId %s not in pack; keeping original", id.c_str());
+}
+
+void* getTextureHook(void* self, const MethodInfo* method) {
+    void* texture = g_getTexture(self, method);
+    if (g_named.empty()) return texture;
+    const std::string id = canonical(layoutTextureId(self));
+    if (id.empty()) return texture;
+    auto cached = g_layoutTextures.find(id);
+    if (cached != g_layoutTextures.end())
+        return cached->second.texture ? cached->second.texture : texture;
+    if (!g_named.count(id)) {
+        logUnknownLayoutId(id);
+        return texture;
+    }
+    // First ask for a pack id: queue the decode for the tick (update, not
+    // inside the draw) and keep the original for this frame.
+    g_layoutTextures.emplace(id, LayoutTexture{});
+    return texture;
+}
+
+// Decode one queued layout texture from its pack candidates, in pack
+// priority order. A candidate that fails here is not marked failed for the
+// asset path: the same file may still apply as an asset, or vice versa.
+void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
+    auto candidates = g_named.find(id);
+    if (candidates == g_named.end()) {
+        layout.failed = true;
+        return;
+    }
+    for (auto& candidate : candidates->second) {
+        if (candidate.failed || candidate.path == layout.path) continue;
+        int w = 0, h = 0;
+        Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
+        uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
+        if (!handle) {
+            if (texture) content::destroyGameTexture(texture);
+            if (!layout.warned) {
+                layout.warned = true;
+                BL_WARN("Texture pack %s: could not load layout texture %s; keeping the original panel",
+                        candidate.uid.c_str(), candidate.name.c_str());
+            }
+            continue;
+        }
+        layout.texture = texture;
+        layout.handle = handle;
+        layout.path = candidate.path;
+        if (g_packdiagLayoutLogs < 32) {
+            ++g_packdiagLayoutLogs;
+            BL_INFO("packdiag layout: %s -> pack texture %p (%dx%d, %s)", id.c_str(), texture, w, h,
+                    candidate.name.c_str());
+        }
+        return;
+    }
+    layout.failed = true;
+}
+
+void loadPendingLayoutTextures() {
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (!layout.texture && !layout.failed) loadLayoutTexture(id, layout);
+    }
+}
+
+bool installLayoutHook() {
+    if (g_getTextureHooked) return true;
+    Il2CppClass* layout = il2cpp::findClass({"", "Texture_Layout", {}});
+    const MethodInfo* get = layout ? il2cpp::api().class_get_method_from_name(layout, "get_Texture", 0) : nullptr;
+    g_textureIdAt = layout ? il2cpp::fieldOffset(layout, "TextureId") : -1;
+    g_getTextureHooked = get && g_textureIdAt >= 0 && hook::install(get, getTextureHook, &g_getTexture);
+    return g_getTextureHooked;
 }
 
 using DrawFloatFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
@@ -605,6 +742,21 @@ void installHudDrawHooks() {
             g_batchEndHooked ? "installed" : "unavailable");
 }
 
+// Called from finish(), after the async load. No pack, no hooks.
+void prepareLayoutAndDrawHooks() {
+    installHudDrawHooks();
+    if (!installLayoutHook())
+        BL_WARN("Texture packs: Texture_Layout.get_Texture hook is unavailable; GUI panels stay original");
+    // The minimap frame is the one layout id already proven on the phone;
+    // preload it here so it never flashes vanilla for a frame, exactly as
+    // before. Every other id loads lazily on first ask.
+    if (g_named.count(kMinimapFrameKey)) {
+        auto& layout = g_layoutTextures[kMinimapFrameKey];
+        if (!layout.texture && !layout.failed) loadLayoutTexture(kMinimapFrameKey, layout);
+    }
+    loadPendingLayoutTextures();
+}
+
 void installLoadHook() {
     if (g_hooked) return;
     textures::installBatchOrder();
@@ -654,8 +806,8 @@ void finish() {
     g_queueAt = 0;
     g_queueStart = std::chrono::steady_clock::now();
     g_finished = true;
-    installHudDrawHooks();
     drainQueue();
+    prepareLayoutAndDrawHooks();
 }
 }
 
@@ -666,6 +818,9 @@ void prepareTexturePacks(const std::string& root, const std::vector<ModSpec>& en
     if (g_active.empty()) return;
     index(g_active);
     installLoadHook();
+    // GUI panels can be asked for before finish(); queueing their ids from
+    // the start means they swap as soon as the tick decodes them.
+    installLayoutHook();
 }
 
 void configureTexturePacks(const std::string& root, const std::vector<ModSpec>& enabled) {
@@ -702,6 +857,7 @@ void tickTexturePacks() {
         if (packs.empty()) return;
         index(packs);
         installLoadHook();
+        installLayoutHook();
     }
     if (g_active.empty()) return;
     if (itemTableReady()) drainUi();
@@ -711,5 +867,6 @@ void tickTexturePacks() {
     }
     if (!g_queue.empty()) drainQueue();
     else sweep();
+    loadPendingLayoutTextures();
 }
 }
