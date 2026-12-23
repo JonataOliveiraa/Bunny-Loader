@@ -59,19 +59,8 @@ std::map<Il2CppObject*, UiTexture> g_uiTextures;
 std::vector<Il2CppObject*> g_uiPending;
 thread_local bool g_assetLoad = false;
 Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
-// Watched HUD fill textures: the vanilla Texture2D each asset held before
-// replacement and the pack texture that replaced it. The mobile GUI may
-// cache the vanilla Texture2D directly instead of reading the asset every
-// draw; then swapping the asset Value alone never reaches the screen, so
-// the draw hooks below also swap a cached vanilla pointer for the pack
-// Mobile GUI panels are served by Texture_Layout.get_Texture from its own
-// dictionary cache, never from Main.Assets, so replacing an asset Value
-// alone never reaches them: the minimap frame proved it, and the equipment,
-// coin and ammo slot backs staying vanilla while the main inventory slots
-// swap points at the same path for them. So get_Texture is hooked generally:
-// any TextureId whose canonical name the pack brings returns the pack
-// texture for that id (see getTextureHook below). Textures load lazily, one
-// per id actually asked for, in the tick instead of inside the draw.
+// Panels come from Texture_Layout.get_Texture's own cache, never
+// Main.Assets; hook it and load pack textures lazily in the tick.
 constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
 struct LayoutTexture {
     Il2CppObject* texture = nullptr;
@@ -114,8 +103,7 @@ void noteSlotBackSwap(const std::string& key, void* vanilla, void* replacement) 
         BL_INFO("packdiag slot: %s vanilla %p -> pack %p (draw swap)", key.c_str(), vanilla, replacement);
     }
 }
-// Item textures (vanilla and pack replacements from TextureAssets.Item) for
-// the inventory draw-order fix below; rebuilt by the sweep, never per frame.
+// Item textures for draw-order deferral; rebuilt by sweep, never per frame.
 std::unordered_set<Il2CppObject*> g_itemAssets;
 std::unordered_set<void*> g_itemTextures;
 bool g_packHasInventoryPanels = false;
@@ -124,12 +112,8 @@ const MethodInfo* g_playerInventoryGetter = nullptr;
 bool g_playerInventoryGetterMissing = false;
 int g_packdiagItemLogs = 0;
 bool g_packdiagItemOverflowLogged = false;
-// Watched HUD textures (packdiag): the vanilla Texture2D each asset
-// held before replacement and the pack texture that replaced it. The mobile
-// GUI may cache the vanilla Texture2D directly instead of reading the asset
-// every draw; then swapping the asset Value alone never reaches the screen,
-// so the draw hooks below also swap a cached vanilla pointer for the pack
-// one. Pointers stay alive through the g_namedSaved GC handles.
+// GUI may cache the vanilla fill texture; draw hooks swap that pointer
+// for the pack one. Pointers stay alive via g_namedSaved GC handles.
 struct Watched { const char* key; void* vanilla = nullptr; void* replacement = nullptr; bool loggedApply = false; };
 Watched g_watched[] = {
     {"images/ui/playerresourcesets/fancyclassic/heart_fill"},
@@ -142,8 +126,7 @@ struct NullableVec2 { uint8_t has; float x, y; };
 struct NullableColor { uint8_t has; uint32_t color; };
 // Terraria.Graphics.VertexColors: four Colors (dump-proven layout).
 struct VertexColors { uint32_t topLeft, topRight, bottomLeft, bottomRight; };
-// One SpriteBatch.Draw call held back until just before End (see the draw
-// hooks below); kind selects the overload to replay it through.
+// Draw held until just before End; kind selects replay overload.
 enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor, RefSrc, RefSrcVector,
                       RefSrcSimple, RefSrcColor, Fast, PosRefSrc, PosRefSrcVector, VertexFloat, VertexVector,
                       VertexRefSrcFloat, VertexRefSrcVector, VertexDest, VertexSimple, VertexRef, VertexFast,
@@ -168,9 +151,7 @@ struct DeferredDraw {
     NullableRect destN{};
     NullableColor colorN{};
 };
-// Activation diagnostics (bounded): prove which path ran on the phone
-// instead of guessing from the picture. Seen textures reset per inventory
-// open; the first slot-back draw swap logs once per pack activation.
+// Bounded activation diagnostics; seen textures reset per inventory open.
 int g_drawHooksInstalled = 0;
 bool g_packdiagFirstSlotSwapLogged = false;
 std::unordered_set<void*> g_packdiagSeenTextures;
@@ -238,10 +219,7 @@ bool itemTableReady() {
     return items && items->length > 1 && static_cast<Il2CppObject**>(arrayData(items))[1];
 }
 
-// Rebuild the item texture set from the table: each asset's current Value
-// plus, for replaced assets, the vanilla texture the GUI may have cached
-// and the pack replacement. Rebuilding (instead of only adding) drops
-// pointers the game may have freed and reused for another texture.
+// Rebuild drops pointers the game may have freed and reused.
 void collectItemTextures() {
     Il2CppArray* items = itemTable();
     if (!items) return;
@@ -629,10 +607,7 @@ void addHudAliases(const std::vector<Pack>& packs) {
     }
 }
 
-// A pack that brings only some slot-back variants (often just
-// Inventory_Back) left every other slot kind vanilla. Each missing variant
-// falls back to the same pack's plain Inventory_Back (or its first variant),
-// pack by pack in priority order, exact file always winning its own key.
+// Missing variants alias the same pack's plain back, exact file wins.
 void addSlotBackAliases(const std::vector<Pack>& packs) {
     const auto keys = slotBackKeys();
     std::map<std::string, std::vector<Candidate>> original;
@@ -675,9 +650,7 @@ void index(const std::vector<Pack>& packs) {
     }
     addHudAliases(packs);
     addSlotBackAliases(packs);
-    // The item draw-order fix only matters when slot backs are pack
-    // textures: with vanilla backs sharing the GUI atlas page, panel and
-    // item order already survives the batch grouping.
+    // Only pack backs break batch order; vanilla backs share the atlas.
     g_packHasInventoryPanels = false;
     for (const auto& [key, candidates] : g_named) {
         if (key.find("inventory") != std::string::npos) g_packHasInventoryPanels = true;
@@ -686,15 +659,8 @@ void index(const std::vector<Pack>& packs) {
         BL_INFO("packdiag inventory: pack brings inventory panels; item draws will defer while the inventory is open");
 }
 
-// The mobile GUI writes a path into each panel layout's TextureId (GUIMap
-// writes "Images/UI/Minimap/<Style>/MinimapFrame" for the frame) and
-// Texture_Layout.get_Texture serves it from its own dictionary cache, never
-// reading Main.Assets. Hook get_Texture generally: the original runs first
-// (its caches stay consistent for when the pack goes away), then any
-// TextureId whose canonical name the pack brings returns the pack texture
-// for that id. That covers the minimap frame, the equipment/coin/ammo slot
-// backs, boss-bar panels and any other layout panel the pack names the
-// same way; ids the pack does not bring keep the original texture.
+// Original runs first (caches stay consistent); pack-named ids return
+// the pack texture, others keep the original.
 using GetTextureFn = void* (*)(void*, const MethodInfo*);
 GetTextureFn g_getTexture = nullptr;
 bool g_getTextureHooked = false;
@@ -711,9 +677,7 @@ std::string layoutTextureId(void* layout) {
     return result;
 }
 
-// Bounded packdiag for ids the pack does not bring, filtered to the panels
-// under investigation: if the mobile id form differs from the pack path,
-// this log shows the real form instead of guessing aliases.
+// Bounded log: shows the real mobile id form instead of guessing.
 void logUnknownLayoutId(const std::string& id) {
     // All ids, bounded: the accessory screen's real ids are exactly what
     // the next phone log must show if a panel still stays vanilla.
@@ -738,15 +702,12 @@ void* getTextureHook(void* self, const MethodInfo* method) {
         logUnknownLayoutId(id);
         return texture;
     }
-    // First ask for a pack id: queue the decode for the tick (update, not
-    // inside the draw) and keep the original for this frame.
+    // Queue decode for the tick; original draws this frame.
     g_layoutTextures.emplace(id, LayoutTexture{});
     return texture;
 }
 
-// Decode one queued layout texture from its pack candidates, in pack
-// priority order. A candidate that fails here is not marked failed for the
-// asset path: the same file may still apply as an asset, or vice versa.
+// Failure here must not mark the asset path failed (or vice versa).
 void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
     auto candidates = g_named.find(id);
     if (candidates == g_named.end()) {
@@ -755,9 +716,7 @@ void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
     }
     for (auto& candidate : candidates->second) {
         if (candidate.failed || candidate.path == layout.path) continue;
-        // Aliased slot-back variants share one file: reuse its decode
-        // instead of loading the same PNG once per variant. The shared
-        // entry owns no handle, so restore destroys it only once.
+        // Shared decode: entry owns no handle, restore destroys once.
         for (const auto& [otherId, other] : g_layoutTextures) {
             if (otherId != id && other.texture && other.path == candidate.path) {
                 layout.texture = other.texture;
@@ -794,9 +753,7 @@ void loadPendingLayoutTextures() {
     for (auto& [id, layout] : g_layoutTextures) {
         if (!layout.texture && !layout.failed) loadLayoutTexture(id, layout);
     }
-    // Slot-back vanilla pointers from assets the sweep has not applied yet
-    // (or whose GUI cached the vanilla before the swap): pair each loaded
-    // vanilla Value with the preloaded layout replacement for its key.
+    // Pair loaded vanilla Values with preloaded layout replacements.
     static int throttle = 0;
     if (++throttle < 30) return;
     throttle = 0;
@@ -838,11 +795,7 @@ using DrawRefSrcVectorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float
 using DrawRefSrcSimpleFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, float, const MethodInfo*);
 using DrawRefSrcColorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, const MethodInfo*);
 using DrawFastFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, int32_t, const MethodInfo*);
-// The remaining dump-proven overloads: position by value + ref srcRect, the
-// VertexColors family and the mega Nullable pair. Hooking every Draw /
-// Draw_Fast overload means a slot back or item can no longer slip past the
-// swap/defer through an unhooked signature, and the invdraw log names the
-// overload the accessory screen actually uses.
+// Hook every Draw/Draw_Fast overload so none slips past swap/defer.
 using DrawPosRefSrcFn = void (*)(void*, void*, Vec2, Rect*, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
 using DrawPosRefSrcVectorFn = void (*)(void*, void*, Vec2, Rect*, uint32_t, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
 using DrawVertexFloatFn = void (*)(void*, void*, Vec2, NullableRect, VertexColors*, float, Vec2, float, int32_t, float, const MethodInfo*);
@@ -883,26 +836,15 @@ DrawVertexFastFn g_drawVertexFast = nullptr;
 DrawMegaFn g_drawMega = nullptr;
 DrawMegaVertexFn g_drawMegaVertex = nullptr;
 bool g_drawHooked = false;
-// The mobile SpriteBatch groups draws by texture and flushes group by group
-// in first-use order, not call order. Vanilla panel and content share one
-// atlas page, so their panel -> content order survives; pack textures are
-// separate textures, so a panel first used after the content (Heart_Middle
-// on the second heart, an equipment slot back after the first item) flushes
-// over every content draw queued before it: middle hearts look empty and
-// inventory items sit under a purple veil. Deferring the content draws
-// (HUD fills, and item icons while the inventory is open) to just before
-// SpriteBatch.End makes their groups the last ones created in the batch,
-// so they land over all panels.
+// Batch flushes by texture in first-use order, so pack panels can flush
+// over earlier draws; deferring those draws to just before End fixes it.
 thread_local bool t_replaying = false;
 using EndFn = void (*)(void*, const MethodInfo*);
 EndFn g_batchEnd = nullptr;
 bool g_batchEndHooked = false;
 
-// Bounded proof of what the open inventory actually draws at slot size:
-// each distinct texture once per open (cap 32), with the overload kind and
-// whether it is a known slot-back vanilla, a known item, or neither. An
-// accessory back that stays vanilla must appear here as "neither" (a
-// pointer never mapped) or not appear at all (another draw path).
+// Classify before caps so item icons cannot crowd out slot backs;
+// a vanilla back must log as "neither" or not at all.
 void noteInventoryDraw(void* texture, const char* kind, int32_t w, int32_t h) {
     if (!texture || !g_playerInventory || !g_packHasInventoryPanels) return;
     if (w < 16 || w > 96 || h < 16 || h > 96) return;
@@ -943,8 +885,7 @@ bool isHudFill(void* texture) {
     return false;
 }
 
-// Strict scope: pack inventory panels, inventory open, nothing else. The
-// flag is refreshed in the tick (update), so the draw path only reads it.
+// Scope: pack panels + inventory open; flag refreshed in tick.
 bool isDeferredItem(void* texture) {
     return texture && g_playerInventory && g_packHasInventoryPanels && g_itemTextures.count(texture);
 }
@@ -984,8 +925,7 @@ const char* drawKindName(DrawKind kind) {
     return "?";
 }
 
-// Returns false when the queue is full; the caller then draws immediately
-// (the old veiled order for that one draw) instead of dropping it.
+// Queue full: caller draws immediately instead of dropping.
 bool deferDraw(const DeferredDraw& draw) {
     if (g_deferredDraws.size() >= 1024) {
         if (!g_packdiagItemOverflowLogged) {
@@ -1056,9 +996,7 @@ void drawDestSimpleHook(void* self, void* texture, Rect dest, NullableRect src, 
     g_drawDestSimple(self, texture, dest, src, color, method);
 }
 
-// The simple overloads: a selected-slot item drawn through one of these
-// was never deferred, so the pack highlight flushed over it (the veiled
-// sword in the phone print) while float-drawn items were fine.
+// Simple overloads: selected item here was never deferred.
 void drawPosColorHook(void* self, void* texture, Vec2 pos, uint32_t color, const MethodInfo* method) {
     texture = swapCachedFill(texture, "pos-color");
     if (shouldDefer(texture) &&
@@ -1286,8 +1224,7 @@ void drawMegaVertexHook(void* self, void* texture, NullableVec2 pos, NullableRec
     g_drawMegaVertex(self, texture, pos, dest, src, origin, rot, scale, color, effects, depth, method);
 }
 
-// Replay this batch's deferred draws right before End flushes, then let
-// End run. Draws queued for another batch stay queued for its own End.
+// Replay this batch's deferred draws before End; others stay queued.
 void batchEndHook(void* self, const MethodInfo* method) {
     if (!g_deferredDraws.empty()) {
         std::vector<DeferredDraw> draws;
@@ -1396,17 +1333,11 @@ void batchEndHook(void* self, const MethodInfo* method) {
     g_batchEnd(self, method);
 }
 
-// The float/ref pair is what the phone's GUIHearts/GUIMana use (same pair
-// ResourceDraws hooks for overlays; hooks chain through the trampoline) and
-// stays the gate: without it, swap/deferral stays off. Every other overload
-// is best-effort on top of it.
+// Float/ref pair (GUIHearts/GUIMana) is the gate; rest is best-effort.
 void installDrawHooks() {
     if (g_drawHooked || g_named.empty()) return;
     Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
-    // Every Draw/Draw_Fast overload in the game dump (25), each counted and
-    // named when unavailable, so the phone log proves coverage instead of
-    // the picture suggesting a missing hook. A missing overload only loses
-    // swap/deferral for that path, never the draw itself.
+    // Count/name unavailable overloads; missing one loses only its path.
     auto hookOne = [&](const char* kind, const char* signature, auto hookFn, auto* original) {
         const MethodInfo* method =
             batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(signature)) : nullptr;
@@ -1509,15 +1440,12 @@ void prepareLayoutAndDrawHooks() {
     installDrawHooks();
     if (!installLayoutHook())
         BL_WARN("Texture packs: Texture_Layout.get_Texture hook is unavailable; GUI panels stay original");
-    // The minimap frame is the one layout id already proven on the phone;
-    // preload it here so it never flashes vanilla for a frame, exactly as
-    // before. Every other id loads lazily on first ask.
+    // Preload minimap frame so it never flashes vanilla; others lazy.
     if (g_named.count(kMinimapFrameKey)) {
         auto& layout = g_layoutTextures[kMinimapFrameKey];
         if (!layout.texture && !layout.failed) loadLayoutTexture(kMinimapFrameKey, layout);
     }
-    // Preload every slot-back variant the pack (or its alias) brings, so the
-    // draw-time swap has a replacement before the equipment screen opens.
+    // Preload slot-back variants before the equipment screen opens.
     for (const auto& key : slotBackKeys()) {
         if (!g_named.count(key)) continue;
         auto& layout = g_layoutTextures[key];
@@ -1579,11 +1507,7 @@ void finish() {
         if (!content::textureAssetValue(asset) || g_namedSaved.count(asset) || !queued.insert(asset).second) continue;
         if (g_named.count(canonical(content::textureAssetName(asset)))) g_queue.push_back(asset);
     }
-    // Capture vanilla slot-back pointers straight from the assets, including
-    // variants the GUI cached before any swap: replacement comes from the
-    // preloaded layout texture for the same key (loaded in prepare below,
-    // so this runs again there through noteSlotBackSwap in the hook; here we
-    // record asset-side pairs already applied).
+    // Record asset-side vanilla -> layout replacement pairs.
     for (auto* asset : content::textureAssets()) {
         const std::string key = canonical(content::textureAssetName(asset));
         if (!isSlotBackKey(key)) continue;
@@ -1607,8 +1531,7 @@ void prepareTexturePacks(const std::string& root, const std::vector<ModSpec>& en
     if (g_active.empty()) return;
     index(g_active);
     installLoadHook();
-    // GUI panels can be asked for before finish(); queueing their ids from
-    // the start means they swap as soon as the tick decodes them.
+    // Queue ids early; they swap once the tick decodes them.
     installLayoutHook();
 }
 
@@ -1658,9 +1581,7 @@ void tickTexturePacks() {
     else sweep();
     loadPendingLayoutTextures();
     if (g_packHasInventoryPanels) {
-        // Main.playerInventory is a static property on mobile, not a field:
-        // reading it as a field returned false forever and item deferral
-        // never turned on (the veiled selected sword). Call the getter.
+        // playerInventory is a property, not a field; call the getter.
         if (!g_playerInventoryGetter && !g_playerInventoryGetterMissing) {
             Il2CppClass* main = il2cpp::findClass({"Terraria", "Main", {}});
             g_playerInventoryGetter =
