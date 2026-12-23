@@ -7,6 +7,7 @@
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
+#include "il2cpp/Signature.h"
 #include "hook/HookManager.h"
 
 #include <algorithm>
@@ -55,6 +56,57 @@ std::map<Il2CppObject*, UiTexture> g_uiTextures;
 std::vector<Il2CppObject*> g_uiPending;
 thread_local bool g_assetLoad = false;
 Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
+// Panels come from Texture_Layout.get_Texture's own cache, never
+// Main.Assets; hook it and load pack textures lazily in the tick.
+constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
+struct LayoutTexture {
+    Il2CppObject* texture = nullptr;
+    uint32_t handle = 0;
+    std::string path;
+    bool failed = false;
+    bool warned = false;
+};
+std::map<std::string, LayoutTexture> g_layoutTextures;
+std::unordered_set<std::string> g_layoutUnknownLogged;
+int g_packdiagLayoutLogs = 0;
+// Item textures for draw-order deferral; rebuilt by sweep, never per frame.
+std::unordered_set<Il2CppObject*> g_itemAssets;
+std::unordered_set<void*> g_itemTextures;
+bool g_packHasInventoryPanels = false;
+bool g_playerInventory = false;
+FieldInfo* g_playerInventoryField = nullptr;
+int g_packdiagItemLogs = 0;
+bool g_packdiagItemOverflowLogged = false;
+// GUI may cache the vanilla fill texture; draw hooks swap that pointer
+// for the pack one. Pointers stay alive via g_namedSaved GC handles.
+struct Watched { const char* key; void* vanilla = nullptr; void* replacement = nullptr; bool loggedApply = false; };
+Watched g_watched[] = {
+    {"images/ui/playerresourcesets/fancyclassic/heart_fill"},
+    {"images/ui/playerresourcesets/fancyclassic/star_fill"},
+};
+struct Vec2 { float x, y; };
+struct Rect { int32_t x, y, w, h; };
+struct NullableRect { uint8_t has; int32_t x, y, w, h; };
+// Draw held until just before End; kind selects replay overload.
+enum class DrawKind { Float, Ref, Vector, Dest, DestSimple };
+struct DeferredDraw {
+    void* batch;
+    void* texture;
+    Vec2 pos;
+    Rect dest;
+    NullableRect src;
+    uint32_t color;
+    float rot;
+    Vec2 origin;
+    float scale;
+    Vec2 scaleVec;
+    int32_t effects;
+    float depth;
+    const MethodInfo* method;
+    DrawKind kind;
+};
+std::vector<DeferredDraw> g_deferredDraws;
+int g_packdiagDrawLogs = 0;
 
 std::string canonical(std::string name) {
     for (auto& c : name) {
@@ -98,16 +150,42 @@ bool onUnityMain() {
     return std::strcmp(name, "UnityMain") == 0;
 }
 
-bool itemTableReady() {
+Il2CppArray* itemTable() {
     static FieldInfo* field = nullptr;
     if (!field) {
         Il2CppClass* cls = il2cpp::findClass({"Terraria.GameContent", "TextureAssets", {}});
         field = cls ? il2cpp::findField(cls, "Item") : nullptr;
-        if (!field) return false;
+        if (!field) return nullptr;
     }
     Il2CppArray* items = nullptr;
     il2cpp::api().field_static_get_value(field, &items);
+    return items;
+}
+
+bool itemTableReady() {
+    Il2CppArray* items = itemTable();
     return items && items->length > 1 && static_cast<Il2CppObject**>(arrayData(items))[1];
+}
+
+// Rebuild drops pointers the game may have freed and reused.
+void collectItemTextures() {
+    Il2CppArray* items = itemTable();
+    if (!items) return;
+    auto& a = il2cpp::api();
+    g_itemTextures.clear();
+    auto** assets = static_cast<Il2CppObject**>(arrayData(items));
+    for (uintptr_t i = 0; i < items->length; ++i) {
+        Il2CppObject* asset = assets[i];
+        if (!asset) continue;
+        g_itemAssets.insert(asset);
+        if (Il2CppObject* value = content::textureAssetValue(asset)) g_itemTextures.insert(value);
+        auto saved = g_namedSaved.find(asset);
+        if (saved == g_namedSaved.end()) continue;
+        if (Il2CppObject* replacement = a.gchandle_get_target(saved->second.replacement)) g_itemTextures.insert(replacement);
+        if (saved->second.value) {
+            if (Il2CppObject* vanilla = a.gchandle_get_target(saved->second.value)) g_itemTextures.insert(vanilla);
+        }
+    }
 }
 
 bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
@@ -149,7 +227,20 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
         else if (!dimensions)
             BL_DEBUG("Texture pack %s: original dimensions unavailable for %s; PNG size was not verified", candidate.uid.c_str(), candidate.name.c_str());
         g_namedSaved.emplace(original, NamedSaved{assetHandle, valueHandle, sourceHandle, replacementHandle, state});
+        if (g_itemAssets.count(original)) {
+            if (value) g_itemTextures.insert(value);
+            g_itemTextures.insert(replacement);
+        }
         BL_DEBUG("Texture pack %s: applied %s -> %s", candidate.uid.c_str(), candidate.name.c_str(), name.c_str());
+        for (auto& watched : g_watched) {
+            if (canonical(name) != watched.key) continue;
+            watched.vanilla = value;
+            watched.replacement = replacement;
+            if (!watched.loggedApply) {
+                watched.loggedApply = true;
+                BL_INFO("packdiag: %s asset replaced (vanilla %p -> pack %p)", watched.key, value, replacement);
+            }
+        }
         g_bypass = bypass;
         return true;
     }
@@ -275,7 +366,7 @@ void loadHook(Il2CppObject* asset, const MethodInfo* method) {
 }
 
 void sweep() {
-    if (g_tableAssets.empty() || ++g_sweep < 30) return;
+    if ((g_tableAssets.empty() && !g_packHasInventoryPanels) || ++g_sweep < 30) return;
     g_sweep = 0;
     auto& a = il2cpp::api();
     for (Il2CppObject* asset : g_tableAssets) {
@@ -284,6 +375,7 @@ void sweep() {
         auto saved = g_namedSaved.find(asset);
         if (saved == g_namedSaved.end() || a.gchandle_get_target(saved->second.replacement) != value) applyNamed(asset);
     }
+    if (g_packHasInventoryPanels) collectItemTextures();
 }
 
 bool staticFlag(FieldInfo*& field, const char* name) {
@@ -315,6 +407,21 @@ void drainQueue() {
 
 bool restore() {
     auto& a = il2cpp::api();
+    for (auto& watched : g_watched) { watched.vanilla = nullptr; watched.replacement = nullptr; watched.loggedApply = false; }
+    g_packdiagDrawLogs = 0;
+    g_packdiagLayoutLogs = 0;
+    g_packdiagItemLogs = 0;
+    g_packdiagItemOverflowLogged = false;
+    g_deferredDraws.clear();
+    g_layoutUnknownLogged.clear();
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (layout.texture) content::destroyGameTexture(layout.texture);
+        if (layout.handle) a.gchandle_free(layout.handle);
+    }
+    g_layoutTextures.clear();
+    g_itemAssets.clear();
+    g_itemTextures.clear();
+    g_packHasInventoryPanels = false;
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -369,6 +476,319 @@ void index(const std::vector<Pack>& packs) {
         shareHudTwins(pack.uid);
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
+    // Only pack backs break batch order; vanilla backs share the atlas.
+    g_packHasInventoryPanels = false;
+    for (const auto& [key, candidates] : g_named) {
+        if (key.find("inventory") != std::string::npos) g_packHasInventoryPanels = true;
+    }
+    if (g_packHasInventoryPanels)
+        BL_INFO("packdiag inventory: pack brings inventory panels; item draws will defer while the inventory is open");
+}
+
+// Original runs first (caches stay consistent); pack-named ids return
+// the pack texture, others keep the original.
+using GetTextureFn = void* (*)(void*, const MethodInfo*);
+GetTextureFn g_getTexture = nullptr;
+bool g_getTextureHooked = false;
+int32_t g_textureIdAt = -1;
+
+std::string layoutTextureId(void* layout) {
+    if (!layout || g_textureIdAt < 0) return {};
+    auto* id = *reinterpret_cast<Il2CppString**>(static_cast<char*>(layout) + g_textureIdAt);
+    std::string result;
+    if (id) for (int i = 0; i < id->length; ++i) {
+        if (id->chars[i] > 127) return {};
+        result += static_cast<char>(id->chars[i]);
+    }
+    return result;
+}
+
+// Bounded log: shows the real mobile id form instead of guessing.
+void logUnknownLayoutId(const std::string& id) {
+    const bool watched = id.find("inventory") != std::string::npos || id.find("minimap") != std::string::npos ||
+                         id.find("boss") != std::string::npos || id.find("coin") != std::string::npos ||
+                         id.find("ammo") != std::string::npos || id.find("equipment") != std::string::npos;
+    if (!watched || g_layoutUnknownLogged.size() >= 24 || !g_layoutUnknownLogged.insert(id).second) return;
+    BL_INFO("packdiag layout: TextureId %s not in pack; keeping original", id.c_str());
+}
+
+void* getTextureHook(void* self, const MethodInfo* method) {
+    void* texture = g_getTexture(self, method);
+    if (g_named.empty()) return texture;
+    const std::string id = canonical(layoutTextureId(self));
+    if (id.empty()) return texture;
+    auto cached = g_layoutTextures.find(id);
+    if (cached != g_layoutTextures.end())
+        return cached->second.texture ? cached->second.texture : texture;
+    if (!g_named.count(id)) {
+        logUnknownLayoutId(id);
+        return texture;
+    }
+    // Queue decode for the tick; original draws this frame.
+    g_layoutTextures.emplace(id, LayoutTexture{});
+    return texture;
+}
+
+// Failure here must not mark the asset path failed (or vice versa).
+void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
+    auto candidates = g_named.find(id);
+    if (candidates == g_named.end()) {
+        layout.failed = true;
+        return;
+    }
+    for (auto& candidate : candidates->second) {
+        if (candidate.failed || candidate.path == layout.path) continue;
+        int w = 0, h = 0;
+        Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
+        uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
+        if (!handle) {
+            if (texture) content::destroyGameTexture(texture);
+            if (!layout.warned) {
+                layout.warned = true;
+                BL_WARN("Texture pack %s: could not load layout texture %s; keeping the original panel",
+                        candidate.uid.c_str(), candidate.name.c_str());
+            }
+            continue;
+        }
+        layout.texture = texture;
+        layout.handle = handle;
+        layout.path = candidate.path;
+        if (g_packdiagLayoutLogs < 32) {
+            ++g_packdiagLayoutLogs;
+            BL_INFO("packdiag layout: %s -> pack texture %p (%dx%d, %s)", id.c_str(), texture, w, h,
+                    candidate.name.c_str());
+        }
+        return;
+    }
+    layout.failed = true;
+}
+
+void loadPendingLayoutTextures() {
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (!layout.texture && !layout.failed) loadLayoutTexture(id, layout);
+    }
+}
+
+bool installLayoutHook() {
+    if (g_getTextureHooked) return true;
+    Il2CppClass* layout = il2cpp::findClass({"", "Texture_Layout", {}});
+    const MethodInfo* get = layout ? il2cpp::api().class_get_method_from_name(layout, "get_Texture", 0) : nullptr;
+    g_textureIdAt = layout ? il2cpp::fieldOffset(layout, "TextureId") : -1;
+    g_getTextureHooked = get && g_textureIdAt >= 0 && hook::install(get, getTextureHook, &g_getTexture);
+    return g_getTextureHooked;
+}
+
+using DrawFloatFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawRefFn = void (*)(void*, void*, Vec2*, uint32_t*, float, Vec2, float, const MethodInfo*);
+using DrawVectorFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawDestFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, float, Vec2, int32_t, float, const MethodInfo*);
+using DrawDestSimpleFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, const MethodInfo*);
+DrawFloatFn g_drawFloat = nullptr;
+DrawRefFn g_drawRef = nullptr;
+DrawVectorFn g_drawVector = nullptr;
+DrawDestFn g_drawDest = nullptr;
+DrawDestSimpleFn g_drawDestSimple = nullptr;
+bool g_drawHooked = false;
+// Batch flushes by texture in first-use order, so pack panels can flush
+// over earlier draws; deferring those draws to just before End fixes it.
+thread_local bool t_replaying = false;
+using EndFn = void (*)(void*, const MethodInfo*);
+EndFn g_batchEnd = nullptr;
+bool g_batchEndHooked = false;
+int g_packdiagFillLogs = 0;
+
+void* swapCachedFill(void* texture) {
+    for (auto& watched : g_watched) {
+        if (texture && texture == watched.vanilla && watched.replacement) {
+            if (g_packdiagDrawLogs < 12) {
+                ++g_packdiagDrawLogs;
+                BL_INFO("packdiag hud: cached vanilla %s swapped at draw", watched.key);
+            }
+            return watched.replacement;
+        }
+    }
+    return texture;
+}
+
+bool isHudFill(void* texture) {
+    if (!texture) return false;
+    for (const auto& watched : g_watched) {
+        if (watched.replacement && (texture == watched.replacement || texture == watched.vanilla)) return true;
+    }
+    return false;
+}
+
+// Scope: pack panels + inventory open; flag refreshed in tick.
+bool isDeferredItem(void* texture) {
+    return texture && g_playerInventory && g_packHasInventoryPanels && g_itemTextures.count(texture);
+}
+
+bool shouldDefer(void* texture) {
+    return !t_replaying && g_batchEndHooked && (isHudFill(texture) || isDeferredItem(texture));
+}
+
+const char* drawKindName(DrawKind kind) {
+    switch (kind) {
+        case DrawKind::Float: return "float";
+        case DrawKind::Ref: return "ref";
+        case DrawKind::Vector: return "vector";
+        case DrawKind::Dest: return "dest";
+        case DrawKind::DestSimple: return "dest-simple";
+    }
+    return "?";
+}
+
+// Queue full: caller draws immediately instead of dropping.
+bool deferDraw(const DeferredDraw& draw) {
+    if (g_deferredDraws.size() >= 1024) {
+        if (!g_packdiagItemOverflowLogged) {
+            g_packdiagItemOverflowLogged = true;
+            BL_WARN("packdiag inventory: deferred draw queue full; drawing the rest immediately");
+        }
+        return false;
+    }
+    g_deferredDraws.push_back(draw);
+    if (isHudFill(draw.texture)) {
+        if (g_packdiagFillLogs < 12) {
+            ++g_packdiagFillLogs;
+            BL_INFO("packdiag hud: fill deferred texture %p pos %.0f,%.0f src %d %d,%d %dx%d color %08x scale %.2f",
+                    draw.texture, draw.pos.x, draw.pos.y, draw.src.has, draw.src.x, draw.src.y, draw.src.w,
+                    draw.src.h, draw.color, draw.scale);
+        }
+    } else if (g_packdiagItemLogs < 12) {
+        ++g_packdiagItemLogs;
+        BL_INFO("packdiag inventory: item deferred kind %s texture %p pos %.0f,%.0f dest %d,%d %dx%d color %08x",
+                drawKindName(draw.kind), draw.texture, draw.pos.x, draw.pos.y, draw.dest.x, draw.dest.y,
+                draw.dest.w, draw.dest.h, draw.color);
+    }
+    return true;
+}
+
+void drawFloatHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                   float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, src, color, rot, origin, scale, {}, effects, depth, method, DrawKind::Float}))
+        return;
+    g_drawFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawRefHook(void* self, void* texture, Vec2* pos, uint32_t* color, float rot, Vec2 origin, float scale,
+                 const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (pos && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {0, 0, 0, 0, 0}, *color, rot, origin, scale, {}, 0, 0, method, DrawKind::Ref}))
+        return;
+    g_drawRef(self, texture, pos, color, rot, origin, scale, method);
+}
+
+void drawVectorHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                    Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, src, color, rot, origin, 0, scale, effects, depth, method, DrawKind::Vector}))
+        return;
+    g_drawVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawDestHook(void* self, void* texture, Rect dest, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                  int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, {}, dest, src, color, rot, origin, 0, {}, effects, depth, method, DrawKind::Dest}))
+        return;
+    g_drawDest(self, texture, dest, src, color, rot, origin, effects, depth, method);
+}
+
+void drawDestSimpleHook(void* self, void* texture, Rect dest, NullableRect src, uint32_t color,
+                        const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, {}, dest, src, color, 0, {}, 0, {}, 0, 0, method, DrawKind::DestSimple}))
+        return;
+    g_drawDestSimple(self, texture, dest, src, color, method);
+}
+
+// Replay this batch's deferred draws before End; others stay queued.
+void batchEndHook(void* self, const MethodInfo* method) {
+    if (!g_deferredDraws.empty()) {
+        std::vector<DeferredDraw> draws;
+        std::vector<DeferredDraw> queued;
+        for (auto& draw : g_deferredDraws) (draw.batch == self ? draws : queued).push_back(draw);
+        g_deferredDraws = std::move(queued);
+        t_replaying = true;
+        for (auto& draw : draws) {
+            switch (draw.kind) {
+                case DrawKind::Float:
+                    g_drawFloat(self, draw.texture, draw.pos, draw.src, draw.color, draw.rot, draw.origin,
+                                draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::Ref:
+                    g_drawRef(self, draw.texture, &draw.pos, &draw.color, draw.rot, draw.origin, draw.scale,
+                              draw.method);
+                    break;
+                case DrawKind::Vector:
+                    g_drawVector(self, draw.texture, draw.pos, draw.src, draw.color, draw.rot, draw.origin,
+                                 draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::Dest:
+                    g_drawDest(self, draw.texture, draw.dest, draw.src, draw.color, draw.rot, draw.origin,
+                               draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::DestSimple:
+                    g_drawDestSimple(self, draw.texture, draw.dest, draw.src, draw.color, draw.method);
+                    break;
+            }
+        }
+        t_replaying = false;
+    }
+    g_batchEnd(self, method);
+}
+
+// Float/ref pair (GUIHearts/GUIMana) is the gate; other overloads
+// are best-effort, missing one only loses deferral for that path.
+void installDrawHooks() {
+    if (g_drawHooked || g_named.empty()) return;
+    Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
+    auto find = [&](const char* signature) {
+        return batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(signature)) : nullptr;
+    };
+    const MethodInfo* drawFloat = find(
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)");
+    const MethodInfo* drawRef = find(
+        "void Draw(Texture2D texture, ref Vector2 position, ref Color color, float rotation, Vector2 origin, float scale)");
+    const MethodInfo* drawVector = find(
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)");
+    const MethodInfo* drawDest = find(
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)");
+    const MethodInfo* drawDestSimple = find(
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color)");
+    const MethodInfo* end = batch ? il2cpp::api().class_get_method_from_name(batch, "End", 0) : nullptr;
+    g_drawHooked = drawFloat && drawRef && hook::install(drawFloat, drawFloatHook, &g_drawFloat) &&
+                   hook::install(drawRef, drawRefHook, &g_drawRef);
+    const bool vectorHooked = g_drawHooked && drawVector && hook::install(drawVector, drawVectorHook, &g_drawVector);
+    const bool destHooked = g_drawHooked && drawDest && hook::install(drawDest, drawDestHook, &g_drawDest);
+    const bool destSimpleHooked =
+        g_drawHooked && drawDestSimple && hook::install(drawDestSimple, drawDestSimpleHook, &g_drawDestSimple);
+    g_batchEndHooked = g_drawHooked && end && hook::install(end, batchEndHook, &g_batchEnd);
+    BL_INFO("packdiag draw: float/ref %s, vector %s, dest %s, dest-simple %s, end %s",
+            g_drawHooked ? "installed" : "unavailable", vectorHooked ? "installed" : "unavailable",
+            destHooked ? "installed" : "unavailable", destSimpleHooked ? "installed" : "unavailable",
+            g_batchEndHooked ? "installed" : "unavailable");
+}
+
+// Called from finish(), after the async load. No pack, no hooks.
+void prepareLayoutAndDrawHooks() {
+    installDrawHooks();
+    if (!installLayoutHook())
+        BL_WARN("Texture packs: Texture_Layout.get_Texture hook is unavailable; GUI panels stay original");
+    // Preload minimap frame so it never flashes vanilla; others lazy.
+    if (g_named.count(kMinimapFrameKey)) {
+        auto& layout = g_layoutTextures[kMinimapFrameKey];
+        if (!layout.texture && !layout.failed) loadLayoutTexture(kMinimapFrameKey, layout);
+    }
+    loadPendingLayoutTextures();
+    if (g_packHasInventoryPanels) collectItemTextures();
 }
 
 void installLoadHook() {
@@ -421,6 +841,7 @@ void finish() {
     g_queueStart = std::chrono::steady_clock::now();
     g_finished = true;
     drainQueue();
+    prepareLayoutAndDrawHooks();
 }
 }
 
@@ -431,6 +852,8 @@ void prepareTexturePacks(const std::string& root, const std::vector<ModSpec>& en
     if (g_active.empty()) return;
     index(g_active);
     installLoadHook();
+    // Queue ids early; they swap once the tick decodes them.
+    installLayoutHook();
 }
 
 void configureTexturePacks(const std::string& root, const std::vector<ModSpec>& enabled) {
@@ -465,6 +888,7 @@ void tickTexturePacks() {
         if (packs.empty()) return;
         index(packs);
         installLoadHook();
+        installLayoutHook();
     }
     if (g_active.empty()) return;
     if (itemTableReady()) drainUi();
@@ -474,5 +898,17 @@ void tickTexturePacks() {
     }
     if (!g_queue.empty()) drainQueue();
     else sweep();
+    loadPendingLayoutTextures();
+    if (g_packHasInventoryPanels) {
+        const bool open = staticFlag(g_playerInventoryField, "playerInventory");
+        if (open != g_playerInventory) {
+            g_playerInventory = open;
+            if (open)
+                BL_INFO("packdiag inventory: opened; %zu item texture(s) known, deferring item draws",
+                        g_itemTextures.size());
+        }
+    } else {
+        g_playerInventory = false;
+    }
 }
 }
