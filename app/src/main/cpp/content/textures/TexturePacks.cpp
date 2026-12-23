@@ -7,6 +7,7 @@
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
+#include "il2cpp/Signature.h"
 #include "hook/HookManager.h"
 
 #include <algorithm>
@@ -55,6 +56,44 @@ std::map<Il2CppObject*, UiTexture> g_uiTextures;
 std::vector<Il2CppObject*> g_uiPending;
 thread_local bool g_assetLoad = false;
 Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
+// Panels come from Texture_Layout.get_Texture's own cache, never
+// Main.Assets; hook it and load pack textures lazily in the tick.
+constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
+struct LayoutTexture {
+    Il2CppObject* texture = nullptr;
+    uint32_t handle = 0;
+    std::string path;
+    bool failed = false;
+    bool warned = false;
+};
+std::map<std::string, LayoutTexture> g_layoutTextures;
+std::unordered_set<std::string> g_layoutUnknownLogged;
+int g_packdiagLayoutLogs = 0;
+// GUI may cache the vanilla fill texture; draw hooks swap that pointer
+// for the pack one. Pointers stay alive via g_namedSaved GC handles.
+struct Watched { const char* key; void* vanilla = nullptr; void* replacement = nullptr; bool loggedApply = false; };
+Watched g_watched[] = {
+    {"images/ui/playerresourcesets/fancyclassic/heart_fill"},
+    {"images/ui/playerresourcesets/fancyclassic/star_fill"},
+};
+struct Vec2 { float x, y; };
+struct NullableRect { uint8_t has; int32_t x, y, w, h; };
+struct DeferredFill {
+    void* batch;
+    void* texture;
+    Vec2 pos;
+    NullableRect src;
+    uint32_t color;
+    float rot;
+    Vec2 origin;
+    float scale;
+    int32_t effects;
+    float depth;
+    const MethodInfo* method;
+    bool byRef;
+};
+std::vector<DeferredFill> g_deferredFills;
+int g_packdiagDrawLogs = 0;
 
 std::string canonical(std::string name) {
     for (auto& c : name) {
@@ -150,6 +189,15 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
             BL_DEBUG("Texture pack %s: original dimensions unavailable for %s; PNG size was not verified", candidate.uid.c_str(), candidate.name.c_str());
         g_namedSaved.emplace(original, NamedSaved{assetHandle, valueHandle, sourceHandle, replacementHandle, state});
         BL_DEBUG("Texture pack %s: applied %s -> %s", candidate.uid.c_str(), candidate.name.c_str(), name.c_str());
+        for (auto& watched : g_watched) {
+            if (canonical(name) != watched.key) continue;
+            watched.vanilla = value;
+            watched.replacement = replacement;
+            if (!watched.loggedApply) {
+                watched.loggedApply = true;
+                BL_INFO("packdiag: %s asset replaced (vanilla %p -> pack %p)", watched.key, value, replacement);
+            }
+        }
         g_bypass = bypass;
         return true;
     }
@@ -315,6 +363,16 @@ void drainQueue() {
 
 bool restore() {
     auto& a = il2cpp::api();
+    for (auto& watched : g_watched) { watched.vanilla = nullptr; watched.replacement = nullptr; watched.loggedApply = false; }
+    g_packdiagDrawLogs = 0;
+    g_packdiagLayoutLogs = 0;
+    g_deferredFills.clear();
+    g_layoutUnknownLogged.clear();
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (layout.texture) content::destroyGameTexture(layout.texture);
+        if (layout.handle) a.gchandle_free(layout.handle);
+    }
+    g_layoutTextures.clear();
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -371,6 +429,212 @@ void index(const std::vector<Pack>& packs) {
     }
 }
 
+// Original runs first (caches stay consistent); pack-named ids return
+// the pack texture, others keep the original.
+using GetTextureFn = void* (*)(void*, const MethodInfo*);
+GetTextureFn g_getTexture = nullptr;
+bool g_getTextureHooked = false;
+int32_t g_textureIdAt = -1;
+
+std::string layoutTextureId(void* layout) {
+    if (!layout || g_textureIdAt < 0) return {};
+    auto* id = *reinterpret_cast<Il2CppString**>(static_cast<char*>(layout) + g_textureIdAt);
+    std::string result;
+    if (id) for (int i = 0; i < id->length; ++i) {
+        if (id->chars[i] > 127) return {};
+        result += static_cast<char>(id->chars[i]);
+    }
+    return result;
+}
+
+// Bounded log: shows the real mobile id form instead of guessing.
+void logUnknownLayoutId(const std::string& id) {
+    const bool watched = id.find("inventory") != std::string::npos || id.find("minimap") != std::string::npos ||
+                         id.find("boss") != std::string::npos || id.find("coin") != std::string::npos ||
+                         id.find("ammo") != std::string::npos || id.find("equipment") != std::string::npos;
+    if (!watched || g_layoutUnknownLogged.size() >= 24 || !g_layoutUnknownLogged.insert(id).second) return;
+    BL_INFO("packdiag layout: TextureId %s not in pack; keeping original", id.c_str());
+}
+
+void* getTextureHook(void* self, const MethodInfo* method) {
+    void* texture = g_getTexture(self, method);
+    if (g_named.empty()) return texture;
+    const std::string id = canonical(layoutTextureId(self));
+    if (id.empty()) return texture;
+    auto cached = g_layoutTextures.find(id);
+    if (cached != g_layoutTextures.end())
+        return cached->second.texture ? cached->second.texture : texture;
+    if (!g_named.count(id)) {
+        logUnknownLayoutId(id);
+        return texture;
+    }
+    // Queue decode for the tick; original draws this frame.
+    g_layoutTextures.emplace(id, LayoutTexture{});
+    return texture;
+}
+
+// Failure here must not mark the asset path failed (or vice versa).
+void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
+    auto candidates = g_named.find(id);
+    if (candidates == g_named.end()) {
+        layout.failed = true;
+        return;
+    }
+    for (auto& candidate : candidates->second) {
+        if (candidate.failed || candidate.path == layout.path) continue;
+        int w = 0, h = 0;
+        Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
+        uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
+        if (!handle) {
+            if (texture) content::destroyGameTexture(texture);
+            if (!layout.warned) {
+                layout.warned = true;
+                BL_WARN("Texture pack %s: could not load layout texture %s; keeping the original panel",
+                        candidate.uid.c_str(), candidate.name.c_str());
+            }
+            continue;
+        }
+        layout.texture = texture;
+        layout.handle = handle;
+        layout.path = candidate.path;
+        if (g_packdiagLayoutLogs < 32) {
+            ++g_packdiagLayoutLogs;
+            BL_INFO("packdiag layout: %s -> pack texture %p (%dx%d, %s)", id.c_str(), texture, w, h,
+                    candidate.name.c_str());
+        }
+        return;
+    }
+    layout.failed = true;
+}
+
+void loadPendingLayoutTextures() {
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (!layout.texture && !layout.failed) loadLayoutTexture(id, layout);
+    }
+}
+
+bool installLayoutHook() {
+    if (g_getTextureHooked) return true;
+    Il2CppClass* layout = il2cpp::findClass({"", "Texture_Layout", {}});
+    const MethodInfo* get = layout ? il2cpp::api().class_get_method_from_name(layout, "get_Texture", 0) : nullptr;
+    g_textureIdAt = layout ? il2cpp::fieldOffset(layout, "TextureId") : -1;
+    g_getTextureHooked = get && g_textureIdAt >= 0 && hook::install(get, getTextureHook, &g_getTexture);
+    return g_getTextureHooked;
+}
+
+using DrawFloatFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawRefFn = void (*)(void*, void*, Vec2*, uint32_t*, float, Vec2, float, const MethodInfo*);
+DrawFloatFn g_drawFloat = nullptr;
+DrawRefFn g_drawRef = nullptr;
+bool g_hudDrawHooked = false;
+// Batch flushes by texture in first-use order, so pack panels can flush
+// over earlier draws; deferring those draws to just before End fixes it.
+thread_local bool t_replayingFills = false;
+using EndFn = void (*)(void*, const MethodInfo*);
+EndFn g_batchEnd = nullptr;
+bool g_batchEndHooked = false;
+int g_packdiagFillLogs = 0;
+
+void* swapCachedFill(void* texture) {
+    for (int i = 0; i < 2; ++i) {
+        auto& watched = g_watched[i];
+        if (texture && texture == watched.vanilla && watched.replacement) {
+            if (g_packdiagDrawLogs < 12) {
+                ++g_packdiagDrawLogs;
+                BL_INFO("packdiag hud: cached vanilla %s swapped at draw", watched.key);
+            }
+            return watched.replacement;
+        }
+    }
+    return texture;
+}
+
+bool isHudFill(void* texture) {
+    if (!texture || t_replayingFills || !g_batchEndHooked) return false;
+    for (int i = 0; i < 2; ++i) {
+        const auto& watched = g_watched[i];
+        if (watched.replacement && (texture == watched.replacement || texture == watched.vanilla)) return true;
+    }
+    return false;
+}
+
+void deferFill(const DeferredFill& fill) {
+    if (g_deferredFills.size() < 64) g_deferredFills.push_back(fill);
+    if (g_packdiagFillLogs < 12) {
+        ++g_packdiagFillLogs;
+        BL_INFO("packdiag hud: fill deferred texture %p pos %.0f,%.0f src %d %d,%d %dx%d color %08x scale %.2f",
+                fill.texture, fill.pos.x, fill.pos.y, fill.src.has, fill.src.x, fill.src.y, fill.src.w, fill.src.h,
+                fill.color, fill.scale);
+    }
+}
+
+void drawFloatHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                   float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (isHudFill(texture)) {
+        deferFill({self, texture, pos, src, color, rot, origin, scale, effects, depth, method, false});
+        return;
+    }
+    g_drawFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawRefHook(void* self, void* texture, Vec2* pos, uint32_t* color, float rot, Vec2 origin, float scale,
+                 const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (isHudFill(texture) && pos && color) {
+        deferFill({self, texture, *pos, {0, 0, 0, 0, 0}, *color, rot, origin, scale, 0, 0, method, true});
+        return;
+    }
+    g_drawRef(self, texture, pos, color, rot, origin, scale, method);
+}
+
+// Replay this batch's fills right before End flushes, then let End run.
+void batchEndHook(void* self, const MethodInfo* method) {
+    if (!g_deferredFills.empty()) {
+        std::vector<DeferredFill> fills;
+        fills.swap(g_deferredFills);
+        t_replayingFills = true;
+        for (auto& fill : fills) {
+            if (fill.batch != self) continue;
+            if (fill.byRef) g_drawRef(self, fill.texture, &fill.pos, &fill.color, fill.rot, fill.origin, fill.scale, fill.method);
+            else g_drawFloat(self, fill.texture, fill.pos, fill.src, fill.color, fill.rot, fill.origin, fill.scale,
+                             fill.effects, fill.depth, fill.method);
+        }
+        t_replayingFills = false;
+    }
+    g_batchEnd(self, method);
+}
+
+// Float/ref pair is what GUIHearts/GUIMana use on the phone.
+void installHudDrawHooks() {
+    if (g_hudDrawHooked) return;
+    if (!g_named.count(g_watched[0].key) && !g_named.count(g_watched[1].key)) return;
+    Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
+    const MethodInfo* drawFloat = batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)")) : nullptr;
+    const MethodInfo* drawRef = batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(
+        "void Draw(Texture2D texture, ref Vector2 position, ref Color color, float rotation, Vector2 origin, float scale)")) : nullptr;
+    const MethodInfo* end = batch ? il2cpp::api().class_get_method_from_name(batch, "End", 0) : nullptr;
+    g_hudDrawHooked = drawFloat && drawRef && hook::install(drawFloat, drawFloatHook, &g_drawFloat) &&
+                      hook::install(drawRef, drawRefHook, &g_drawRef);
+    g_batchEndHooked = g_hudDrawHooked && end && hook::install(end, batchEndHook, &g_batchEnd);
+    BL_INFO("packdiag hud: draw hooks %s, end hook %s", g_hudDrawHooked ? "installed" : "unavailable",
+            g_batchEndHooked ? "installed" : "unavailable");
+}
+
+// Called from finish(), after the async load. No pack, no hooks.
+void prepareLayoutAndDrawHooks() {
+    installHudDrawHooks();
+    if (!installLayoutHook())
+        BL_WARN("Texture packs: Texture_Layout.get_Texture hook is unavailable; GUI panels stay original");
+    // Preload minimap frame so it never flashes vanilla; others lazy.
+    if (g_named.count(kMinimapFrameKey)) {
+        auto& layout = g_layoutTextures[kMinimapFrameKey];
+        if (!layout.texture && !layout.failed) loadLayoutTexture(kMinimapFrameKey, layout);
+    }
+    loadPendingLayoutTextures();
+}
+
 void installLoadHook() {
     if (g_hooked) return;
     textures::installBatchOrder();
@@ -421,6 +685,7 @@ void finish() {
     g_queueStart = std::chrono::steady_clock::now();
     g_finished = true;
     drainQueue();
+    prepareLayoutAndDrawHooks();
 }
 }
 
@@ -431,6 +696,8 @@ void prepareTexturePacks(const std::string& root, const std::vector<ModSpec>& en
     if (g_active.empty()) return;
     index(g_active);
     installLoadHook();
+    // Queue ids early; they swap once the tick decodes them.
+    installLayoutHook();
 }
 
 void configureTexturePacks(const std::string& root, const std::vector<ModSpec>& enabled) {
@@ -465,6 +732,7 @@ void tickTexturePacks() {
         if (packs.empty()) return;
         index(packs);
         installLoadHook();
+        installLayoutHook();
     }
     if (g_active.empty()) return;
     if (itemTableReady()) drainUi();
@@ -474,5 +742,6 @@ void tickTexturePacks() {
     }
     if (!g_queue.empty()) drainQueue();
     else sweep();
+    loadPendingLayoutTextures();
 }
 }
