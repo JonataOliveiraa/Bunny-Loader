@@ -83,6 +83,37 @@ struct LayoutTexture {
 std::map<std::string, LayoutTexture> g_layoutTextures;
 std::unordered_set<std::string> g_layoutUnknownLogged;
 int g_packdiagLayoutLogs = 0;
+// Slot backs (Inventory_Back..20): the equipment/coin/ammo GUI caches the
+// vanilla Texture2D directly, like the minimap frame did, so neither the
+// asset swap nor the layout hook reaches it -- only the main inventory
+// (layout ids inventory_back/back3 in the phone log) changed. Every vanilla
+// pointer seen for a slot-back key (asset Value before replacement, layout
+// original) is mapped to the pack texture and swapped at draw time.
+std::map<void*, void*> g_slotBackSwaps;
+int g_packdiagSlotLogs = 0;
+
+bool isSlotBackKey(const std::string& key) {
+    const std::string prefix = "images/inventory_back";
+    if (key.rfind(prefix, 0) != 0) return false;
+    const std::string rest = key.substr(prefix.size());
+    if (rest.empty()) return true;
+    if (rest.rfind("highlight", 0) == 0) return true;
+    return std::all_of(rest.begin(), rest.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+std::vector<std::string> slotBackKeys() {
+    std::vector<std::string> keys = {"images/inventory_back"};
+    for (int i = 2; i <= 20; ++i) keys.push_back("images/inventory_back" + std::to_string(i));
+    return keys;
+}
+
+void noteSlotBackSwap(const std::string& key, void* vanilla, void* replacement) {
+    if (!vanilla || !replacement || vanilla == replacement || !isSlotBackKey(key)) return;
+    if (g_slotBackSwaps.emplace(vanilla, replacement).second && g_packdiagSlotLogs < 24) {
+        ++g_packdiagSlotLogs;
+        BL_INFO("packdiag slot: %s vanilla %p -> pack %p (draw swap)", key.c_str(), vanilla, replacement);
+    }
+}
 // Item textures (vanilla and pack replacements from TextureAssets.Item) for
 // the inventory draw-order fix below; rebuilt by the sweep, never per frame.
 std::unordered_set<Il2CppObject*> g_itemAssets;
@@ -108,7 +139,7 @@ struct Rect { int32_t x, y, w, h; };
 struct NullableRect { uint8_t has; int32_t x, y, w, h; };
 // One SpriteBatch.Draw call held back until just before End (see the draw
 // hooks below); kind selects the overload to replay it through.
-enum class DrawKind { Float, Ref, Vector, Dest, DestSimple };
+enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor };
 struct DeferredDraw {
     void* batch;
     void* texture;
@@ -261,6 +292,7 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
             g_itemTextures.insert(replacement);
         }
         BL_DEBUG("Texture pack %s: applied %s -> %s", candidate.uid.c_str(), candidate.name.c_str(), name.c_str());
+        noteSlotBackSwap(canonical(name), value, replacement);
         for (auto& watched : g_watched) {
             if (canonical(name) != watched.key) continue;
             watched.vanilla = value;
@@ -491,10 +523,12 @@ bool restore() {
     g_deferredDraws.clear();
     g_layoutUnknownLogged.clear();
     for (auto& [id, layout] : g_layoutTextures) {
-        if (layout.texture) content::destroyGameTexture(layout.texture);
+        if (layout.texture && layout.handle) content::destroyGameTexture(layout.texture);
         if (layout.handle) a.gchandle_free(layout.handle);
     }
     g_layoutTextures.clear();
+    g_slotBackSwaps.clear();
+    g_packdiagSlotLogs = 0;
     g_itemAssets.clear();
     g_itemTextures.clear();
     g_packHasInventoryPanels = false;
@@ -572,6 +606,40 @@ void addHudAliases(const std::vector<Pack>& packs) {
     }
 }
 
+// A pack that brings only some slot-back variants (often just
+// Inventory_Back) left every other slot kind vanilla. Each missing variant
+// falls back to the same pack's plain Inventory_Back (or its first variant),
+// pack by pack in priority order, exact file always winning its own key.
+void addSlotBackAliases(const std::vector<Pack>& packs) {
+    const auto keys = slotBackKeys();
+    std::map<std::string, std::vector<Candidate>> original;
+    for (const auto& key : keys) {
+        auto it = g_named.find(key);
+        if (it != g_named.end()) original[key] = it->second;
+    }
+    if (original.empty()) return;
+    for (const auto& key : keys) {
+        std::vector<Candidate> merged;
+        for (const auto& pack : packs) {
+            const Candidate* pick = nullptr;
+            bool exact = false;
+            for (const auto& [other, candidates] : original) {
+                for (const auto& candidate : candidates) {
+                    if (candidate.uid != pack.uid) continue;
+                    if (other == key) { pick = &candidate; exact = true; }
+                    else if (!pick || other == keys.front()) pick = &candidate;
+                }
+                if (exact) break;
+            }
+            if (!pick) continue;
+            merged.push_back(*pick);
+            merged.back().alias = !exact;
+            merged.back().failed = false;
+        }
+        if (!merged.empty()) g_named[key] = std::move(merged);
+    }
+}
+
 void index(const std::vector<Pack>& packs) {
     g_named.clear();
     for (const auto& pack : packs) {
@@ -583,6 +651,7 @@ void index(const std::vector<Pack>& packs) {
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
     addHudAliases(packs);
+    addSlotBackAliases(packs);
     // The item draw-order fix only matters when slot backs are pack
     // textures: with vanilla backs sharing the GUI atlas page, panel and
     // item order already survives the batch grouping.
@@ -623,10 +692,9 @@ std::string layoutTextureId(void* layout) {
 // under investigation: if the mobile id form differs from the pack path,
 // this log shows the real form instead of guessing aliases.
 void logUnknownLayoutId(const std::string& id) {
-    const bool watched = id.find("inventory") != std::string::npos || id.find("minimap") != std::string::npos ||
-                         id.find("boss") != std::string::npos || id.find("coin") != std::string::npos ||
-                         id.find("ammo") != std::string::npos || id.find("equipment") != std::string::npos;
-    if (!watched || g_layoutUnknownLogged.size() >= 24 || !g_layoutUnknownLogged.insert(id).second) return;
+    // All ids, bounded: the accessory screen's real ids are exactly what
+    // the next phone log must show if a panel still stays vanilla.
+    if (g_layoutUnknownLogged.size() >= 64 || !g_layoutUnknownLogged.insert(id).second) return;
     BL_INFO("packdiag layout: TextureId %s not in pack; keeping original", id.c_str());
 }
 
@@ -636,8 +704,13 @@ void* getTextureHook(void* self, const MethodInfo* method) {
     const std::string id = canonical(layoutTextureId(self));
     if (id.empty()) return texture;
     auto cached = g_layoutTextures.find(id);
-    if (cached != g_layoutTextures.end())
-        return cached->second.texture ? cached->second.texture : texture;
+    if (cached != g_layoutTextures.end()) {
+        if (cached->second.texture) {
+            noteSlotBackSwap(id, texture, cached->second.texture);
+            return cached->second.texture;
+        }
+        return texture;
+    }
     if (!g_named.count(id)) {
         logUnknownLayoutId(id);
         return texture;
@@ -659,6 +732,16 @@ void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
     }
     for (auto& candidate : candidates->second) {
         if (candidate.failed || candidate.path == layout.path) continue;
+        // Aliased slot-back variants share one file: reuse its decode
+        // instead of loading the same PNG once per variant. The shared
+        // entry owns no handle, so restore destroys it only once.
+        for (const auto& [otherId, other] : g_layoutTextures) {
+            if (otherId != id && other.texture && other.path == candidate.path) {
+                layout.texture = other.texture;
+                layout.path = candidate.path;
+                return;
+            }
+        }
         int w = 0, h = 0;
         Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
         uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
@@ -688,6 +771,24 @@ void loadPendingLayoutTextures() {
     for (auto& [id, layout] : g_layoutTextures) {
         if (!layout.texture && !layout.failed) loadLayoutTexture(id, layout);
     }
+    // Slot-back vanilla pointers from assets the sweep has not applied yet
+    // (or whose GUI cached the vanilla before the swap): pair each loaded
+    // vanilla Value with the preloaded layout replacement for its key.
+    static int throttle = 0;
+    if (++throttle < 30) return;
+    throttle = 0;
+    auto& a = il2cpp::api();
+    for (auto* asset : content::textureAssets()) {
+        const std::string key = canonical(content::textureAssetName(asset));
+        if (!isSlotBackKey(key)) continue;
+        auto layout = g_layoutTextures.find(key);
+        if (layout == g_layoutTextures.end() || !layout->second.texture) continue;
+        auto saved = g_namedSaved.find(asset);
+        if (saved != g_namedSaved.end() && saved->second.value)
+            noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value), layout->second.texture);
+        else if (Il2CppObject* value = content::textureAssetValue(asset))
+            noteSlotBackSwap(key, value, layout->second.texture);
+    }
 }
 
 bool installLayoutHook() {
@@ -704,11 +805,17 @@ using DrawRefFn = void (*)(void*, void*, Vec2*, uint32_t*, float, Vec2, float, c
 using DrawVectorFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
 using DrawDestFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, float, Vec2, int32_t, float, const MethodInfo*);
 using DrawDestSimpleFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, const MethodInfo*);
+using DrawPosColorFn = void (*)(void*, void*, Vec2, uint32_t, const MethodInfo*);
+using DrawPosSrcColorFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, const MethodInfo*);
+using DrawDestColorFn = void (*)(void*, void*, Rect, uint32_t, const MethodInfo*);
 DrawFloatFn g_drawFloat = nullptr;
 DrawRefFn g_drawRef = nullptr;
 DrawVectorFn g_drawVector = nullptr;
 DrawDestFn g_drawDest = nullptr;
 DrawDestSimpleFn g_drawDestSimple = nullptr;
+DrawPosColorFn g_drawPosColor = nullptr;
+DrawPosSrcColorFn g_drawPosSrcColor = nullptr;
+DrawDestColorFn g_drawDestColor = nullptr;
 bool g_drawHooked = false;
 // The mobile SpriteBatch groups draws by texture and flushes group by group
 // in first-use order, not call order. Vanilla panel and content share one
@@ -727,6 +834,10 @@ bool g_batchEndHooked = false;
 int g_packdiagFillLogs = 0;
 
 void* swapCachedFill(void* texture) {
+    if (texture) {
+        auto slot = g_slotBackSwaps.find(texture);
+        if (slot != g_slotBackSwaps.end()) return slot->second;
+    }
     for (auto& watched : g_watched) {
         if (texture && texture == watched.vanilla && watched.replacement) {
             if (g_packdiagDrawLogs < 12) {
@@ -764,6 +875,9 @@ const char* drawKindName(DrawKind kind) {
         case DrawKind::Vector: return "vector";
         case DrawKind::Dest: return "dest";
         case DrawKind::DestSimple: return "dest-simple";
+        case DrawKind::PosColor: return "pos-color";
+        case DrawKind::PosSrcColor: return "pos-src-color";
+        case DrawKind::DestColor: return "dest-color";
     }
     return "?";
 }
@@ -840,6 +954,34 @@ void drawDestSimpleHook(void* self, void* texture, Rect dest, NullableRect src, 
     g_drawDestSimple(self, texture, dest, src, color, method);
 }
 
+// The simple overloads: a selected-slot item drawn through one of these
+// was never deferred, so the pack highlight flushed over it (the veiled
+// sword in the phone print) while float-drawn items were fine.
+void drawPosColorHook(void* self, void* texture, Vec2 pos, uint32_t color, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, {0, 0, 0, 0, 0}, color, 0, {}, 1, {}, 0, 0, method, DrawKind::PosColor}))
+        return;
+    g_drawPosColor(self, texture, pos, color, method);
+}
+
+void drawPosSrcColorHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color,
+                         const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, src, color, 0, {}, 1, {}, 0, 0, method, DrawKind::PosSrcColor}))
+        return;
+    g_drawPosSrcColor(self, texture, pos, src, color, method);
+}
+
+void drawDestColorHook(void* self, void* texture, Rect dest, uint32_t color, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, {}, dest, {0, 0, 0, 0, 0}, color, 0, {}, 1, {}, 0, 0, method, DrawKind::DestColor}))
+        return;
+    g_drawDestColor(self, texture, dest, color, method);
+}
+
 // Replay this batch's deferred draws right before End flushes, then let
 // End run. Draws queued for another batch stay queued for its own End.
 void batchEndHook(void* self, const MethodInfo* method) {
@@ -869,6 +1011,15 @@ void batchEndHook(void* self, const MethodInfo* method) {
                     break;
                 case DrawKind::DestSimple:
                     g_drawDestSimple(self, draw.texture, draw.dest, draw.src, draw.color, draw.method);
+                    break;
+                case DrawKind::PosColor:
+                    g_drawPosColor(self, draw.texture, draw.pos, draw.color, draw.method);
+                    break;
+                case DrawKind::PosSrcColor:
+                    g_drawPosSrcColor(self, draw.texture, draw.pos, draw.src, draw.color, draw.method);
+                    break;
+                case DrawKind::DestColor:
+                    g_drawDestColor(self, draw.texture, draw.dest, draw.color, draw.method);
                     break;
             }
         }
@@ -900,6 +1051,10 @@ void installDrawHooks() {
         "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)");
     const MethodInfo* drawDestSimple = find(
         "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color)");
+    const MethodInfo* drawPosColor = find("void Draw(Texture2D texture, Vector2 position, Color color)");
+    const MethodInfo* drawPosSrcColor =
+        find("void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color)");
+    const MethodInfo* drawDestColor = find("void Draw(Texture2D texture, Rectangle destinationRectangle, Color color)");
     const MethodInfo* end = batch ? il2cpp::api().class_get_method_from_name(batch, "End", 0) : nullptr;
     g_drawHooked = drawFloat && drawRef && hook::install(drawFloat, drawFloatHook, &g_drawFloat) &&
                    hook::install(drawRef, drawRefHook, &g_drawRef);
@@ -907,6 +1062,9 @@ void installDrawHooks() {
     const bool destHooked = g_drawHooked && drawDest && hook::install(drawDest, drawDestHook, &g_drawDest);
     const bool destSimpleHooked =
         g_drawHooked && drawDestSimple && hook::install(drawDestSimple, drawDestSimpleHook, &g_drawDestSimple);
+    if (g_drawHooked && drawPosColor) hook::install(drawPosColor, drawPosColorHook, &g_drawPosColor);
+    if (g_drawHooked && drawPosSrcColor) hook::install(drawPosSrcColor, drawPosSrcColorHook, &g_drawPosSrcColor);
+    if (g_drawHooked && drawDestColor) hook::install(drawDestColor, drawDestColorHook, &g_drawDestColor);
     g_batchEndHooked = g_drawHooked && end && hook::install(end, batchEndHook, &g_batchEnd);
     BL_INFO("packdiag draw: float/ref %s, vector %s, dest %s, dest-simple %s, end %s",
             g_drawHooked ? "installed" : "unavailable", vectorHooked ? "installed" : "unavailable",
@@ -925,6 +1083,13 @@ void prepareLayoutAndDrawHooks() {
     if (g_named.count(kMinimapFrameKey)) {
         auto& layout = g_layoutTextures[kMinimapFrameKey];
         if (!layout.texture && !layout.failed) loadLayoutTexture(kMinimapFrameKey, layout);
+    }
+    // Preload every slot-back variant the pack (or its alias) brings, so the
+    // draw-time swap has a replacement before the equipment screen opens.
+    for (const auto& key : slotBackKeys()) {
+        if (!g_named.count(key)) continue;
+        auto& layout = g_layoutTextures[key];
+        if (!layout.texture && !layout.failed) loadLayoutTexture(key, layout);
     }
     loadPendingLayoutTextures();
     if (g_packHasInventoryPanels) collectItemTextures();
@@ -975,6 +1140,19 @@ void finish() {
     for (auto* asset : content::textureAssets()) {
         if (!content::textureAssetValue(asset) || g_namedSaved.count(asset) || !queued.insert(asset).second) continue;
         if (g_named.count(canonical(content::textureAssetName(asset)))) g_queue.push_back(asset);
+    }
+    // Capture vanilla slot-back pointers straight from the assets, including
+    // variants the GUI cached before any swap: replacement comes from the
+    // preloaded layout texture for the same key (loaded in prepare below,
+    // so this runs again there through noteSlotBackSwap in the hook; here we
+    // record asset-side pairs already applied).
+    for (auto* asset : content::textureAssets()) {
+        const std::string key = canonical(content::textureAssetName(asset));
+        if (!isSlotBackKey(key)) continue;
+        auto saved = g_namedSaved.find(asset);
+        if (saved != g_namedSaved.end() && saved->second.value)
+            noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value),
+                             a.gchandle_get_target(saved->second.replacement));
     }
     g_queueAt = 0;
     g_queueStart = std::chrono::steady_clock::now();
