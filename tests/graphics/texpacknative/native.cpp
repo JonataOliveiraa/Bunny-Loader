@@ -161,8 +161,8 @@ void checkTables() {
     check(from(valueOf(assets["Gore"]), "/upper/Images/Gore_1.png"), "a table asset under another name is reached through its index");
     check(everyTable([&](const std::string&, const std::string& table) { return valueOf(assets[table])->order == originals[table]->order; }),
           "each replacement keeps the draw order of the texture it replaces");
-    check(everyTable([&](const std::string&, const std::string& table) { return assets[table]->source == nullptr; }),
-          "a replaced asset drops its content source");
+    check(everyTable([&](const std::string&, const std::string& table) { return assets[table]->source == &g_tableSource; }),
+          "a replaced asset keeps its content source");
     check(game().logged("size mismatch: PNG 32x16, original 16x16") == kTableCount, "a size that differs from the original is reported once per file");
     check(from(valueOf(entry("Item", 2)), "/lower/Images/Item_2.png") && game().logged("upper: could not apply Item_2.png") == 1,
           "a corrupt file falls back to the lower pack");
@@ -216,31 +216,69 @@ void checkNamedAssets() {
     const int destroyed = game().destroyed;
 
     enable({{"named-upper", "@texture"}, {"named-lower", "@texture"}});
-    check(from(valueOf(inventory), "/named-upper/Images/Inventory_Back.PNG") && inventory->source == nullptr,
+    check(from(valueOf(inventory), "/named-upper/Images/Inventory_Back.PNG") && inventory->source == &g_contentSource,
           "a named asset matches its full path in any case, uppercase extension included");
     check(from(valueOf(bestiary), "/named-lower/Images/UI/Bestiary/NPC_3.png"), "a corrupt named file falls back to the lower pack");
     check(npc->value == npcTexture, "a file in another folder does not replace an asset with the same file name");
     check(linked->value == linkedTexture, "a symlinked folder is not read");
     check(lazy->value == nullptr && lazy->state == 0, "an asset the game has not loaded yet is left alone");
-    check(game().loads == loads + 3, "the named files load once, duplicates in the repository included");
+    check(game().loads == loads + 5, "the named files load once, minimap frame and slot-back preloads included");
 
     offGameThread([&] { game().loadAsset(skipped); });
-    check(skipped->value == skippedTexture && game().loads == loads + 3, "an asset loaded off the game thread keeps the game's texture");
+    check(skipped->value == skippedTexture && game().loads == loads + 5, "an asset loaded off the game thread keeps the game's texture");
     game().loadAsset(lazy);
-    check(from(valueOf(lazy), "/named-upper/Images/UI/Minimap/Default/MinimapFrame.png") && game().loads == loads + 4,
+    check(from(valueOf(lazy), "/named-upper/Images/UI/Minimap/Default/MinimapFrame.png") && game().loads == loads + 6,
           "an asset the game loads later takes the pack's texture as it loads");
     check(game().logged("MinimapFrame.png size mismatch: PNG 200x200, original 256x264") == 1, "its size is checked against the texture the game loaded");
     Texture* lazyReplacement = valueOf(lazy);
     game().loadAsset(lazy);
-    check(valueOf(lazy) == lazyReplacement && game().loads == loads + 4, "a repeated load reuses the replacement");
+    check(valueOf(lazy) == lazyReplacement && game().loads == loads + 6, "a repeated load reuses the replacement");
 
     enable({});
     check(inventory->value == inventoryTexture && inventory->source == &g_contentSource && bestiary->value == bestiaryTexture,
           "disabling the packs restores the named assets and their sources");
     check(lazy->value == lazyTexture && lazy->state == 2, "an asset loaded under a pack gets the texture the game loaded");
-    check(game().destroyed == destroyed + 3, "every named replacement is destroyed");
+    check(game().destroyed == destroyed + 5, "every named and layout replacement is destroyed");
     check(game().handles.empty(), "every GC handle is released, so the game's load inside an asset was not taken for an interface texture");
     game().repository.resize(tableAssets);
+}
+
+
+Il2CppString* layoutId(const std::string& text) {
+    auto& buffer = game().strings.emplace_back(
+        std::make_unique<char[]>(sizeof(Il2CppString) + text.size() * sizeof(char16_t)));
+    auto* id = reinterpret_cast<Il2CppString*>(buffer.get());
+    id->length = static_cast<int32_t>(text.size());
+    for (size_t i = 0; i < text.size(); ++i) id->chars[i] = static_cast<char16_t>(text[i]);
+    return id;
+}
+
+void checkLayout() {
+    Texture* vanilla = game().texture(272, 180, "game");
+    game().layoutVanilla = vanilla;
+    file("slot-exact", "Inventory_Back.png", "40 40");
+    file("slot-exact", "Inventory_Back2.png", "41 41");
+    file("slot-exact", "Inventory_Back2H.png", "42 42");
+    file("slot-exact", "UI/Minimap/Default/MinimapFrame.png", "200 200");
+    enable({{"slot-exact", "@texture"}});
+    const auto width = [](const char* id) {
+        Asset layout;
+        layout.value = reinterpret_cast<Il2CppObject*>(layoutId(id));
+        auto* texture = static_cast<Texture*>(game().layoutTexture(&layout));
+        return texture ? texture->width : -1;
+    };
+    check(width("Images/UI/Minimap/Default/MinimapFrame") == 200,
+          "a layout panel the pack names returns the pack texture");
+    check(width("Images/UI/Minimap/Default/ShowMiniMap") == 272,
+          "a layout id the pack does not bring keeps the original texture");
+    check(width("Images/Inventory_BackH") == 40,
+          "a highlighted slot-back variant the pack does not bring aliases the plain back");
+    check(width("Images/Inventory_Back2H") == 42,
+          "an exact highlighted slot-back file wins its own variant");
+    enable({});
+    check(width("Images/UI/Minimap/Default/MinimapFrame") == 272,
+          "disabling the packs returns layout panels to the original texture");
+    check(game().handles.empty(), "layout replacements release every GC handle");
 }
 
 void checkInterface() {
@@ -291,13 +329,13 @@ void checkInterface() {
     game().loadTexture("Fonts/Item_Stack");
     check(game().handles.size() == tracked, "a texture outside Images is not tracked");
     game().loadTexture(panelName);
-    check(game().loads == loads + 2 && game().decodes == decodes + 3, "a repeated request reuses the replacement");
+    check(game().loads == loads + 3 && game().decodes == decodes + 3, "a repeated request reuses the replacement");
 
     enable({});
     check(panel->origin == "game" && panel->width == 60 && panel->order == panelOrder && frame->origin == "game" && frame->pixels.empty() &&
           console->origin == "game" && console->width == 400 && golden->origin == "game" && golden->width == 300,
           "disabling the packs swaps the game's own textures back");
-    check(game().destroyed == destroyed + 4 && game().handles.size() == 5, "the replacements are destroyed and only the tracked textures keep a handle");
+    check(game().destroyed == destroyed + 5 && game().handles.size() == 5, "the replacements are destroyed and only the tracked textures keep a handle");
 
     enable({{"interface", "@texture"}});
     check(from(panel, "/interface/Images/UI/Settings_Panel.png") && frame->origin == pixelsFrame,
@@ -315,6 +353,7 @@ int main() {
     makeTables();
     checkTables();
     checkNamedAssets();
+    checkLayout();
     checkInterface();
     check(game().misuse.empty(), "no texture is used after it is destroyed and no GC handle is freed twice");
     for (const auto& line : game().misuse) std::printf("  %s\n", line.c_str());

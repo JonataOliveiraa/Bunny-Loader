@@ -26,6 +26,8 @@ struct Game {
     int nextOrder = 1;
     void (*assetLoad)(Il2CppObject*, const MethodInfo*) = nullptr;
     Il2CppObject* (*textureLoad)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
+    void* (*layoutGetTexture)(void*, const MethodInfo*) = nullptr;
+    Il2CppObject* layoutVanilla = nullptr;
 
     Texture* texture(int width, int height, std::string origin);
     void loadAsset(Asset* asset);
@@ -34,6 +36,8 @@ struct Game {
 
     static void loadAssetOriginal(Il2CppObject* asset, const MethodInfo* method);
     static Il2CppObject* loadTextureOriginal(Il2CppObject* manager, Il2CppString* name, const MethodInfo* method);
+    static void* layoutGetTextureOriginal(void*, const MethodInfo*);
+    void* layoutTexture(void* layout);
 };
 
 Game& game();
