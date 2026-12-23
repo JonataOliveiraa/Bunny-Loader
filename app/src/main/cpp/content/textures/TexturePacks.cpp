@@ -59,12 +59,8 @@ std::map<Il2CppObject*, UiTexture> g_uiTextures;
 std::vector<Il2CppObject*> g_uiPending;
 thread_local bool g_assetLoad = false;
 Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
-// Watched HUD fill textures: the vanilla Texture2D each asset held before
-// replacement and the pack texture that replaced it. The mobile GUI may
-// cache the vanilla Texture2D directly instead of reading the asset every
-// draw; then swapping the asset Value alone never reaches the screen, so
-// the draw hooks below also swap a cached vanilla pointer for the pack
-// one. Pointers stay alive through the g_namedSaved GC handles.
+// GUI may cache the vanilla fill texture; draw hooks swap that pointer
+// for the pack one. Pointers stay alive via g_namedSaved GC handles.
 struct Watched { const char* key; void* vanilla = nullptr; void* replacement = nullptr; bool loggedApply = false; };
 Watched g_watched[] = {
     {"images/ui/playerresourcesets/fancyclassic/heart_fill"},
@@ -504,13 +500,8 @@ using DrawRefFn = void (*)(void*, void*, Vec2*, uint32_t*, float, Vec2, float, c
 DrawFloatFn g_drawFloat = nullptr;
 DrawRefFn g_drawRef = nullptr;
 bool g_hudDrawHooked = false;
-// The mobile SpriteBatch groups draws by texture and flushes group by group
-// in first-use order, not call order. Vanilla panel and fill share one atlas
-// page, so their panel -> fill order survives; pack textures are separate
-// textures, so a panel first used after the fill (Heart_Middle on the second
-// heart) flushes over every fill queued before it and the middle hearts look
-// empty. Deferring fill draws to just before SpriteBatch.End makes the fill
-// group the last one created in the batch, so fills land over all panels.
+// Batch flushes by texture in first-use order, so pack panels can flush
+// over earlier draws; deferring those draws to just before End fixes it.
 thread_local bool t_replayingFills = false;
 using EndFn = void (*)(void*, const MethodInfo*);
 EndFn g_batchEnd = nullptr;
@@ -587,8 +578,7 @@ void batchEndHook(void* self, const MethodInfo* method) {
     g_batchEnd(self, method);
 }
 
-// The two Draw overloads the phone's GUIHearts/GUIMana use (same pair
-// ResourceDraws hooks for overlays; hooks chain through the trampoline).
+// Float/ref pair is what GUIHearts/GUIMana use on the phone.
 void installHudDrawHooks() {
     if (g_hudDrawHooked) return;
     if (!g_named.count(g_watched[0].key) && !g_named.count(g_watched[1].key)) return;
