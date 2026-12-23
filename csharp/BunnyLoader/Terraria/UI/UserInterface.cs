@@ -53,6 +53,16 @@ public class UserInterface
 
     public Vector2 MousePosition;
     public bool IsVisible;
+
+    /// <summary>Opt-in: block game touch controls while open (= BlockMode FullScreen). Renewed every frame drawn; lapses by itself on close/error/disable.</summary>
+    public bool BlockGameTouchControls
+    {
+        get => BlockMode == TouchControlBlockMode.FullScreen;
+        set => BlockMode = value ? TouchControlBlockMode.FullScreen : TouchControlBlockMode.None;
+    }
+
+    /// <summary>How this UI blocks touch controls; Regional only blocks touches on itself. Lapses by itself on close/error/disable.</summary>
+    public TouchControlBlockMode BlockMode { get; set; }
     UIElement? lastElementHover;
     long clickDisabledUntil;
     bool isStateDirty;
@@ -200,18 +210,34 @@ public class UserInterface
         currentState.Draw(spriteBatch);
     }
 
+    // Top-level element rects, shared by regional blocking and input regions.
+    internal void CollectElementRects(List<Rectangle> rects)
+    {
+        if (currentState == null) return;
+        foreach (UIElement element in currentState.Children)
+        {
+            if (element.IgnoresMouseInteraction) continue;
+            CalculatedStyle d = element.GetDimensions();
+            if (!float.IsFinite(d.X) || !float.IsFinite(d.Y) ||
+                !float.IsFinite(d.Width) || !float.IsFinite(d.Height) ||
+                d.Width <= 0 || d.Height <= 0) continue;
+            rects.Add(new Rectangle((int)d.X, (int)d.Y, (int)Math.Ceiling(d.Width), (int)Math.Ceiling(d.Height)));
+        }
+    }
+
     internal void RegisterRegions()
     {
         if (currentState == null) return;
         GUIInputRegionManager manager = GUIInputRegionManager.Instance;
         if (manager.IsNull) return;
-        foreach (UIElement element in currentState.Children)
+        if (BlockMode == TouchControlBlockMode.FullScreen)
         {
-            if (element.IgnoresMouseInteraction) continue;
-            CalculatedStyle d = element.GetDimensions();
-            if (d.Width <= 0 || d.Height <= 0) continue;
-            manager.RegisterInputRegion(new Rectangle((int)d.X, (int)d.Y, (int)Math.Ceiling(d.Width), (int)Math.Ceiling(d.Height)));
+            manager.RegisterInputRegion(UIInput.FullScreenRegion);
+            return;
         }
+        var rects = new List<Rectangle>();
+        CollectElementRects(rects);
+        foreach (Rectangle rect in rects) manager.RegisterInputRegion(rect);
     }
 
     public void SetState(UIState? state)
