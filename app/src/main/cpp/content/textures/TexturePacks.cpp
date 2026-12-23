@@ -27,7 +27,7 @@ struct Pack {
     std::string uid, images;
     bool operator==(const Pack& o) const { return uid == o.uid && images == o.images; }
 };
-struct Candidate { std::string uid, path, name; bool failed = false; };
+struct Candidate { std::string uid, path, name; bool failed = false; bool alias = false; };
 struct NamedSaved { uint32_t asset, value, source, replacement; int state; };
 struct UiTexture { std::string key; uint32_t texture = 0, replacement = 0; };
 std::mutex g_mutex;
