@@ -83,7 +83,7 @@ struct LayoutTexture {
 std::map<std::string, LayoutTexture> g_layoutTextures;
 std::unordered_set<std::string> g_layoutUnknownLogged;
 int g_packdiagLayoutLogs = 0;
-// Slot backs (Inventory_Back..20): the equipment/coin/ammo GUI caches the
+// Slot backs (Inventory_Back..25): the equipment/coin/ammo GUI caches the
 // vanilla Texture2D directly, like the minimap frame did, so neither the
 // asset swap nor the layout hook reaches it -- only the main inventory
 // (layout ids inventory_back/back3 in the phone log) changed. Every vanilla
@@ -103,7 +103,7 @@ bool isSlotBackKey(const std::string& key) {
 
 std::vector<std::string> slotBackKeys() {
     std::vector<std::string> keys = {"images/inventory_back"};
-    for (int i = 2; i <= 20; ++i) keys.push_back("images/inventory_back" + std::to_string(i));
+    for (int i = 2; i <= 25; ++i) keys.push_back("images/inventory_back" + std::to_string(i));
     return keys;
 }
 
@@ -120,7 +120,8 @@ std::unordered_set<Il2CppObject*> g_itemAssets;
 std::unordered_set<void*> g_itemTextures;
 bool g_packHasInventoryPanels = false;
 bool g_playerInventory = false;
-FieldInfo* g_playerInventoryField = nullptr;
+const MethodInfo* g_playerInventoryGetter = nullptr;
+bool g_playerInventoryGetterMissing = false;
 int g_packdiagItemLogs = 0;
 bool g_packdiagItemOverflowLogged = false;
 // Watched HUD textures (packdiag): the vanilla Texture2D each asset
@@ -139,7 +140,7 @@ struct Rect { int32_t x, y, w, h; };
 struct NullableRect { uint8_t has; int32_t x, y, w, h; };
 // One SpriteBatch.Draw call held back until just before End (see the draw
 // hooks below); kind selects the overload to replay it through.
-enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor };
+enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor, RefSrc, RefSrcVector, RefSrcSimple, RefSrcColor, Fast };
 struct DeferredDraw {
     void* batch;
     void* texture;
@@ -159,6 +160,7 @@ struct DeferredDraw {
 std::vector<DeferredDraw> g_deferredDraws;
 bool g_packdiagSweepLogged = false;
 int g_packdiagDrawLogs = 0;
+int g_packdiagFillLogs = 0;
 
 std::string canonical(std::string name) {
     for (auto& c : name) {
@@ -532,6 +534,8 @@ bool restore() {
     g_itemAssets.clear();
     g_itemTextures.clear();
     g_packHasInventoryPanels = false;
+    g_playerInventory = false;
+    g_packdiagFillLogs = 0;
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -808,6 +812,13 @@ using DrawDestSimpleFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, co
 using DrawPosColorFn = void (*)(void*, void*, Vec2, uint32_t, const MethodInfo*);
 using DrawPosSrcColorFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, const MethodInfo*);
 using DrawDestColorFn = void (*)(void*, void*, Rect, uint32_t, const MethodInfo*);
+// The ref-srcRect family: ItemSlot.Draw may draw slot backs and items
+// through these, where neither the slot swap nor the defer was consulted.
+using DrawRefSrcFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, float, int32_t, const MethodInfo*);
+using DrawRefSrcVectorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, Vec2, int32_t, const MethodInfo*);
+using DrawRefSrcSimpleFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, float, const MethodInfo*);
+using DrawRefSrcColorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, const MethodInfo*);
+using DrawFastFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, int32_t, const MethodInfo*);
 DrawFloatFn g_drawFloat = nullptr;
 DrawRefFn g_drawRef = nullptr;
 DrawVectorFn g_drawVector = nullptr;
@@ -816,6 +827,11 @@ DrawDestSimpleFn g_drawDestSimple = nullptr;
 DrawPosColorFn g_drawPosColor = nullptr;
 DrawPosSrcColorFn g_drawPosSrcColor = nullptr;
 DrawDestColorFn g_drawDestColor = nullptr;
+DrawRefSrcFn g_drawRefSrc = nullptr;
+DrawRefSrcVectorFn g_drawRefSrcVector = nullptr;
+DrawRefSrcSimpleFn g_drawRefSrcSimple = nullptr;
+DrawRefSrcColorFn g_drawRefSrcColor = nullptr;
+DrawFastFn g_drawFast = nullptr;
 bool g_drawHooked = false;
 // The mobile SpriteBatch groups draws by texture and flushes group by group
 // in first-use order, not call order. Vanilla panel and content share one
@@ -831,7 +847,6 @@ thread_local bool t_replaying = false;
 using EndFn = void (*)(void*, const MethodInfo*);
 EndFn g_batchEnd = nullptr;
 bool g_batchEndHooked = false;
-int g_packdiagFillLogs = 0;
 
 void* swapCachedFill(void* texture) {
     if (texture) {
@@ -878,6 +893,11 @@ const char* drawKindName(DrawKind kind) {
         case DrawKind::PosColor: return "pos-color";
         case DrawKind::PosSrcColor: return "pos-src-color";
         case DrawKind::DestColor: return "dest-color";
+        case DrawKind::RefSrc: return "ref-src";
+        case DrawKind::RefSrcVector: return "ref-src-vector";
+        case DrawKind::RefSrcSimple: return "ref-src-simple";
+        case DrawKind::RefSrcColor: return "ref-src-color";
+        case DrawKind::Fast: return "fast";
     }
     return "?";
 }
@@ -982,6 +1002,57 @@ void drawDestColorHook(void* self, void* texture, Rect dest, uint32_t color, con
     g_drawDestColor(self, texture, dest, color, method);
 }
 
+
+void drawRefSrcHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, float rot, Vec2 origin,
+                    float scale, int32_t effects, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, rot, origin, scale, {},
+                   effects, 0, method, DrawKind::RefSrc}))
+        return;
+    g_drawRefSrc(self, texture, pos, src, color, rot, origin, scale, effects, method);
+}
+
+void drawRefSrcVectorHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, float rot, Vec2 origin,
+                          Vec2 scale, int32_t effects, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, rot, origin, 0, scale,
+                   effects, 0, method, DrawKind::RefSrcVector}))
+        return;
+    g_drawRefSrcVector(self, texture, pos, src, color, rot, origin, scale, effects, method);
+}
+
+void drawRefSrcSimpleHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, float rot, Vec2 origin,
+                          float scale, const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, rot, origin, scale, {},
+                   0, 0, method, DrawKind::RefSrcSimple}))
+        return;
+    g_drawRefSrcSimple(self, texture, pos, src, color, rot, origin, scale, method);
+}
+
+void drawRefSrcColorHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color,
+                         const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, 0, {}, 1, {}, 0, 0,
+                   method, DrawKind::RefSrcColor}))
+        return;
+    g_drawRefSrcColor(self, texture, pos, src, color, method);
+}
+
+void drawFastHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, int32_t effects,
+                  const MethodInfo* method) {
+    texture = swapCachedFill(texture);
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, 0, {}, 1, {}, effects, 0,
+                   method, DrawKind::Fast}))
+        return;
+    g_drawFast(self, texture, pos, src, color, effects, method);
+}
+
 // Replay this batch's deferred draws right before End flushes, then let
 // End run. Draws queued for another batch stay queued for its own End.
 void batchEndHook(void* self, const MethodInfo* method) {
@@ -992,6 +1063,7 @@ void batchEndHook(void* self, const MethodInfo* method) {
         g_deferredDraws = std::move(queued);
         t_replaying = true;
         for (auto& draw : draws) {
+            Rect srcRect{draw.src.x, draw.src.y, draw.src.w, draw.src.h};
             switch (draw.kind) {
                 case DrawKind::Float:
                     g_drawFloat(self, draw.texture, draw.pos, draw.src, draw.color, draw.rot, draw.origin,
@@ -1020,6 +1092,24 @@ void batchEndHook(void* self, const MethodInfo* method) {
                     break;
                 case DrawKind::DestColor:
                     g_drawDestColor(self, draw.texture, draw.dest, draw.color, draw.method);
+                    break;
+                case DrawKind::RefSrc:
+                    g_drawRefSrc(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.rot, draw.origin,
+                                 draw.scale, draw.effects, draw.method);
+                    break;
+                case DrawKind::RefSrcVector:
+                    g_drawRefSrcVector(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.rot, draw.origin,
+                                       draw.scaleVec, draw.effects, draw.method);
+                    break;
+                case DrawKind::RefSrcSimple:
+                    g_drawRefSrcSimple(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.rot, draw.origin,
+                                       draw.scale, draw.method);
+                    break;
+                case DrawKind::RefSrcColor:
+                    g_drawRefSrcColor(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.method);
+                    break;
+                case DrawKind::Fast:
+                    g_drawFast(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.effects, draw.method);
                     break;
             }
         }
@@ -1065,11 +1155,27 @@ void installDrawHooks() {
     if (g_drawHooked && drawPosColor) hook::install(drawPosColor, drawPosColorHook, &g_drawPosColor);
     if (g_drawHooked && drawPosSrcColor) hook::install(drawPosSrcColor, drawPosSrcColorHook, &g_drawPosSrcColor);
     if (g_drawHooked && drawDestColor) hook::install(drawDestColor, drawDestColorHook, &g_drawDestColor);
+    const MethodInfo* drawRefSrc = find(
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects)");
+    const MethodInfo* drawRefSrcVector = find(
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects)");
+    const MethodInfo* drawRefSrcSimple = find(
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale)");
+    const MethodInfo* drawRefSrcColor =
+        find("void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color)");
+    const MethodInfo* drawFast =
+        find("void Draw_Fast(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, SpriteEffects effects)");
+    int refSrcHooked = 0;
+    if (g_drawHooked && drawRefSrc && hook::install(drawRefSrc, drawRefSrcHook, &g_drawRefSrc)) ++refSrcHooked;
+    if (g_drawHooked && drawRefSrcVector && hook::install(drawRefSrcVector, drawRefSrcVectorHook, &g_drawRefSrcVector)) ++refSrcHooked;
+    if (g_drawHooked && drawRefSrcSimple && hook::install(drawRefSrcSimple, drawRefSrcSimpleHook, &g_drawRefSrcSimple)) ++refSrcHooked;
+    if (g_drawHooked && drawRefSrcColor && hook::install(drawRefSrcColor, drawRefSrcColorHook, &g_drawRefSrcColor)) ++refSrcHooked;
+    if (g_drawHooked && drawFast && hook::install(drawFast, drawFastHook, &g_drawFast)) ++refSrcHooked;
     g_batchEndHooked = g_drawHooked && end && hook::install(end, batchEndHook, &g_batchEnd);
-    BL_INFO("packdiag draw: float/ref %s, vector %s, dest %s, dest-simple %s, end %s",
+    BL_INFO("packdiag draw: float/ref %s, vector %s, dest %s, dest-simple %s, ref-src %d/5, end %s",
             g_drawHooked ? "installed" : "unavailable", vectorHooked ? "installed" : "unavailable",
             destHooked ? "installed" : "unavailable", destSimpleHooked ? "installed" : "unavailable",
-            g_batchEndHooked ? "installed" : "unavailable");
+            refSrcHooked, g_batchEndHooked ? "installed" : "unavailable");
 }
 
 // Called from finish(), after the async load. No pack, no hooks.
@@ -1220,7 +1326,24 @@ void tickTexturePacks() {
     else sweep();
     loadPendingLayoutTextures();
     if (g_packHasInventoryPanels) {
-        const bool open = staticFlag(g_playerInventoryField, "playerInventory");
+        // Main.playerInventory is a static property on mobile, not a field:
+        // reading it as a field returned false forever and item deferral
+        // never turned on (the veiled selected sword). Call the getter.
+        if (!g_playerInventoryGetter && !g_playerInventoryGetterMissing) {
+            Il2CppClass* main = il2cpp::findClass({"Terraria", "Main", {}});
+            g_playerInventoryGetter =
+                main ? il2cpp::api().class_get_method_from_name(main, "get_playerInventory", 0) : nullptr;
+            if (!g_playerInventoryGetter) {
+                g_playerInventoryGetterMissing = true;
+                BL_WARN("packdiag inventory: Main.get_playerInventory not found; item deferral unavailable");
+            }
+        }
+        bool open = false;
+        if (g_playerInventoryGetter) {
+            Il2CppObject* exc = nullptr;
+            Il2CppObject* result = il2cpp::api().runtime_invoke(g_playerInventoryGetter, nullptr, nullptr, &exc);
+            if (result && !exc) open = *(reinterpret_cast<uint8_t*>(result) + sizeof(Il2CppObject)) != 0;
+        }
         if (open != g_playerInventory) {
             g_playerInventory = open;
             if (open)
