@@ -104,7 +104,7 @@ object DiscordPresence {
     }
 
     private fun modsLine(names: List<String>, total: Int): String {
-        val shown = names.map(::shorten)
+        val shown = names.map { shorten(dev.bunnyloader.ui.TerrariaTags.plain(it)) }
         val rest = total - shown.size
         return when {
             shown.isEmpty() -> "No mods"

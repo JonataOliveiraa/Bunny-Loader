@@ -260,7 +260,7 @@ class Shell(context: Context) {
 
     private val mergedCatalog = derivedStateOf {
         val builtIn = entries.map { it.uid }.toSet()
-        (entries + remote.filter { it.uid !in builtIn }).sortedBy { it.manifest.nameFor(UiLocalization.language).lowercase() }
+        (entries + remote.filter { it.uid !in builtIn }).sortedBy { TerrariaTags.plain(it.manifest.nameFor(UiLocalization.language)).lowercase() }
     }
     val catalogEntries: List<Catalog.Entry> get() = mergedCatalog.value
     fun entry(uid: String) = entries.firstOrNull { it.uid == uid }
@@ -305,7 +305,7 @@ class Shell(context: Context) {
         if (updateNotices.isNotEmpty()) return
         val due = dueModUpdates(installedVersions,
             available.associate { it.uid to it.manifest.version }, announced, System.currentTimeMillis())
-        updateNotices = available.filter { it.uid in due }.sortedBy { it.manifest.nameFor(UiLocalization.language).lowercase() }
+        updateNotices = available.filter { it.uid in due }.sortedBy { TerrariaTags.plain(it.manifest.nameFor(UiLocalization.language)).lowercase() }
     }
 
     fun refreshRemote(force: Boolean = false) {
