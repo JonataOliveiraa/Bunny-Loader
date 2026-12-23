@@ -161,8 +161,8 @@ void checkTables() {
     check(from(valueOf(assets["Gore"]), "/upper/Images/Gore_1.png"), "a table asset under another name is reached through its index");
     check(everyTable([&](const std::string&, const std::string& table) { return valueOf(assets[table])->order == originals[table]->order; }),
           "each replacement keeps the draw order of the texture it replaces");
-    check(everyTable([&](const std::string&, const std::string& table) { return assets[table]->source == &g_tableSource; }),
-          "a replaced asset keeps its content source");
+    check(everyTable([&](const std::string&, const std::string& table) { return assets[table]->source == nullptr; }),
+          "a replaced asset drops its content source");
     check(game().logged("size mismatch: PNG 32x16, original 16x16") == kTableCount, "a size that differs from the original is reported once per file");
     check(from(valueOf(entry("Item", 2)), "/lower/Images/Item_2.png") && game().logged("upper: could not apply Item_2.png") == 1,
           "a corrupt file falls back to the lower pack");
@@ -216,7 +216,7 @@ void checkNamedAssets() {
     const int destroyed = game().destroyed;
 
     enable({{"named-upper", "@texture"}, {"named-lower", "@texture"}});
-    check(from(valueOf(inventory), "/named-upper/Images/Inventory_Back.PNG") && inventory->source == &g_contentSource,
+    check(from(valueOf(inventory), "/named-upper/Images/Inventory_Back.PNG") && inventory->source == nullptr,
           "a named asset matches its full path in any case, uppercase extension included");
     check(from(valueOf(bestiary), "/named-lower/Images/UI/Bestiary/NPC_3.png"), "a corrupt named file falls back to the lower pack");
     check(npc->value == npcTexture, "a file in another folder does not replace an asset with the same file name");
@@ -243,6 +243,49 @@ void checkNamedAssets() {
     game().repository.resize(tableAssets);
 }
 
+void checkHudTwins() {
+    const std::string sets = "Images/UI/PlayerResourceSets/";
+    const std::vector<std::string> names = {"Images/Heart", sets + "FancyClassic/Heart_Fill", sets + "HorizontalBars/HP_Fill",
+                                            "Images/Mana", sets + "FancyClassic/Star_Fill", sets + "HorizontalBars/MP_Fill"};
+    const size_t tableAssets = game().repository.size();
+    std::vector<Asset*> hud;
+    std::vector<Texture*> originals;
+    for (const auto& name : names) {
+        originals.push_back(game().texture(22, 22, "game"));
+        hud.push_back(add(name, originals.back(), &g_contentSource));
+        game().repository.push_back(hud.back());
+    }
+    file("hud-classic", "Heart.png", "22 22");
+    file("hud-fancy", "UI/PlayerResourceSets/FancyClassic/Heart_Fill.png", "22 22");
+    file("hud-fancy", "UI/PlayerResourceSets/FancyClassic/Star_Fill.png", "22 22");
+    file("hud-bars", "UI/PlayerResourceSets/HorizontalBars/HP_Fill.png", "12 12");
+    file("hud-both", "Mana.png", "22 22");
+    file("hud-both", "UI/PlayerResourceSets/FancyClassic/Star_Fill.png", "22 22");
+
+    enable({{"hud-classic", "@texture"}});
+    check(from(valueOf(hud[0]), "/hud-classic/Images/Heart.png") && from(valueOf(hud[1]), "/hud-classic/Images/Heart.png"),
+          "a pack's classic heart is used in the fancy HUD too");
+    check(hud[2]->value == originals[2] && hud[3]->value == originals[3] && hud[4]->value == originals[4],
+          "the bars and the stars keep the game's textures");
+
+    enable({{"hud-bars", "@texture"}});
+    check(from(valueOf(hud[2]), "/hud-bars/Images/UI/PlayerResourceSets/HorizontalBars/HP_Fill.png") &&
+          hud[0]->value == originals[0] && hud[1]->value == originals[1], "a pack's bar fill stays in the bars");
+
+    enable({{"hud-both", "@texture"}});
+    check(from(valueOf(hud[3]), "/hud-both/Images/Mana.png") && from(valueOf(hud[4]), "FancyClassic/Star_Fill.png"),
+          "a pack with both files uses each in its own HUD");
+
+    enable({{"hud-classic", "@texture"}, {"hud-fancy", "@texture"}});
+    check(from(valueOf(hud[1]), "/hud-classic/Images/Heart.png") && from(valueOf(hud[3]), "/hud-fancy/Images/UI/PlayerResourceSets/FancyClassic/Star_Fill.png"),
+          "the upper pack wins in both HUDs, and the lower one fills what is missing");
+
+    enable({});
+    bool restored = true;
+    for (size_t i = 0; i < hud.size(); ++i) restored = restored && hud[i]->value == originals[i] && hud[i]->source == &g_contentSource;
+    check(restored && game().handles.empty(), "disabling the packs restores every HUD texture");
+    game().repository.resize(tableAssets);
+}
 
 Il2CppString* layoutId(const std::string& text) {
     auto& buffer = game().strings.emplace_back(
@@ -353,6 +396,7 @@ int main() {
     makeTables();
     checkTables();
     checkNamedAssets();
+    checkHudTwins();
     checkLayout();
     checkInterface();
     check(game().misuse.empty(), "no texture is used after it is destroyed and no GC handle is freed twice");
