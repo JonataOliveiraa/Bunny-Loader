@@ -15,4 +15,11 @@ FieldInfo* findField(Il2CppClass*, std::string_view name) {
     return found == fields.end() ? nullptr : &found->second;
 }
 
+int32_t fieldOffset(Il2CppClass*, std::string_view name) {
+    if (name != "TextureId") return -1;
+    Asset probe;
+    return static_cast<int32_t>(reinterpret_cast<const char*>(&probe.value) -
+                                reinterpret_cast<const char*>(&probe));
+}
+
 }

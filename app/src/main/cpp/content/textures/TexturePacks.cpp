@@ -7,6 +7,7 @@
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "il2cpp/Resolver.h"
+#include "il2cpp/Signature.h"
 #include "hook/HookManager.h"
 
 #include <algorithm>
@@ -26,7 +27,7 @@ struct Pack {
     std::string uid, images;
     bool operator==(const Pack& o) const { return uid == o.uid && images == o.images; }
 };
-struct Candidate { std::string uid, path, name; bool failed = false; };
+struct Candidate { std::string uid, path, name; bool failed = false; bool alias = false; };
 struct NamedSaved { uint32_t asset, value, source, replacement; int state; };
 struct UiTexture { std::string key; uint32_t texture = 0, replacement = 0; };
 std::mutex g_mutex;
@@ -55,6 +56,135 @@ std::map<Il2CppObject*, UiTexture> g_uiTextures;
 std::vector<Il2CppObject*> g_uiPending;
 thread_local bool g_assetLoad = false;
 Il2CppObject* (*g_loadTexture)(Il2CppObject*, Il2CppString*, const MethodInfo*) = nullptr;
+// Panels come from Texture_Layout.get_Texture's own cache, never
+// Main.Assets; hook it and load pack textures lazily in the tick.
+constexpr const char* kMinimapFrameKey = "images/ui/minimap/default/minimapframe";
+struct LayoutTexture {
+    Il2CppObject* texture = nullptr;
+    uint32_t handle = 0;
+    std::string path;
+    bool failed = false;
+    bool warned = false;
+};
+std::map<std::string, LayoutTexture> g_layoutTextures;
+std::unordered_set<std::string> g_layoutUnknownLogged;
+int g_packdiagLayoutLogs = 0;
+// Equipment GUI caches vanilla slot backs; map each vanilla pointer
+// to the pack texture and swap at draw time.
+std::map<void*, void*> g_slotBackSwaps;
+// A pack pointer must never register as "vanilla" (would downgrade an
+// exact variant to the alias); cleared on restore before pointer reuse.
+std::unordered_set<void*> g_packSlotTextures;
+int g_packdiagSlotLogs = 0;
+
+bool isSlotBackKey(const std::string& key) {
+    const std::string prefix = "images/inventory_back";
+    if (key.rfind(prefix, 0) != 0) return false;
+    const std::string rest = key.substr(prefix.size());
+    if (rest.empty() || rest == "h" || rest == "lastselected" || rest == "pulse" ||
+        rest == "highlightslot" || rest == "research" || rest == "highlight")
+        return true;
+    const auto digits = [](std::string_view text) {
+        return !text.empty() &&
+               std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
+    };
+    if (digits(rest)) return true;
+    if (rest.back() == 'h' && digits(std::string_view(rest).substr(0, rest.size() - 1))) return true;
+    return rest.rfind("highlight", 0) == 0 && digits(std::string_view(rest).substr(9));
+}
+
+std::vector<std::string> slotBackKeys() {
+    std::vector<std::string> keys = {"images/inventory_back"};
+    for (int i = 2; i <= 25; ++i) keys.push_back("images/inventory_back" + std::to_string(i));
+    keys.push_back("images/inventory_backh");
+    for (int i = 2; i <= 22; ++i) keys.push_back("images/inventory_back" + std::to_string(i) + "h");
+    for (const char* named : {"lastselected", "pulse", "highlightslot", "research"})
+        keys.push_back(std::string("images/inventory_back") + named);
+    keys.push_back("images/inventory_backhighlight");
+    for (int i = 2; i <= 22; ++i) keys.push_back("images/inventory_backhighlight" + std::to_string(i));
+    return keys;
+}
+
+// Missing variant aliases its plain counterpart (Back2H -> Back2),
+// then the generic Inventory_Back.
+std::vector<std::string> slotBackFallbackKeys(const std::string& key) {
+    const std::string plain = "images/inventory_back";
+    if (key == plain) return {};
+    const std::string rest = key.substr(plain.size());
+    std::string counterpart = plain;
+    if (rest.size() > 1 && rest.back() == 'h' && rest[0] >= '0' && rest[0] <= '9')
+        counterpart = plain + rest.substr(0, rest.size() - 1);
+    else if (rest.rfind("highlight", 0) == 0 && rest.size() > 9 && rest[9] >= '0' && rest[9] <= '9')
+        counterpart = plain + rest.substr(9);
+    if (counterpart == plain) return {plain};
+    return {counterpart, plain};
+}
+
+void noteSlotBackSwap(const std::string& key, void* vanilla, void* replacement) {
+    if (!replacement || !isSlotBackKey(key)) return;
+    g_packSlotTextures.insert(replacement);
+    if (!vanilla || vanilla == replacement || g_packSlotTextures.count(vanilla)) return;
+    if (g_slotBackSwaps.emplace(vanilla, replacement).second && g_packdiagSlotLogs < 80) {
+        ++g_packdiagSlotLogs;
+        BL_INFO("packdiag slot: %s vanilla %p -> pack %p (draw swap)", key.c_str(), vanilla, replacement);
+    }
+}
+// Item textures for draw-order deferral; rebuilt by sweep, never per frame.
+std::unordered_set<Il2CppObject*> g_itemAssets;
+std::unordered_set<void*> g_itemTextures;
+bool g_packHasInventoryPanels = false;
+bool g_playerInventory = false;
+const MethodInfo* g_playerInventoryGetter = nullptr;
+bool g_playerInventoryGetterMissing = false;
+int g_packdiagItemLogs = 0;
+bool g_packdiagItemOverflowLogged = false;
+// GUI may cache the vanilla fill texture; draw hooks swap that pointer
+// for the pack one. Pointers stay alive via g_namedSaved GC handles.
+struct Watched { const char* key; void* vanilla = nullptr; void* replacement = nullptr; bool loggedApply = false; };
+Watched g_watched[] = {
+    {"images/ui/playerresourcesets/fancyclassic/heart_fill"},
+    {"images/ui/playerresourcesets/fancyclassic/star_fill"},
+};
+struct Vec2 { float x, y; };
+struct Rect { int32_t x, y, w, h; };
+struct NullableRect { uint8_t has; int32_t x, y, w, h; };
+struct NullableVec2 { uint8_t has; float x, y; };
+struct NullableColor { uint8_t has; uint32_t color; };
+// Terraria.Graphics.VertexColors: four Colors (dump-proven layout).
+struct VertexColors { uint32_t topLeft, topRight, bottomLeft, bottomRight; };
+// Draw held until just before End; kind selects replay overload.
+enum class DrawKind { Float, Ref, Vector, Dest, DestSimple, PosColor, PosSrcColor, DestColor, RefSrc, RefSrcVector,
+                      RefSrcSimple, RefSrcColor, Fast, PosRefSrc, PosRefSrcVector, VertexFloat, VertexVector,
+                      VertexRefSrcFloat, VertexRefSrcVector, VertexDest, VertexSimple, VertexRef, VertexFast,
+                      Mega, MegaVertex };
+struct DeferredDraw {
+    void* batch;
+    void* texture;
+    Vec2 pos;
+    Rect dest;
+    NullableRect src;
+    uint32_t color;
+    float rot;
+    Vec2 origin;
+    float scale;
+    Vec2 scaleVec;
+    int32_t effects;
+    float depth;
+    const MethodInfo* method;
+    DrawKind kind;
+    VertexColors vertex{};
+    NullableVec2 posN{}, originN{}, scaleN{};
+    NullableRect destN{};
+    NullableColor colorN{};
+};
+// Bounded activation diagnostics; seen textures reset per inventory open.
+int g_drawHooksInstalled = 0;
+bool g_packdiagFirstSlotSwapLogged = false;
+std::unordered_set<void*> g_packdiagSeenTextures;
+int g_packdiagSeenSlot = 0, g_packdiagSeenItem = 0, g_packdiagSeenNeither = 0;
+std::vector<DeferredDraw> g_deferredDraws;
+int g_packdiagDrawLogs = 0;
+int g_packdiagFillLogs = 0;
 
 std::string canonical(std::string name) {
     for (auto& c : name) {
@@ -98,16 +228,42 @@ bool onUnityMain() {
     return std::strcmp(name, "UnityMain") == 0;
 }
 
-bool itemTableReady() {
+Il2CppArray* itemTable() {
     static FieldInfo* field = nullptr;
     if (!field) {
         Il2CppClass* cls = il2cpp::findClass({"Terraria.GameContent", "TextureAssets", {}});
         field = cls ? il2cpp::findField(cls, "Item") : nullptr;
-        if (!field) return false;
+        if (!field) return nullptr;
     }
     Il2CppArray* items = nullptr;
     il2cpp::api().field_static_get_value(field, &items);
+    return items;
+}
+
+bool itemTableReady() {
+    Il2CppArray* items = itemTable();
     return items && items->length > 1 && static_cast<Il2CppObject**>(arrayData(items))[1];
+}
+
+// Rebuild drops pointers the game may have freed and reused.
+void collectItemTextures() {
+    Il2CppArray* items = itemTable();
+    if (!items) return;
+    auto& a = il2cpp::api();
+    g_itemTextures.clear();
+    auto** assets = static_cast<Il2CppObject**>(arrayData(items));
+    for (uintptr_t i = 0; i < items->length; ++i) {
+        Il2CppObject* asset = assets[i];
+        if (!asset) continue;
+        g_itemAssets.insert(asset);
+        if (Il2CppObject* value = content::textureAssetValue(asset)) g_itemTextures.insert(value);
+        auto saved = g_namedSaved.find(asset);
+        if (saved == g_namedSaved.end()) continue;
+        if (Il2CppObject* replacement = a.gchandle_get_target(saved->second.replacement)) g_itemTextures.insert(replacement);
+        if (saved->second.value) {
+            if (Il2CppObject* vanilla = a.gchandle_get_target(saved->second.value)) g_itemTextures.insert(vanilla);
+        }
+    }
 }
 
 bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
@@ -117,7 +273,14 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     auto& a = il2cpp::api();
     auto saved = g_namedSaved.find(original);
     if (saved != g_namedSaved.end()) {
-        return content::replaceTextureAssetValue(original, a.gchandle_get_target(saved->second.replacement), nullptr);
+        Il2CppObject* replacement = a.gchandle_get_target(saved->second.replacement);
+        // Re-note each reapply: vanilla may load or be overwritten late;
+        // pack-pointer guard keeps pack Values out.
+        const std::string key = canonical(name);
+        noteSlotBackSwap(key, content::textureAssetValue(original), replacement);
+        if (saved->second.value)
+            noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value), replacement);
+        return content::replaceTextureAssetValue(original, replacement, nullptr);
     }
     const bool bypass = g_bypass;
     g_bypass = true;
@@ -149,7 +312,21 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
         else if (!dimensions)
             BL_DEBUG("Texture pack %s: original dimensions unavailable for %s; PNG size was not verified", candidate.uid.c_str(), candidate.name.c_str());
         g_namedSaved.emplace(original, NamedSaved{assetHandle, valueHandle, sourceHandle, replacementHandle, state});
+        if (g_itemAssets.count(original)) {
+            if (value) g_itemTextures.insert(value);
+            g_itemTextures.insert(replacement);
+        }
         BL_DEBUG("Texture pack %s: applied %s -> %s", candidate.uid.c_str(), candidate.name.c_str(), name.c_str());
+        noteSlotBackSwap(canonical(name), value, replacement);
+        for (auto& watched : g_watched) {
+            if (canonical(name) != watched.key) continue;
+            watched.vanilla = value;
+            watched.replacement = replacement;
+            if (!watched.loggedApply) {
+                watched.loggedApply = true;
+                BL_INFO("packdiag: %s asset replaced (vanilla %p -> pack %p)", watched.key, value, replacement);
+            }
+        }
         g_bypass = bypass;
         return true;
     }
@@ -275,7 +452,7 @@ void loadHook(Il2CppObject* asset, const MethodInfo* method) {
 }
 
 void sweep() {
-    if (g_tableAssets.empty() || ++g_sweep < 30) return;
+    if ((g_tableAssets.empty() && !g_packHasInventoryPanels) || ++g_sweep < 30) return;
     g_sweep = 0;
     auto& a = il2cpp::api();
     for (Il2CppObject* asset : g_tableAssets) {
@@ -284,6 +461,7 @@ void sweep() {
         auto saved = g_namedSaved.find(asset);
         if (saved == g_namedSaved.end() || a.gchandle_get_target(saved->second.replacement) != value) applyNamed(asset);
     }
+    if (g_packHasInventoryPanels) collectItemTextures();
 }
 
 bool staticFlag(FieldInfo*& field, const char* name) {
@@ -315,6 +493,29 @@ void drainQueue() {
 
 bool restore() {
     auto& a = il2cpp::api();
+    for (auto& watched : g_watched) { watched.vanilla = nullptr; watched.replacement = nullptr; watched.loggedApply = false; }
+    g_packdiagDrawLogs = 0;
+    g_packdiagLayoutLogs = 0;
+    g_packdiagItemLogs = 0;
+    g_packdiagItemOverflowLogged = false;
+    g_deferredDraws.clear();
+    g_layoutUnknownLogged.clear();
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (layout.texture && layout.handle) content::destroyGameTexture(layout.texture);
+        if (layout.handle) a.gchandle_free(layout.handle);
+    }
+    g_layoutTextures.clear();
+    g_slotBackSwaps.clear();
+    g_packSlotTextures.clear();
+    g_packdiagSlotLogs = 0;
+    g_packdiagFirstSlotSwapLogged = false;
+    g_packdiagSeenTextures.clear();
+    g_packdiagSeenSlot = g_packdiagSeenItem = g_packdiagSeenNeither = 0;
+    g_itemAssets.clear();
+    g_itemTextures.clear();
+    g_packHasInventoryPanels = false;
+    g_playerInventory = false;
+    g_packdiagFillLogs = 0;
     for (auto it = g_namedSaved.begin(); it != g_namedSaved.end();) {
         auto& saved = it->second;
         if (!content::replaceTextureAssetValue(a.gchandle_get_target(saved.asset), saved.value ? a.gchandle_get_target(saved.value) : nullptr,
@@ -358,6 +559,46 @@ void shareHudTwins(const std::string& uid) {
     }
 }
 
+// Missing variants alias the same pack's plain back, exact file wins.
+void addSlotBackAliases(const std::vector<Pack>& packs) {
+    const auto keys = slotBackKeys();
+    std::map<std::string, std::vector<Candidate>> original;
+    for (const auto& key : keys) {
+        auto it = g_named.find(key);
+        if (it != g_named.end()) original[key] = it->second;
+    }
+    if (original.empty()) return;
+    for (const auto& key : keys) {
+        std::vector<Candidate> merged;
+        for (const auto& pack : packs) {
+            const auto candidateFrom = [&](const std::string& from) -> const Candidate* {
+                const auto it = original.find(from);
+                if (it == original.end()) return nullptr;
+                for (const auto& candidate : it->second)
+                    if (candidate.uid == pack.uid) return &candidate;
+                return nullptr;
+            };
+            const Candidate* pick = candidateFrom(key);
+            const bool exact = pick != nullptr;
+            if (!pick)
+                for (const auto& fallback : slotBackFallbackKeys(key))
+                    if ((pick = candidateFrom(fallback))) break;
+            if (!pick)
+                for (const auto& [other, candidates] : original) {
+                    (void)other;
+                    for (const auto& candidate : candidates)
+                        if (candidate.uid == pack.uid) { pick = &candidate; break; }
+                    if (pick) break;
+                }
+            if (!pick) continue;
+            merged.push_back(*pick);
+            merged.back().alias = !exact;
+            merged.back().failed = false;
+        }
+        if (!merged.empty()) g_named[key] = std::move(merged);
+    }
+}
+
 void index(const std::vector<Pack>& packs) {
     g_named.clear();
     for (const auto& pack : packs) {
@@ -369,6 +610,846 @@ void index(const std::vector<Pack>& packs) {
         shareHudTwins(pack.uid);
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
+    addSlotBackAliases(packs);
+    // Only pack backs break batch order; vanilla backs share the atlas.
+    g_packHasInventoryPanels = false;
+    for (const auto& [key, candidates] : g_named) {
+        if (key.find("inventory") != std::string::npos) g_packHasInventoryPanels = true;
+    }
+    if (g_packHasInventoryPanels)
+        BL_INFO("packdiag inventory: pack brings inventory panels; item draws will defer while the inventory is open");
+}
+
+// Original runs first (caches stay consistent); pack-named ids return
+// the pack texture, others keep the original.
+using GetTextureFn = void* (*)(void*, const MethodInfo*);
+GetTextureFn g_getTexture = nullptr;
+bool g_getTextureHooked = false;
+int32_t g_textureIdAt = -1;
+
+std::string layoutTextureId(void* layout) {
+    if (!layout || g_textureIdAt < 0) return {};
+    auto* id = *reinterpret_cast<Il2CppString**>(static_cast<char*>(layout) + g_textureIdAt);
+    std::string result;
+    if (id) for (int i = 0; i < id->length; ++i) {
+        if (id->chars[i] > 127) return {};
+        result += static_cast<char>(id->chars[i]);
+    }
+    return result;
+}
+
+// Bounded log: shows the real mobile id form instead of guessing.
+void logUnknownLayoutId(const std::string& id) {
+    // All ids, bounded: the accessory screen's real ids are exactly what
+    // the next phone log must show if a panel still stays vanilla.
+    if (g_layoutUnknownLogged.size() >= 64 || !g_layoutUnknownLogged.insert(id).second) return;
+    BL_INFO("packdiag layout: TextureId %s not in pack; keeping original", id.c_str());
+}
+
+void* getTextureHook(void* self, const MethodInfo* method) {
+    void* texture = g_getTexture(self, method);
+    if (g_named.empty()) return texture;
+    const std::string id = canonical(layoutTextureId(self));
+    if (id.empty()) return texture;
+    auto cached = g_layoutTextures.find(id);
+    if (cached != g_layoutTextures.end()) {
+        if (cached->second.texture) {
+            noteSlotBackSwap(id, texture, cached->second.texture);
+            return cached->second.texture;
+        }
+        return texture;
+    }
+    if (!g_named.count(id)) {
+        logUnknownLayoutId(id);
+        return texture;
+    }
+    // Queue decode for the tick; original draws this frame.
+    g_layoutTextures.emplace(id, LayoutTexture{});
+    return texture;
+}
+
+// Failure here must not mark the asset path failed (or vice versa).
+void loadLayoutTexture(const std::string& id, LayoutTexture& layout) {
+    auto candidates = g_named.find(id);
+    if (candidates == g_named.end()) {
+        layout.failed = true;
+        return;
+    }
+    for (auto& candidate : candidates->second) {
+        if (candidate.failed || candidate.path == layout.path) continue;
+        // Shared decode: entry owns no handle, restore destroys once.
+        for (const auto& [otherId, other] : g_layoutTextures) {
+            if (otherId != id && other.texture && other.path == candidate.path) {
+                layout.texture = other.texture;
+                layout.path = candidate.path;
+                if (isSlotBackKey(id)) g_packSlotTextures.insert(layout.texture);
+                if (g_packdiagLayoutLogs < 80) {
+                    ++g_packdiagLayoutLogs;
+                    BL_INFO("packdiag layout: %s -> pack texture %p (shared decode of %s)", id.c_str(),
+                            layout.texture, candidate.name.c_str());
+                }
+                return;
+            }
+        }
+        int w = 0, h = 0;
+        Il2CppObject* texture = content::loadPackTexture(candidate.path, &w, &h);
+        uint32_t handle = texture ? il2cpp::api().gchandle_new(texture, false) : 0;
+        if (!handle) {
+            if (texture) content::destroyGameTexture(texture);
+            if (!layout.warned) {
+                layout.warned = true;
+                BL_WARN("Texture pack %s: could not load layout texture %s; keeping the original panel",
+                        candidate.uid.c_str(), candidate.name.c_str());
+            }
+            continue;
+        }
+        layout.texture = texture;
+        layout.handle = handle;
+        layout.path = candidate.path;
+        if (isSlotBackKey(id)) g_packSlotTextures.insert(texture);
+        if (g_packdiagLayoutLogs < 80) {
+            ++g_packdiagLayoutLogs;
+            BL_INFO("packdiag layout: %s -> pack texture %p (%dx%d, %s)", id.c_str(), texture, w, h,
+                    candidate.name.c_str());
+        }
+        return;
+    }
+    layout.failed = true;
+}
+
+void loadPendingLayoutTextures() {
+    for (auto& [id, layout] : g_layoutTextures) {
+        if (!layout.texture && !layout.failed) loadLayoutTexture(id, layout);
+    }
+    // Pair loaded vanilla Values with preloaded layout replacements.
+    static int throttle = 0;
+    if (++throttle < 30) return;
+    throttle = 0;
+    auto& a = il2cpp::api();
+    for (auto* asset : content::textureAssets()) {
+        const std::string key = canonical(content::textureAssetName(asset));
+        if (!isSlotBackKey(key)) continue;
+        auto layout = g_layoutTextures.find(key);
+        if (layout == g_layoutTextures.end() || !layout->second.texture) continue;
+        auto saved = g_namedSaved.find(asset);
+        if (saved != g_namedSaved.end()) {
+            if (saved->second.value)
+                noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value), layout->second.texture);
+            // Current Value is the pack texture; registering it would map
+            // pack -> layout. Vanilla is learned later (hook/re-note).
+        } else if (Il2CppObject* value = content::textureAssetValue(asset)) {
+            noteSlotBackSwap(key, value, layout->second.texture);
+        }
+    }
+}
+
+bool installLayoutHook() {
+    if (g_getTextureHooked) return true;
+    Il2CppClass* layout = il2cpp::findClass({"", "Texture_Layout", {}});
+    const MethodInfo* get = layout ? il2cpp::api().class_get_method_from_name(layout, "get_Texture", 0) : nullptr;
+    g_textureIdAt = layout ? il2cpp::fieldOffset(layout, "TextureId") : -1;
+    g_getTextureHooked = get && g_textureIdAt >= 0 && hook::install(get, getTextureHook, &g_getTexture);
+    return g_getTextureHooked;
+}
+
+using DrawFloatFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawRefFn = void (*)(void*, void*, Vec2*, uint32_t*, float, Vec2, float, const MethodInfo*);
+using DrawVectorFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawDestFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, float, Vec2, int32_t, float, const MethodInfo*);
+using DrawDestSimpleFn = void (*)(void*, void*, Rect, NullableRect, uint32_t, const MethodInfo*);
+using DrawPosColorFn = void (*)(void*, void*, Vec2, uint32_t, const MethodInfo*);
+using DrawPosSrcColorFn = void (*)(void*, void*, Vec2, NullableRect, uint32_t, const MethodInfo*);
+using DrawDestColorFn = void (*)(void*, void*, Rect, uint32_t, const MethodInfo*);
+// The ref-srcRect family: ItemSlot.Draw may draw slot backs and items
+// through these, where neither the slot swap nor the defer was consulted.
+using DrawRefSrcFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, float, int32_t, const MethodInfo*);
+using DrawRefSrcVectorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, Vec2, int32_t, const MethodInfo*);
+using DrawRefSrcSimpleFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, float, Vec2, float, const MethodInfo*);
+using DrawRefSrcColorFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, const MethodInfo*);
+using DrawFastFn = void (*)(void*, void*, Vec2*, Rect*, uint32_t*, int32_t, const MethodInfo*);
+// Hook every Draw/Draw_Fast overload so none slips past swap/defer.
+using DrawPosRefSrcFn = void (*)(void*, void*, Vec2, Rect*, uint32_t, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawPosRefSrcVectorFn = void (*)(void*, void*, Vec2, Rect*, uint32_t, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawVertexFloatFn = void (*)(void*, void*, Vec2, NullableRect, VertexColors*, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawVertexVectorFn = void (*)(void*, void*, Vec2, NullableRect, VertexColors*, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawVertexRefSrcFloatFn = void (*)(void*, void*, Vec2, Rect*, VertexColors*, float, Vec2, float, int32_t, float, const MethodInfo*);
+using DrawVertexRefSrcVectorFn = void (*)(void*, void*, Vec2, Rect*, VertexColors*, float, Vec2, Vec2, int32_t, float, const MethodInfo*);
+using DrawVertexDestFn = void (*)(void*, void*, Rect, NullableRect, VertexColors*, float, Vec2, int32_t, float, const MethodInfo*);
+using DrawVertexSimpleFn = void (*)(void*, void*, Vec2, NullableRect, VertexColors*, const MethodInfo*);
+using DrawVertexRefFn = void (*)(void*, void*, Vec2*, Rect*, VertexColors*, const MethodInfo*);
+using DrawVertexFastFn = void (*)(void*, void*, Vec2*, Rect*, VertexColors*, int32_t, const MethodInfo*);
+using DrawMegaFn = void (*)(void*, void*, NullableVec2, NullableRect, NullableRect, NullableVec2, float, NullableVec2,
+                            NullableColor, int32_t, float, const MethodInfo*);
+using DrawMegaVertexFn = void (*)(void*, void*, NullableVec2, NullableRect, NullableRect, NullableVec2, float,
+                                  NullableVec2, VertexColors*, int32_t, float, const MethodInfo*);
+DrawFloatFn g_drawFloat = nullptr;
+DrawRefFn g_drawRef = nullptr;
+DrawVectorFn g_drawVector = nullptr;
+DrawDestFn g_drawDest = nullptr;
+DrawDestSimpleFn g_drawDestSimple = nullptr;
+DrawPosColorFn g_drawPosColor = nullptr;
+DrawPosSrcColorFn g_drawPosSrcColor = nullptr;
+DrawDestColorFn g_drawDestColor = nullptr;
+DrawRefSrcFn g_drawRefSrc = nullptr;
+DrawRefSrcVectorFn g_drawRefSrcVector = nullptr;
+DrawRefSrcSimpleFn g_drawRefSrcSimple = nullptr;
+DrawRefSrcColorFn g_drawRefSrcColor = nullptr;
+DrawFastFn g_drawFast = nullptr;
+DrawPosRefSrcFn g_drawPosRefSrc = nullptr;
+DrawPosRefSrcVectorFn g_drawPosRefSrcVector = nullptr;
+DrawVertexFloatFn g_drawVertexFloat = nullptr;
+DrawVertexVectorFn g_drawVertexVector = nullptr;
+DrawVertexRefSrcFloatFn g_drawVertexRefSrcFloat = nullptr;
+DrawVertexRefSrcVectorFn g_drawVertexRefSrcVector = nullptr;
+DrawVertexDestFn g_drawVertexDest = nullptr;
+DrawVertexSimpleFn g_drawVertexSimple = nullptr;
+DrawVertexRefFn g_drawVertexRef = nullptr;
+DrawVertexFastFn g_drawVertexFast = nullptr;
+DrawMegaFn g_drawMega = nullptr;
+DrawMegaVertexFn g_drawMegaVertex = nullptr;
+bool g_drawHooked = false;
+// Batch flushes by texture in first-use order, so pack panels can flush
+// over earlier draws; deferring those draws to just before End fixes it.
+thread_local bool t_replaying = false;
+using EndFn = void (*)(void*, const MethodInfo*);
+EndFn g_batchEnd = nullptr;
+bool g_batchEndHooked = false;
+
+// Classify before caps so item icons cannot crowd out slot backs;
+// a vanilla back must log as "neither" or not at all.
+void noteInventoryDraw(void* texture, const char* kind, Rect src) {
+    if (!texture || !g_playerInventory || !g_packHasInventoryPanels) return;
+    const bool slot = g_slotBackSwaps.count(texture) != 0;
+    const bool item = !slot && g_itemTextures.count(texture) != 0;
+    const bool sized = src.w >= 16 && src.w <= 128 && src.h >= 16 && src.h <= 128;
+    if (!slot && !sized && src.w != 0) return;
+    int& seen = slot ? g_packdiagSeenSlot : item ? g_packdiagSeenItem : g_packdiagSeenNeither;
+    if (seen >= (item ? 8 : 80) || !g_packdiagSeenTextures.insert(texture).second) return;
+    ++seen;
+    BL_INFO("packdiag invdraw: kind %s texture %p src %d,%d %dx%d class %s", kind, texture, src.x, src.y,
+            src.w, src.h, slot ? "slotBack" : item ? "item" : "neither");
+}
+
+Rect srcRect(NullableRect src) { return src.has ? Rect{src.x, src.y, src.w, src.h} : Rect{0, 0, 0, 0}; }
+Rect srcRect(Rect* src) { return src ? *src : Rect{0, 0, 0, 0}; }
+
+void* swapCachedFill(void* texture, const char* kind = "?", Rect src = {0, 0, 0, 0}) {
+    noteInventoryDraw(texture, kind, src);
+    if (texture) {
+        auto slot = g_slotBackSwaps.find(texture);
+        if (slot != g_slotBackSwaps.end()) {
+            if (!g_packdiagFirstSlotSwapLogged) {
+                g_packdiagFirstSlotSwapLogged = true;
+                BL_INFO("packdiag slot: first draw swap kind %s vanilla %p -> pack %p", kind, texture, slot->second);
+            }
+            return slot->second;
+        }
+    }
+    for (auto& watched : g_watched) {
+        if (texture && texture == watched.vanilla && watched.replacement) {
+            if (g_packdiagDrawLogs < 12) {
+                ++g_packdiagDrawLogs;
+                BL_INFO("packdiag hud: cached vanilla %s swapped at draw", watched.key);
+            }
+            return watched.replacement;
+        }
+    }
+    return texture;
+}
+
+bool isHudFill(void* texture) {
+    if (!texture) return false;
+    for (const auto& watched : g_watched) {
+        if (watched.replacement && (texture == watched.replacement || texture == watched.vanilla)) return true;
+    }
+    return false;
+}
+
+// Scope: pack panels + inventory open; flag refreshed in tick.
+bool isDeferredItem(void* texture) {
+    return texture && g_playerInventory && g_packHasInventoryPanels && g_itemTextures.count(texture);
+}
+
+bool shouldDefer(void* texture) {
+    return !t_replaying && g_batchEndHooked && (isHudFill(texture) || isDeferredItem(texture));
+}
+
+const char* drawKindName(DrawKind kind) {
+    switch (kind) {
+        case DrawKind::Float: return "float";
+        case DrawKind::Ref: return "ref";
+        case DrawKind::Vector: return "vector";
+        case DrawKind::Dest: return "dest";
+        case DrawKind::DestSimple: return "dest-simple";
+        case DrawKind::PosColor: return "pos-color";
+        case DrawKind::PosSrcColor: return "pos-src-color";
+        case DrawKind::DestColor: return "dest-color";
+        case DrawKind::RefSrc: return "ref-src";
+        case DrawKind::RefSrcVector: return "ref-src-vector";
+        case DrawKind::RefSrcSimple: return "ref-src-simple";
+        case DrawKind::RefSrcColor: return "ref-src-color";
+        case DrawKind::Fast: return "fast";
+        case DrawKind::PosRefSrc: return "pos-ref-src";
+        case DrawKind::PosRefSrcVector: return "pos-ref-src-vector";
+        case DrawKind::VertexFloat: return "vertex-float";
+        case DrawKind::VertexVector: return "vertex-vector";
+        case DrawKind::VertexRefSrcFloat: return "vertex-ref-src-float";
+        case DrawKind::VertexRefSrcVector: return "vertex-ref-src-vector";
+        case DrawKind::VertexDest: return "vertex-dest";
+        case DrawKind::VertexSimple: return "vertex-simple";
+        case DrawKind::VertexRef: return "vertex-ref";
+        case DrawKind::VertexFast: return "vertex-fast";
+        case DrawKind::Mega: return "mega";
+        case DrawKind::MegaVertex: return "mega-vertex";
+    }
+    return "?";
+}
+
+// Queue full: caller draws immediately instead of dropping.
+bool deferDraw(const DeferredDraw& draw) {
+    if (g_deferredDraws.size() >= 1024) {
+        if (!g_packdiagItemOverflowLogged) {
+            g_packdiagItemOverflowLogged = true;
+            BL_WARN("packdiag inventory: deferred draw queue full; drawing the rest immediately");
+        }
+        return false;
+    }
+    g_deferredDraws.push_back(draw);
+    if (isHudFill(draw.texture)) {
+        if (g_packdiagFillLogs < 12) {
+            ++g_packdiagFillLogs;
+            BL_INFO("packdiag hud: fill deferred texture %p pos %.0f,%.0f src %d %d,%d %dx%d color %08x scale %.2f",
+                    draw.texture, draw.pos.x, draw.pos.y, draw.src.has, draw.src.x, draw.src.y, draw.src.w,
+                    draw.src.h, draw.color, draw.scale);
+        }
+    } else if (g_packdiagItemLogs < 12) {
+        ++g_packdiagItemLogs;
+        BL_INFO("packdiag inventory: item deferred kind %s texture %p pos %.0f,%.0f dest %d,%d %dx%d color %08x",
+                drawKindName(draw.kind), draw.texture, draw.pos.x, draw.pos.y, draw.dest.x, draw.dest.y,
+                draw.dest.w, draw.dest.h, draw.color);
+    }
+    return true;
+}
+
+void drawFloatHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                   float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "float", srcRect(src));
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, src, color, rot, origin, scale, {}, effects, depth, method, DrawKind::Float}))
+        return;
+    g_drawFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawRefHook(void* self, void* texture, Vec2* pos, uint32_t* color, float rot, Vec2 origin, float scale,
+                 const MethodInfo* method) {
+    texture = swapCachedFill(texture, "ref");
+    if (pos && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {0, 0, 0, 0, 0}, *color, rot, origin, scale, {}, 0, 0, method, DrawKind::Ref}))
+        return;
+    g_drawRef(self, texture, pos, color, rot, origin, scale, method);
+}
+
+void drawVectorHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                    Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vector", srcRect(src));
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, src, color, rot, origin, 0, scale, effects, depth, method, DrawKind::Vector}))
+        return;
+    g_drawVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawDestHook(void* self, void* texture, Rect dest, NullableRect src, uint32_t color, float rot, Vec2 origin,
+                  int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "dest", src.has ? srcRect(src) : dest);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, {}, dest, src, color, rot, origin, 0, {}, effects, depth, method, DrawKind::Dest}))
+        return;
+    g_drawDest(self, texture, dest, src, color, rot, origin, effects, depth, method);
+}
+
+void drawDestSimpleHook(void* self, void* texture, Rect dest, NullableRect src, uint32_t color,
+                        const MethodInfo* method) {
+    texture = swapCachedFill(texture, "dest-simple", src.has ? srcRect(src) : dest);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, {}, dest, src, color, 0, {}, 0, {}, 0, 0, method, DrawKind::DestSimple}))
+        return;
+    g_drawDestSimple(self, texture, dest, src, color, method);
+}
+
+// Simple overloads: selected item here was never deferred.
+void drawPosColorHook(void* self, void* texture, Vec2 pos, uint32_t color, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "pos-color");
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, {0, 0, 0, 0, 0}, color, 0, {}, 1, {}, 0, 0, method, DrawKind::PosColor}))
+        return;
+    g_drawPosColor(self, texture, pos, color, method);
+}
+
+void drawPosSrcColorHook(void* self, void* texture, Vec2 pos, NullableRect src, uint32_t color,
+                         const MethodInfo* method) {
+    texture = swapCachedFill(texture, "pos-src-color", srcRect(src));
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, src, color, 0, {}, 1, {}, 0, 0, method, DrawKind::PosSrcColor}))
+        return;
+    g_drawPosSrcColor(self, texture, pos, src, color, method);
+}
+
+void drawDestColorHook(void* self, void* texture, Rect dest, uint32_t color, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "dest-color", dest);
+    if (shouldDefer(texture) &&
+        deferDraw({self, texture, {}, dest, {0, 0, 0, 0, 0}, color, 0, {}, 1, {}, 0, 0, method, DrawKind::DestColor}))
+        return;
+    g_drawDestColor(self, texture, dest, color, method);
+}
+
+
+void drawRefSrcHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, float rot, Vec2 origin,
+                    float scale, int32_t effects, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "ref-src", srcRect(src));
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, rot, origin, scale, {},
+                   effects, 0, method, DrawKind::RefSrc}))
+        return;
+    g_drawRefSrc(self, texture, pos, src, color, rot, origin, scale, effects, method);
+}
+
+void drawRefSrcVectorHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, float rot, Vec2 origin,
+                          Vec2 scale, int32_t effects, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "ref-src-vector", srcRect(src));
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, rot, origin, 0, scale,
+                   effects, 0, method, DrawKind::RefSrcVector}))
+        return;
+    g_drawRefSrcVector(self, texture, pos, src, color, rot, origin, scale, effects, method);
+}
+
+void drawRefSrcSimpleHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, float rot, Vec2 origin,
+                          float scale, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "ref-src-simple", srcRect(src));
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, rot, origin, scale, {},
+                   0, 0, method, DrawKind::RefSrcSimple}))
+        return;
+    g_drawRefSrcSimple(self, texture, pos, src, color, rot, origin, scale, method);
+}
+
+void drawRefSrcColorHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color,
+                         const MethodInfo* method) {
+    texture = swapCachedFill(texture, "ref-src-color", srcRect(src));
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, 0, {}, 1, {}, 0, 0,
+                   method, DrawKind::RefSrcColor}))
+        return;
+    g_drawRefSrcColor(self, texture, pos, src, color, method);
+}
+
+void drawFastHook(void* self, void* texture, Vec2* pos, Rect* src, uint32_t* color, int32_t effects,
+                  const MethodInfo* method) {
+    texture = swapCachedFill(texture, "fast", srcRect(src));
+    if (pos && src && color && shouldDefer(texture) &&
+        deferDraw({self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, *color, 0, {}, 1, {}, effects, 0,
+                   method, DrawKind::Fast}))
+        return;
+    g_drawFast(self, texture, pos, src, color, effects, method);
+}
+
+void drawPosRefSrcHook(void* self, void* texture, Vec2 pos, Rect* src, uint32_t color, float rot, Vec2 origin,
+                       float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "pos-ref-src", srcRect(src));
+    if (src && shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color, rot, origin, scale, {},
+                   effects, depth, method, DrawKind::PosRefSrc}))
+        return;
+    g_drawPosRefSrc(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawPosRefSrcVectorHook(void* self, void* texture, Vec2 pos, Rect* src, uint32_t color, float rot, Vec2 origin,
+                             Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "pos-ref-src-vector", srcRect(src));
+    if (src && shouldDefer(texture) &&
+        deferDraw({self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color, rot, origin, 0, scale,
+                   effects, depth, method, DrawKind::PosRefSrcVector}))
+        return;
+    g_drawPosRefSrcVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexFloatHook(void* self, void* texture, Vec2 pos, NullableRect src, VertexColors* color, float rot,
+                         Vec2 origin, float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-float", srcRect(src));
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, src, color->topLeft, rot, origin, scale, {}, effects, depth,
+                          method, DrawKind::VertexFloat};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexVectorHook(void* self, void* texture, Vec2 pos, NullableRect src, VertexColors* color, float rot,
+                          Vec2 origin, Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-vector", srcRect(src));
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, src, color->topLeft, rot, origin, 0, scale, effects, depth,
+                          method, DrawKind::VertexVector};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexRefSrcFloatHook(void* self, void* texture, Vec2 pos, Rect* src, VertexColors* color, float rot,
+                               Vec2 origin, float scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-ref-src-float", srcRect(src));
+    if (src && color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color->topLeft, rot,
+                          origin, scale, {}, effects, depth, method, DrawKind::VertexRefSrcFloat};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexRefSrcFloat(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexRefSrcVectorHook(void* self, void* texture, Vec2 pos, Rect* src, VertexColors* color, float rot,
+                                Vec2 origin, Vec2 scale, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-ref-src-vector", srcRect(src));
+    if (src && color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, {1, src->x, src->y, src->w, src->h}, color->topLeft, rot,
+                          origin, 0, scale, effects, depth, method, DrawKind::VertexRefSrcVector};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexRefSrcVector(self, texture, pos, src, color, rot, origin, scale, effects, depth, method);
+}
+
+void drawVertexDestHook(void* self, void* texture, Rect dest, NullableRect src, VertexColors* color, float rot,
+                        Vec2 origin, int32_t effects, float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-dest", src.has ? srcRect(src) : dest);
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, {}, dest, src, color->topLeft, rot, origin, 0, {}, effects, depth,
+                          method, DrawKind::VertexDest};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexDest(self, texture, dest, src, color, rot, origin, effects, depth, method);
+}
+
+void drawVertexSimpleHook(void* self, void* texture, Vec2 pos, NullableRect src, VertexColors* color,
+                          const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-simple", srcRect(src));
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, pos, {}, src, color->topLeft, 0, {}, 1, {}, 0, 0, method,
+                          DrawKind::VertexSimple};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexSimple(self, texture, pos, src, color, method);
+}
+
+void drawVertexRefHook(void* self, void* texture, Vec2* pos, Rect* src, VertexColors* color,
+                       const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-ref", srcRect(src));
+    if (pos && src && color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, color->topLeft, 0, {},
+                          1, {}, 0, 0, method, DrawKind::VertexRef};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexRef(self, texture, pos, src, color, method);
+}
+
+void drawVertexFastHook(void* self, void* texture, Vec2* pos, Rect* src, VertexColors* color, int32_t effects,
+                        const MethodInfo* method) {
+    texture = swapCachedFill(texture, "vertex-fast", srcRect(src));
+    if (pos && src && color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, *pos, {}, {1, src->x, src->y, src->w, src->h}, color->topLeft, 0, {},
+                          1, {}, effects, 0, method, DrawKind::VertexFast};
+        draw.vertex = *color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawVertexFast(self, texture, pos, src, color, effects, method);
+}
+
+void drawMegaHook(void* self, void* texture, NullableVec2 pos, NullableRect dest, NullableRect src,
+                  NullableVec2 origin, float rot, NullableVec2 scale, NullableColor color, int32_t effects,
+                  float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "mega", src.has ? srcRect(src) : dest.has ? Rect{dest.x, dest.y, dest.w, dest.h} : Rect{0, 0, 0, 0});
+    if (shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, {pos.x, pos.y}, {dest.x, dest.y, dest.w, dest.h}, src, color.color, rot,
+                          {origin.x, origin.y}, 0, {scale.x, scale.y}, effects, depth, method, DrawKind::Mega};
+        draw.posN = pos;
+        draw.destN = dest;
+        draw.originN = origin;
+        draw.scaleN = scale;
+        draw.colorN = color;
+        if (deferDraw(draw)) return;
+    }
+    g_drawMega(self, texture, pos, dest, src, origin, rot, scale, color, effects, depth, method);
+}
+
+void drawMegaVertexHook(void* self, void* texture, NullableVec2 pos, NullableRect dest, NullableRect src,
+                        NullableVec2 origin, float rot, NullableVec2 scale, VertexColors* color, int32_t effects,
+                        float depth, const MethodInfo* method) {
+    texture = swapCachedFill(texture, "mega-vertex", src.has ? srcRect(src) : dest.has ? Rect{dest.x, dest.y, dest.w, dest.h} : Rect{0, 0, 0, 0});
+    if (color && shouldDefer(texture)) {
+        DeferredDraw draw{self, texture, {pos.x, pos.y}, {dest.x, dest.y, dest.w, dest.h}, src, color->topLeft,
+                          rot, {origin.x, origin.y}, 0, {scale.x, scale.y}, effects, depth, method,
+                          DrawKind::MegaVertex};
+        draw.vertex = *color;
+        draw.posN = pos;
+        draw.destN = dest;
+        draw.originN = origin;
+        draw.scaleN = scale;
+        if (deferDraw(draw)) return;
+    }
+    g_drawMegaVertex(self, texture, pos, dest, src, origin, rot, scale, color, effects, depth, method);
+}
+
+// Replay this batch's deferred draws before End; others stay queued.
+void batchEndHook(void* self, const MethodInfo* method) {
+    if (!g_deferredDraws.empty()) {
+        std::vector<DeferredDraw> draws;
+        std::vector<DeferredDraw> queued;
+        for (auto& draw : g_deferredDraws) (draw.batch == self ? draws : queued).push_back(draw);
+        g_deferredDraws = std::move(queued);
+        t_replaying = true;
+        for (auto& draw : draws) {
+            Rect srcRect{draw.src.x, draw.src.y, draw.src.w, draw.src.h};
+            switch (draw.kind) {
+                case DrawKind::Float:
+                    g_drawFloat(self, draw.texture, draw.pos, draw.src, draw.color, draw.rot, draw.origin,
+                                draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::Ref:
+                    g_drawRef(self, draw.texture, &draw.pos, &draw.color, draw.rot, draw.origin, draw.scale,
+                              draw.method);
+                    break;
+                case DrawKind::Vector:
+                    g_drawVector(self, draw.texture, draw.pos, draw.src, draw.color, draw.rot, draw.origin,
+                                 draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::Dest:
+                    g_drawDest(self, draw.texture, draw.dest, draw.src, draw.color, draw.rot, draw.origin,
+                               draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::DestSimple:
+                    g_drawDestSimple(self, draw.texture, draw.dest, draw.src, draw.color, draw.method);
+                    break;
+                case DrawKind::PosColor:
+                    g_drawPosColor(self, draw.texture, draw.pos, draw.color, draw.method);
+                    break;
+                case DrawKind::PosSrcColor:
+                    g_drawPosSrcColor(self, draw.texture, draw.pos, draw.src, draw.color, draw.method);
+                    break;
+                case DrawKind::DestColor:
+                    g_drawDestColor(self, draw.texture, draw.dest, draw.color, draw.method);
+                    break;
+                case DrawKind::RefSrc:
+                    g_drawRefSrc(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.rot, draw.origin,
+                                 draw.scale, draw.effects, draw.method);
+                    break;
+                case DrawKind::RefSrcVector:
+                    g_drawRefSrcVector(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.rot, draw.origin,
+                                       draw.scaleVec, draw.effects, draw.method);
+                    break;
+                case DrawKind::RefSrcSimple:
+                    g_drawRefSrcSimple(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.rot, draw.origin,
+                                       draw.scale, draw.method);
+                    break;
+                case DrawKind::RefSrcColor:
+                    g_drawRefSrcColor(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.method);
+                    break;
+                case DrawKind::Fast:
+                    g_drawFast(self, draw.texture, &draw.pos, &srcRect, &draw.color, draw.effects, draw.method);
+                    break;
+                case DrawKind::PosRefSrc:
+                    g_drawPosRefSrc(self, draw.texture, draw.pos, &srcRect, draw.color, draw.rot, draw.origin,
+                                    draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::PosRefSrcVector:
+                    g_drawPosRefSrcVector(self, draw.texture, draw.pos, &srcRect, draw.color, draw.rot, draw.origin,
+                                          draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexFloat:
+                    g_drawVertexFloat(self, draw.texture, draw.pos, draw.src, &draw.vertex, draw.rot, draw.origin,
+                                      draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexVector:
+                    g_drawVertexVector(self, draw.texture, draw.pos, draw.src, &draw.vertex, draw.rot, draw.origin,
+                                       draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexRefSrcFloat:
+                    g_drawVertexRefSrcFloat(self, draw.texture, draw.pos, &srcRect, &draw.vertex, draw.rot,
+                                            draw.origin, draw.scale, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexRefSrcVector:
+                    g_drawVertexRefSrcVector(self, draw.texture, draw.pos, &srcRect, &draw.vertex, draw.rot,
+                                             draw.origin, draw.scaleVec, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexDest:
+                    g_drawVertexDest(self, draw.texture, draw.dest, draw.src, &draw.vertex, draw.rot, draw.origin,
+                                     draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::VertexSimple:
+                    g_drawVertexSimple(self, draw.texture, draw.pos, draw.src, &draw.vertex, draw.method);
+                    break;
+                case DrawKind::VertexRef:
+                    g_drawVertexRef(self, draw.texture, &draw.pos, &srcRect, &draw.vertex, draw.method);
+                    break;
+                case DrawKind::VertexFast:
+                    g_drawVertexFast(self, draw.texture, &draw.pos, &srcRect, &draw.vertex, draw.effects, draw.method);
+                    break;
+                case DrawKind::Mega:
+                    g_drawMega(self, draw.texture, draw.posN, draw.destN, draw.src, draw.originN, draw.rot,
+                               draw.scaleN, draw.colorN, draw.effects, draw.depth, draw.method);
+                    break;
+                case DrawKind::MegaVertex:
+                    g_drawMegaVertex(self, draw.texture, draw.posN, draw.destN, draw.src, draw.originN, draw.rot,
+                                     draw.scaleN, &draw.vertex, draw.effects, draw.depth, draw.method);
+                    break;
+            }
+        }
+        t_replaying = false;
+    }
+    g_batchEnd(self, method);
+}
+
+// Float/ref pair (GUIHearts/GUIMana) is the gate; rest is best-effort.
+void installDrawHooks() {
+    if (g_drawHooked || g_named.empty()) return;
+    Il2CppClass* batch = il2cpp::findClass({"Microsoft.Xna.Framework.Graphics", "SpriteBatch", {}});
+    // Count/name unavailable overloads; missing one loses only its path.
+    auto hookOne = [&](const char* kind, const char* signature, auto hookFn, auto* original) {
+        const MethodInfo* method =
+            batch ? il2cpp::findMethodBySignature(batch, il2cpp::parseSignature(signature)) : nullptr;
+        if (!method) {
+            BL_WARN("packdiag draw: %s unavailable (signature not found)", kind);
+            return false;
+        }
+        if (!hook::install(method, hookFn, original)) {
+            BL_WARN("packdiag draw: %s unavailable (hook refused)", kind);
+            return false;
+        }
+        ++g_drawHooksInstalled;
+        return true;
+    };
+    const bool floatHooked = hookOne("float",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawFloatHook, &g_drawFloat);
+    const bool refHooked = hookOne("ref",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Color color, float rotation, Vector2 origin, float scale)",
+        drawRefHook, &g_drawRef);
+    g_drawHooked = floatHooked && refHooked;
+    if (!g_drawHooked) {
+        BL_WARN("packdiag draw: float/ref unavailable; draw swap/deferral off (%d/25 installed)", g_drawHooksInstalled);
+        return;
+    }
+    hookOne("vector",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawVectorHook, &g_drawVector);
+    hookOne("dest",
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)",
+        drawDestHook, &g_drawDest);
+    hookOne("dest-simple",
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, Color color)",
+        drawDestSimpleHook, &g_drawDestSimple);
+    hookOne("pos-color", "void Draw(Texture2D texture, Vector2 position, Color color)", drawPosColorHook, &g_drawPosColor);
+    hookOne("pos-src-color",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, Color color)",
+        drawPosSrcColorHook, &g_drawPosSrcColor);
+    hookOne("dest-color", "void Draw(Texture2D texture, Rectangle destinationRectangle, Color color)",
+            drawDestColorHook, &g_drawDestColor);
+    hookOne("ref-src",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects)",
+        drawRefSrcHook, &g_drawRefSrc);
+    hookOne("ref-src-vector",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects)",
+        drawRefSrcVectorHook, &g_drawRefSrcVector);
+    hookOne("ref-src-simple",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, float rotation, Vector2 origin, float scale)",
+        drawRefSrcSimpleHook, &g_drawRefSrcSimple);
+    hookOne("ref-src-color",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color)",
+        drawRefSrcColorHook, &g_drawRefSrcColor);
+    hookOne("fast",
+        "void Draw_Fast(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref Color color, SpriteEffects effects)",
+        drawFastHook, &g_drawFast);
+    hookOne("pos-ref-src",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, Color color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawPosRefSrcHook, &g_drawPosRefSrc);
+    hookOne("pos-ref-src-vector",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, Color color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawPosRefSrcVectorHook, &g_drawPosRefSrcVector);
+    hookOne("vertex-float",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, ref VertexColors color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawVertexFloatHook, &g_drawVertexFloat);
+    hookOne("vertex-vector",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, ref VertexColors color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawVertexVectorHook, &g_drawVertexVector);
+    hookOne("vertex-ref-src-float",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, ref VertexColors color, float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth)",
+        drawVertexRefSrcFloatHook, &g_drawVertexRefSrcFloat);
+    hookOne("vertex-ref-src-vector",
+        "void Draw(Texture2D texture, Vector2 position, ref Rectangle srcRect, ref VertexColors color, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)",
+        drawVertexRefSrcVectorHook, &g_drawVertexRefSrcVector);
+    hookOne("vertex-dest",
+        "void Draw(Texture2D texture, Rectangle destinationRectangle, Nullable`1 sourceRectangle, ref VertexColors color, float rotation, Vector2 origin, SpriteEffects effects, float layerDepth)",
+        drawVertexDestHook, &g_drawVertexDest);
+    hookOne("vertex-simple",
+        "void Draw(Texture2D texture, Vector2 position, Nullable`1 sourceRectangle, ref VertexColors color)",
+        drawVertexSimpleHook, &g_drawVertexSimple);
+    hookOne("vertex-ref",
+        "void Draw(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref VertexColors color)",
+        drawVertexRefHook, &g_drawVertexRef);
+    hookOne("vertex-fast",
+        "void Draw_Fast(Texture2D texture, ref Vector2 position, ref Rectangle srcRect, ref VertexColors color, SpriteEffects effects)",
+        drawVertexFastHook, &g_drawVertexFast);
+    hookOne("mega",
+        "void Draw(Texture2D texture, Nullable`1 position, Nullable`1 destinationRectangle, Nullable`1 sourceRectangle, Nullable`1 origin, float rotation, Nullable`1 scale, Nullable`1 color, SpriteEffects effects, float layerDepth)",
+        drawMegaHook, &g_drawMega);
+    hookOne("mega-vertex",
+        "void Draw(Texture2D texture, Nullable`1 position, Nullable`1 destinationRectangle, Nullable`1 sourceRectangle, Nullable`1 origin, float rotation, Nullable`1 scale, ref VertexColors color, SpriteEffects effects, float layerDepth)",
+        drawMegaVertexHook, &g_drawMegaVertex);
+    const MethodInfo* end = batch ? il2cpp::api().class_get_method_from_name(batch, "End", 0) : nullptr;
+    g_batchEndHooked = end && hook::install(end, batchEndHook, &g_batchEnd);
+    BL_INFO("packdiag draw: %d/25 overloads installed, end %s", g_drawHooksInstalled,
+            g_batchEndHooked ? "installed" : "unavailable");
+}
+
+// Called from finish(), after the async load. No pack, no hooks.
+void prepareLayoutAndDrawHooks() {
+    installDrawHooks();
+    if (!installLayoutHook())
+        BL_WARN("Texture packs: Texture_Layout.get_Texture hook is unavailable; GUI panels stay original");
+    // Preload minimap frame so it never flashes vanilla; others lazy.
+    if (g_named.count(kMinimapFrameKey)) {
+        auto& layout = g_layoutTextures[kMinimapFrameKey];
+        if (!layout.texture && !layout.failed) loadLayoutTexture(kMinimapFrameKey, layout);
+    }
+    // Preload slot-back variants before the equipment screen opens.
+    for (const auto& key : slotBackKeys()) {
+        if (!g_named.count(key)) continue;
+        auto& layout = g_layoutTextures[key];
+        if (!layout.texture && !layout.failed) loadLayoutTexture(key, layout);
+    }
+    loadPendingLayoutTextures();
+    if (g_packHasInventoryPanels) collectItemTextures();
+    size_t layoutLoaded = 0;
+    for (const auto& [id, layout] : g_layoutTextures) if (layout.texture) ++layoutLoaded;
+    int exact = 0, aliased = 0, missing = 0;
+    for (const auto& key : slotBackKeys()) {
+        auto it = g_named.find(key);
+        if (it == g_named.end() || it->second.empty()) ++missing;
+        else if (it->second.front().alias) ++aliased;
+        else ++exact;
+    }
+    BL_INFO("packdiag pack: slot-back keys exact %d, alias %d, missing %d; extra_58 %s, minimap frame %s, "
+            "boss bar %s",
+            exact, aliased, missing, g_named.count("images/extra_58") ? "yes" : "no",
+            g_named.count(kMinimapFrameKey) ? "yes" : "no", g_named.count("images/ui/ui_bossbar") ? "yes" : "no");
+    BL_INFO("packdiag finish: draw hooks %d/25, slot swaps mapped %zu, layout panels %zu (%zu loaded), "
+            "inventory panels %s, item textures %zu",
+            g_drawHooksInstalled, g_slotBackSwaps.size(), g_layoutTextures.size(), layoutLoaded,
+            g_packHasInventoryPanels ? "yes" : "no", g_itemTextures.size());
 }
 
 void installLoadHook() {
@@ -417,10 +1498,20 @@ void finish() {
         if (!content::textureAssetValue(asset) || g_namedSaved.count(asset) || !queued.insert(asset).second) continue;
         if (g_named.count(canonical(content::textureAssetName(asset)))) g_queue.push_back(asset);
     }
+    // Record asset-side vanilla -> layout replacement pairs.
+    for (auto* asset : content::textureAssets()) {
+        const std::string key = canonical(content::textureAssetName(asset));
+        if (!isSlotBackKey(key)) continue;
+        auto saved = g_namedSaved.find(asset);
+        if (saved != g_namedSaved.end() && saved->second.value)
+            noteSlotBackSwap(key, a.gchandle_get_target(saved->second.value),
+                             a.gchandle_get_target(saved->second.replacement));
+    }
     g_queueAt = 0;
     g_queueStart = std::chrono::steady_clock::now();
     g_finished = true;
     drainQueue();
+    prepareLayoutAndDrawHooks();
 }
 }
 
@@ -431,6 +1522,8 @@ void prepareTexturePacks(const std::string& root, const std::vector<ModSpec>& en
     if (g_active.empty()) return;
     index(g_active);
     installLoadHook();
+    // Queue ids early; they swap once the tick decodes them.
+    installLayoutHook();
 }
 
 void configureTexturePacks(const std::string& root, const std::vector<ModSpec>& enabled) {
@@ -465,6 +1558,7 @@ void tickTexturePacks() {
         if (packs.empty()) return;
         index(packs);
         installLoadHook();
+        installLayoutHook();
     }
     if (g_active.empty()) return;
     if (itemTableReady()) drainUi();
@@ -474,5 +1568,42 @@ void tickTexturePacks() {
     }
     if (!g_queue.empty()) drainQueue();
     else sweep();
+    loadPendingLayoutTextures();
+    if (g_packHasInventoryPanels) {
+        // playerInventory is a property, not a field; call the getter.
+        if (!g_playerInventoryGetter && !g_playerInventoryGetterMissing) {
+            Il2CppClass* main = il2cpp::findClass({"Terraria", "Main", {}});
+            g_playerInventoryGetter =
+                main ? il2cpp::api().class_get_method_from_name(main, "get_playerInventory", 0) : nullptr;
+            if (!g_playerInventoryGetter) {
+                g_playerInventoryGetterMissing = true;
+                BL_WARN("packdiag inventory: Main.get_playerInventory not found; item deferral unavailable");
+            } else {
+                BL_INFO("packdiag inventory: Main.get_playerInventory resolved");
+            }
+        }
+        bool open = false;
+        if (g_playerInventoryGetter) {
+            Il2CppObject* exc = nullptr;
+            Il2CppObject* result = il2cpp::api().runtime_invoke(g_playerInventoryGetter, nullptr, nullptr, &exc);
+            if (result && !exc) open = *(reinterpret_cast<uint8_t*>(result) + sizeof(Il2CppObject)) != 0;
+        }
+        if (open != g_playerInventory) {
+            g_playerInventory = open;
+            if (open) {
+                g_packdiagSeenTextures.clear();
+                g_packdiagSeenSlot = g_packdiagSeenItem = g_packdiagSeenNeither = 0;
+                BL_INFO("packdiag inventory: opened; %zu item texture(s) known, %zu slot swap(s) mapped, "
+                        "deferring item draws",
+                        g_itemTextures.size(), g_slotBackSwaps.size());
+            } else {
+                BL_INFO("packdiag inventory: closed; slot-size textures slotBack %d, item %d (cap 8), "
+                        "neither %d (cap 80)",
+                        g_packdiagSeenSlot, g_packdiagSeenItem, g_packdiagSeenNeither);
+            }
+        }
+    } else {
+        g_playerInventory = false;
+    }
 }
 }
