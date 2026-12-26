@@ -105,9 +105,16 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
         )
     }
     val pageSet = rememberPages(entry, catalog)
-    val pages = pageSet?.pages ?: listOf(Page.Description(emptyList()))
     val loading = pageSet == null || (pageSet.texts.waiting && entry.uid !in shell.storeFailures)
     val media = LocalRemoteMedia.current(entry)
+    // nothing to say: no tab and no box
+    val pages = remember(pageSet, media) {
+        val all = pageSet?.pages.orEmpty()
+        val described = all.filterNot { it is Page.Description && it.blocks.isEmpty() && media.previews.isEmpty() }
+        val soloCredit = m.credits.singleOrNull()?.let { it.role.isBlank() && it.link.isBlank() } == true
+        // the header already names that author
+        if (described.size < all.size && soloCredit) described.filterNot { it is Page.Credits } else described
+    }
     val mediaVersion = "${media.remote?.download?.sha256 ?: media.manifest.version}:${media.mediaRevision}"
     val gallery = remember(media, UiLocalization.language) {
         buildList {
@@ -122,7 +129,7 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
         if (index >= 0) viewing = index
     }
     var tab by rememberSaveable(entry.uid) { mutableStateOf(0) }
-    val selected = tab.coerceIn(0, pages.lastIndex)
+    val selected = tab.coerceIn(0, pages.lastIndex.coerceAtLeast(0))
     val scroll = rememberScrollState()
     var previousTab by remember { mutableIntStateOf(selected) }
     var tabsTop by remember { mutableIntStateOf(0) }
@@ -135,14 +142,14 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Header(entry, shell, ctx, buttons, onBack, onOpenPicture = ::open)
 
-            val tabs = !loading && pages.size > 1
+            val tabs = !loading && (pages.size > 1 || pages.singleOrNull().let { it != null && it !is Page.Description })
             if (tabs) {
                 TabStrip(pages.map { it.title }, selected, style,
                     Modifier.onGloballyPositioned { tabsTop = it.positionInParent().y.roundToInt() },
                 ) { tab = it }
             }
-            val page = pages[selected]
-            Column(
+            val page = pages.getOrNull(selected)
+            if (loading || page != null) Column(
                 Modifier.padding(horizontal = EdgePad)
                     .padding(top = if (tabs) 0.dp else 10.dp)
                     .pixelPanel(fill = style.panel, corner = PixelCorner.LARGE).padding(12.dp)
@@ -160,6 +167,7 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
                         is Page.License -> LicenseView(m.license, page.blocks, ctx)
                         is Page.Credits -> CreditsView(entry, catalog, ctx)
                         is Page.Custom -> MarkdownView(page.blocks, ctx, progressive = true)
+                        null -> Unit
                     }
                 }
             }
@@ -477,7 +485,7 @@ private fun Header(
 }
 
 @Composable
-private fun InfoCell(label: String, value: String, modifier: Modifier = Modifier) {
+internal fun InfoCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 2.dp)) {
         PixelText(label, size = Ts.Tiny, color = Bl.TextMuted)
         PixelText(value, size = Ts.Small, color = Bl.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -723,7 +731,7 @@ private fun hostOf(url: String): String {
 }
 
 @Composable
-private fun RoundIcon(res: Int, onClick: () -> Unit) {
+internal fun RoundIcon(res: Int, onClick: () -> Unit) {
     Box(
         Modifier.size(38.dp).framePanel().pixelClickable(onClick),
         contentAlignment = Alignment.Center,

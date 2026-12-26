@@ -17,3 +17,15 @@ internal fun packageDragShift(index: Int, from: Int, to: Int, distance: Float): 
     to < from && index in to until from -> distance
     else -> 0f
 }
+
+// -1 (up) to 1 (down): how deep the card is in an edge, full when half of it is past the list
+internal fun packageEdgePull(cardTop: Float, height: Float, top: Float, bottom: Float, edge: Float): Float {
+    val above = top + edge - cardTop
+    val below = cardTop + height - (bottom - edge)
+    val range = edge + height / 2f
+    return when {
+        above <= 0f && below <= 0f -> 0f
+        above > below -> -(above / range).coerceAtMost(1f)
+        else -> (below / range).coerceAtMost(1f)
+    }
+}

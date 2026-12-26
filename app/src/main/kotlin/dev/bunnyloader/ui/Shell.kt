@@ -525,6 +525,7 @@ class Shell(context: Context) {
     internal var steamTags by mutableStateOf(emptySet<dev.bunnyloader.mods.SteamTag>())
         private set
     internal var steamSort by mutableStateOf(dev.bunnyloader.mods.SteamWorkshop.Sort.TREND)
+    internal var steamOpen by mutableStateOf<dev.bunnyloader.mods.SteamWorkshop.Listing?>(null)
     private var steamSearch: dev.bunnyloader.mods.SteamWorkshop.Search? = null
     private var steamPage = 0
     private var steamGeneration = 0
@@ -590,6 +591,28 @@ class Shell(context: Context) {
 
     internal fun steamPreview(item: dev.bunnyloader.mods.SteamWorkshop.Listing): androidx.compose.ui.graphics.ImageBitmap? =
         synchronized(steamPreviewCache) { steamPreviewCache[item.id] }
+
+    internal fun openSteam(item: dev.bunnyloader.mods.SteamWorkshop.Listing) {
+        steamMessage = null
+        steamOpen = item
+    }
+
+    // full size for the zoom viewer, which reads files
+    internal suspend fun steamPictureFile(item: dev.bunnyloader.mods.SteamWorkshop.Listing): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = java.io.File(sourceContext.cacheDir, "steam-picture")
+                dir.listFiles()?.firstOrNull { it.nameWithoutExtension == item.id }?.let { return@runCatching it.path }
+                val bytes = dev.bunnyloader.mods.SteamWorkshop.downloadPreview(item.previewUrl)
+                    ?: return@runCatching null
+                dir.deleteRecursively()
+                dir.mkdirs()
+                val gif = bytes.size > 3 && String(bytes, 0, 3, Charsets.US_ASCII) == "GIF"
+                val part = java.io.File(dir, "part")
+                part.writeBytes(bytes)
+                java.io.File(dir, item.id + if (gif) ".gif" else ".img").also { part.renameTo(it) }.path
+            }.getOrNull()
+        }
 
     internal suspend fun loadSteamPreview(
         item: dev.bunnyloader.mods.SteamWorkshop.Listing,

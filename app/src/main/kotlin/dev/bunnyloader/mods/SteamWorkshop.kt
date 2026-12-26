@@ -16,6 +16,9 @@ data class Listing(
     val fileSize: Long,
     val subscriptions: Long,
     val tags: List<String>,
+    val description: String = "",
+    val author: String = "",
+    val updatedSeconds: Long = 0,
 )
 
 enum class Sort(val steamName: String, val label: String) {

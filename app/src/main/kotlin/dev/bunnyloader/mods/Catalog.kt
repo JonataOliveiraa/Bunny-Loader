@@ -246,14 +246,23 @@ class Catalog(private val context: Context) {
                     prepareToDraw()
                 }.asImageBitmap()
             }
-            Animated(IconAnimation(frames, gif.delaysMs))
+            Animated(IconAnimation(frames, gif.delaysMs, path.takeIf { gif.cut }))
         } as? Animated)?.animation
 
     fun loadPicture(path: String): IconAnimation? {
-        if (path.endsWith(".gif", ignoreCase = true)) {
-            loadAnimation(path, PAGE_GIF_SIDE, PAGE_GIF_PIXELS)?.let { return it }
+        val gif = path.takeIf { it.endsWith(".gif", ignoreCase = true) }
+        if (gif != null && !tooBigForFrames(gif)) {
+            loadAnimation(gif, PAGE_GIF_SIDE, PAGE_GIF_PIXELS)?.let { return it }
         }
-        return loadBitmap(path)?.let { IconAnimation(listOf(it), intArrayOf(0)) }
+        return loadBitmap(path)?.let { IconAnimation(listOf(it), intArrayOf(0), gif) }
+    }
+
+    // the system plays these from the file; frames kept here would be thrown away
+    private fun tooBigForFrames(path: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 28 || !path.startsWith("/")) return false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        return bounds.outWidth.toLong() * bounds.outHeight * 16 > PAGE_GIF_PIXELS
     }
 
     fun loadViewerPicture(path: String): IconAnimation? {
@@ -361,4 +370,7 @@ fun formatDate(iso: String): String {
     return "${parts[2].trimStart('0')} de ${months[m]} de ${parts[0]}"
 }
 
-class IconAnimation(val frames: List<ImageBitmap>, val delaysMs: IntArray)
+class IconAnimation(
+    val frames: List<ImageBitmap>, val delaysMs: IntArray,
+    val source: String? = null, // GIF too long to keep in frames; play it from here
+)

@@ -69,6 +69,7 @@ import dev.bunnyloader.ui.ImportOverlay
 import dev.bunnyloader.ui.InicioTab
 import dev.bunnyloader.ui.ModBackdrop
 import dev.bunnyloader.ui.ModDetail
+import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.ModUpdatesDialog
 import dev.bunnyloader.ui.GameBlockedDialog
 import dev.bunnyloader.ui.LanguageConfirmDialog
@@ -155,6 +156,11 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     }
 
     BackHandler(enabled = openMod != null) { openMod = null }
+    BackHandler(enabled = openMod == null && shell.steamOpen != null) { shell.steamOpen = null }
+    // else the search keyboard covers the page and eats the first back
+    LaunchedEffect(openMod, shell.steamOpen) {
+        if (openMod != null || shell.steamOpen != null) focus.clearFocus()
+    }
 
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
@@ -179,6 +185,7 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bl.BackdropTop, Bl.BackdropBottom)))) {
             val detail = openMod?.let { shell.entry(it) }
+            val steam = shell.steamOpen.takeIf { detail == null }
             detail?.let { entry ->
                 androidx.compose.runtime.key(entry.uid) { ModBackdrop(entry, shell.catalog, Modifier.fillMaxSize()) }
             }
@@ -187,10 +194,11 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                     Box(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
                         for (page in visited) {
                             tabState.SaveableStateProvider(page.name) {
-                                CachedTab(page, page == tab && detail == null, shell) { openMod = it }
+                                CachedTab(page, page == tab && detail == null && steam == null, shell) { openMod = it }
                             }
                         }
                         if (detail != null) ModDetail(detail, shell) { openMod = null }
+                        if (steam != null) SteamDetail(steam, shell) { shell.steamOpen = null }
                     }
                 }
                 NavBar(
@@ -200,6 +208,7 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                         if (it !in visited) visited.add(it)
                         tab = it
                         openMod = null
+                        shell.steamOpen = null
                     },
                     onStart = {
                         val status = Eligibility.check(ctx)

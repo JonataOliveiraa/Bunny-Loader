@@ -7,6 +7,7 @@ import android.os.VibratorManager
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -27,15 +28,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -43,7 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 internal const val MOVE_MS = 420
 
@@ -54,6 +54,18 @@ private val LazyListItemInfo.uidIndex get() = index - LIST_HEAD
 
 internal fun LazyListState.anchoredAt(uid: String): Boolean =
     layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }?.key == uid
+
+// the list may have scrolled past the group, so the dropped card can be off screen
+private suspend fun LazyListState.reveal(index: Int) {
+    withFrameNanos { }
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    val bottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+    when {
+        item == null -> animateScrollToItem(index)
+        item.offset < 0 -> animateScrollBy(item.offset.toFloat())
+        item.offset + item.size > bottom -> animateScrollBy((item.offset + item.size - bottom).toFloat())
+    }
+}
 
 @Suppress("DEPRECATION")
 private fun vibrateDragStart(vibrator: Vibrator?) {
@@ -69,7 +81,7 @@ private data class PackageDrag(
     val uid: String, val from: Int, val height: Int,
     val top: Float, val to: Int, val uids: List<String>,
     val enabledUids: Set<String>, val allowedIndices: Set<Int>,
-    val moved: Boolean = false,
+    val highest: Float = top, val lowest: Float = top,
 )
 
 private class PackageDragState(private val list: LazyListState) {
@@ -90,7 +102,10 @@ private class PackageDragState(private val list: LazyListState) {
     }
 
     fun move(delta: Float) {
-        current = current?.let { it.copy(top = it.top + delta, moved = it.moved || delta != 0f) }
+        current = current?.let {
+            val top = it.top + delta
+            it.copy(top = top, highest = minOf(it.highest, top), lowest = maxOf(it.lowest, top))
+        }
         updateTarget()
     }
 
@@ -103,24 +118,16 @@ private class PackageDragState(private val list: LazyListState) {
         current = drag.copy(to = packageDropIndex(drag.from, drag.top + drag.height / 2f, slots, drag.allowedIndices))
     }
 
-    fun scrollDelta(edge: Float, speed: Float): Float {
+    fun scrollPull(edge: Float, slop: Float): Float {
         val drag = current ?: return 0f
-        if (!drag.moved) return 0f
         val info = list.layoutInfo
-        val top = info.beforeContentPadding
-        val bottom = info.viewportEndOffset - info.viewportStartOffset - info.afterContentPadding
-        val first = info.visibleItemsInfo.firstOrNull { it.uidIndex >= 0 }
-        val last = info.visibleItemsInfo.lastOrNull { it.uidIndex >= 0 }
-        val firstAllowed = drag.allowedIndices.minOrNull() ?: return 0f
-        val lastAllowed = drag.allowedIndices.maxOrNull() ?: return 0f
-        val moreAbove = first != null && (first.uidIndex > firstAllowed ||
-            first.uidIndex == firstAllowed && first.offset - info.viewportStartOffset < top)
-        val moreBelow = last != null && (last.uidIndex < lastAllowed ||
-            last.uidIndex == lastAllowed && last.offset - info.viewportStartOffset + last.size > bottom)
-        val center = drag.top + drag.height / 2f
+        val pull = packageEdgePull(
+            drag.top, drag.height.toFloat(), info.beforeContentPadding.toFloat(),
+            (info.viewportEndOffset - info.viewportStartOffset - info.afterContentPadding).toFloat(), edge)
+        // a card picked up beside the edge waits until it is dragged that way
         return when {
-            center < top + edge && moreAbove && list.canScrollBackward -> -speed * ((top + edge - center) / edge).coerceIn(0f, 1f)
-            center > bottom - edge && moreBelow && list.canScrollForward -> speed * ((center - bottom + edge) / edge).coerceIn(0f, 1f)
+            pull < 0f && drag.top < drag.lowest - slop && list.canScrollBackward -> pull
+            pull > 0f && drag.top > drag.highest + slop && list.canScrollForward -> pull
             else -> 0f
         }
     }
@@ -128,7 +135,7 @@ private class PackageDragState(private val list: LazyListState) {
     fun finish(): Pair<String, String>? {
         val drag = current
         current = null
-        return drag?.takeIf { it.to != it.from }?.let { it.uid to it.uids[it.to] }
+        return drag?.takeIf { it.highest != it.lowest }?.let { it.uid to it.uids[it.to] }
     }
 
     fun cancel() { current = null }
@@ -161,15 +168,22 @@ internal fun DraggablePackageList(
         }
     }
     val gap = with(LocalDensity.current) { 8.dp.toPx() }
-    val edge = with(LocalDensity.current) { 48.dp.toPx() }
-    val speed = with(LocalDensity.current) { 12.dp.toPx() }
+    val edge = with(LocalDensity.current) { 20.dp.toPx() }
+    val slop = with(LocalDensity.current) { 8.dp.toPx() }
+    val slow = with(LocalDensity.current) { 120.dp.toPx() }
+    val fast = with(LocalDensity.current) { 1100.dp.toPx() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(uids, enabledUids, reorderEnabled) { drag.cancel() }
     LaunchedEffect(drag.current?.uid) {
+        if (drag.current == null) return@LaunchedEffect
+        var last = withFrameNanos { it }
         while (drag.current != null) {
-            withFrameNanos { }
-            val delta = drag.scrollDelta(edge, speed)
-            if (delta != 0f) {
-                state.scrollBy(delta)
+            val now = withFrameNanos { it }
+            val seconds = ((now - last) / 1e9f).coerceAtMost(0.05f)
+            last = now
+            val pull = drag.scrollPull(edge, slop)
+            if (pull != 0f) {
+                state.scrollBy(sign(pull) * (slow + (fast - slow) * pull * pull) * seconds)
                 drag.updateTarget()
             }
         }
@@ -184,7 +198,15 @@ internal fun DraggablePackageList(
                         onDrag = { change, amount -> if (drag.current != null) { change.consume(); drag.move(amount.y) } },
                         onDragEnd = {
                             if (drag.current?.uids == latestUids && drag.current?.enabledUids == latestEnabled) {
-                                drag.finish()?.let { (uid, target) -> latestDrop(uid, target) }
+                                drag.finish()?.let { (uid, target) ->
+                                    val slot = latestUids.indexOf(target) + LIST_HEAD
+                                    if (target != uid) {
+                                        // keep the scroll position, not the first card's key
+                                        state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+                                        latestDrop(uid, target)
+                                    }
+                                    scope.launch { state.reveal(slot) }
+                                }
                             } else drag.cancel()
                         },
                         onDragCancel = { drag.cancel() },
@@ -212,12 +234,7 @@ internal fun DraggablePackageList(
             PixelScrollbar(state, Modifier.fillMaxSize())
             active?.let { moving ->
                 Box(Modifier.offset { IntOffset(0, moving.top.roundToInt()) }.padding(horizontal = EdgePad)) {
-                    row(moving.from, Modifier.drawWithContent {
-                        drawContent()
-                        val border = 2.dp.toPx()
-                        drawRect(Bl.DragBorder, Offset(border / 2, border / 2),
-                            Size(size.width - border, size.height - border), style = Stroke(border))
-                    }, true)
+                    row(moving.from, Modifier, true)
                 }
             }
         }

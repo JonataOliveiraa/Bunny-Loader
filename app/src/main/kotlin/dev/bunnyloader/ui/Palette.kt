@@ -24,8 +24,6 @@ object Bl {
     val PressedBorder = Color(0xFFEBE27F)
     val PressedText = Color(0xFFF9E141)
 
-    val DragBorder = Color(0xFF74E65B)
-
     val Outline = Color(0xFF131625)
     val Night = Color(0xFF0D0F1A)
 
@@ -48,10 +46,6 @@ object Bl {
 
     val NewPanel = Color(0xFF5A4A2B)
     val NewTitleFill = Color(0xFFA9822C)
-
-    val Discord = Color(0xFF5865F2)
-    val DiscordDeep = Color(0xFF3B44A8)
-    val DiscordText = Color(0xFFE3E6FF)
 }
 
 private val BunnyFont = FontFamily(Font(R.font.bunny))

@@ -26,6 +26,7 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
         const val EMSG_HELLO = 9805
         const val PROTO_MASK = 0x80000000.toInt()
         const val PROTOCOL_VERSION = 65580
+        const val DETAILS_DEADLINE_MS = 20_000L
         const val ANON_STEAM_ID = (1L shl 56) or (10L shl 52)
         fun open(): SteamCmSession {
             val text = SteamCdn.httpGet(SteamPipeSupport.CM_LIST_URL, SteamPipeSupport.MAX_JSON_BYTES)
@@ -114,6 +115,20 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
         return code
     }
 
+    fun itemDetails(id: Long): ByteArray {
+        val job = ++nextJob
+        val body = SteamProto.writer()
+            .fixed64(1, id)
+            .varint(3, 1) // extra previews
+            .varint(14, SteamWorkshop.TERRARIA_APP_ID)
+            .build()
+        send(EMSG_SERVICE_METHOD_CALL, body, jobSource = job, targetJobName = "PublishedFile.GetDetails#1")
+        val (_, header, response) = waitFor(EMSG_SERVICE_METHOD_RESPONSE, job, DETAILS_DEADLINE_MS)
+        val result = SteamProto.long(header, 13)
+        if (result != 0L && result != 1L) SteamPipeSupport.fail("a Steam recusou os detalhes deste pack (erro $result)")
+        return response
+    }
+
     private fun send(
         emsg: Int,
         body: ByteArray,
@@ -137,8 +152,9 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
     private fun waitFor(
         wantEmsg: Int,
         jobTarget: Long?,
+        waitMs: Long = SteamPipeSupport.CM_DEADLINE_MS,
     ): Triple<Int, List<Pair<Int, Any>>, ByteArray> {
-        val deadline = System.currentTimeMillis() + SteamPipeSupport.CM_DEADLINE_MS
+        val deadline = System.currentTimeMillis() + waitMs
         while (System.currentTimeMillis() < deadline) {
             val packet = try {
                 ws.recv()

@@ -88,6 +88,7 @@ internal val EdgePad = 14.dp
 
 @Composable
 fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
+    val sway = remember { LogoSway() }
     val scroll = rememberLazyListState()
     val catalogEntries = shell.catalogEntries
     val featured = remember(shell.featuredUids, catalogEntries, shell.entries) {
@@ -117,7 +118,7 @@ fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
-                item(key = "header") { HomeHeader(shell) }
+                item(key = "header") { HomeHeader(shell, sway) }
                 if (featured.isNotEmpty()) {
                     item(key = "featured") {
                         Column(Modifier.padding(horizontal = EdgePad)) {
@@ -153,39 +154,10 @@ fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
 private const val POPULAR_COUNT = dev.bunnyloader.mods.RemoteCatalog.POPULAR_LIMIT
 
 @Composable
-private fun HomeHeader(shell: Shell) {
-    Image(
-        bitmap = pixelImage(R.drawable.img_title),
-        contentDescription = "Bunny Loader",
-        filterQuality = FilterQuality.None,
-        contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxWidth().aspectRatio(373f / 82f)
-            .padding(top = 10.dp, bottom = 6.dp),
-    )
-    Column(Modifier.padding(horizontal = EdgePad)) {
-        RemoteStatusLine(shell, Modifier.padding(top = 6.dp))
-        DiscordCard(Modifier.padding(top = 8.dp))
-        CatalogNumbers(shell, Modifier.padding(top = 12.dp))
-    }
-}
-
-@Composable
-private fun CatalogNumbers(shell: Shell, modifier: Modifier = Modifier) {
-    val total = remember(shell.downloadCounts) { shell.downloadCounts.values.sum() }
-    PixelCard(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-            NumberCell("${shell.catalogEntries.size}", tr("StatInCatalog"), Modifier.weight(1f))
-            if (total > 0) NumberCell(formatCount(total), tr("StatDownloads"), Modifier.weight(1f))
-            NumberCell("${shell.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun NumberCell(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        PixelText(value, size = Ts.Head, color = Bl.PressedText)
-        PixelText(label, size = Ts.Small, color = Bl.TextFaint)
+private fun HomeHeader(shell: Shell, sway: LogoSway) {
+    Column {
+        TitleLogo(sway)
+        RemoteStatusLine(shell, Modifier.padding(horizontal = EdgePad).padding(top = 6.dp))
     }
 }
 
@@ -311,6 +283,8 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
     LaunchedEffect(type, query, sort) { state.scrollToItem(0) }
 
     Column(Modifier.fillMaxSize()) {
+        PixelText(tr(if (steamSource) "SteamWorkshop" else "Explore"), size = Ts.Big,
+            modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 12.dp))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -448,6 +422,9 @@ private fun SteamExplore(
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    item(key = "steam-about", contentType = "about") {
+                        PixelText(tr("SteamAbout"), size = Ts.Small, color = Bl.TextFaint)
+                    }
                     items(shell.steamItems, key = { "steam:" + it.id }, contentType = { "steam" }) { item ->
                         SteamRow(item, shell)
                     }
@@ -475,7 +452,7 @@ private fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
         if (value == null) value = shell.loadSteamPreview(item)
     }
     val importing = shell.importBusy
-    PixelCard(Modifier.fillMaxWidth()) {
+    PixelCard(Modifier.fillMaxWidth(), onClick = { shell.openSteam(item) }) {
         Column(Modifier.padding(10.dp).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -719,8 +696,14 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PixelText(tr("Packages"), size = Ts.Big, modifier = Modifier.weight(1f))
-            PixelText(tr("EnabledOfTotal", shell.enabled.size, shell.installed.size),
+            PixelText(if (selecting) tr("SelectedCount", selected.size)
+                      else tr("EnabledOfTotal", shell.enabled.size, shell.installed.size),
                 size = Ts.Body, color = Bl.TextFaint)
+            PixelButton(
+                if (selecting) tr("Cancel") else tr("SelectPackages"),
+                { selecting = !selecting; if (!selecting) selected = emptySet() },
+                Modifier.padding(start = 10.dp), fontSize = Ts.Small, padX = 10.dp, padY = 6.dp,
+            )
         }
 
         Box(Modifier.padding(start = EdgePad, end = EdgePad, top = 10.dp)) {
@@ -730,20 +713,6 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                 Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_folder,
             )
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PixelButton(
-                if (selecting) tr("Cancel") else tr("SelectPackages"),
-                { selecting = !selecting; if (!selecting) selected = emptySet() },
-                Modifier.weight(1f), fontSize = Ts.Body,
-            )
-            if (selecting) {
-                PixelText(tr("SelectedCount", selected.size), size = Ts.Body, color = Bl.TextFaint,
-                    modifier = Modifier.align(Alignment.CenterVertically))
-            }
         }
         if (confirmDelete) {
             PixelDialog(tr("Remove"), onDismiss = { confirmDelete = false }) {
@@ -820,7 +789,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                            else tr("NoPackagesInThisFilter")) },
         ) { index, modifier, preview ->
             val e = packages[index]
-            val fill = if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
+            val fill = if (preview) Bl.PressedBorder else if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
             Box(modifier) {
             ModRow(e, shell.catalog, {
                 if (!preview) {
@@ -828,8 +797,8 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                         selected = if (e.uid in selected) selected - e.uid else selected + e.uid
                     } else onOpen(e.uid)
                 }
-            }, Modifier.then(if (selecting && e.uid in selected) Modifier.tremble(e.uid) else Modifier),
-                fill = fill, besideIcon = if (selecting) ({
+            }, if (preview || selecting && e.uid in selected) Modifier.selectedBorder() else Modifier,
+                fill = fill, faint = if (preview) Bl.Text else Bl.TextFaint, besideIcon = if (selecting) ({
                 SelectCheckbox(e.uid in selected)
             }) else if (manualOrder) ({
                 val canMoveUp = index > 0 && (packages[index - 1].uid in shell.enabled) == (e.uid in shell.enabled)
@@ -993,10 +962,10 @@ fun ConfigTab(shell: Shell) {
 
     Box {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EdgePad)) {
+            PixelText(tr("SettingsTitle"), size = Ts.Big, modifier = Modifier.padding(top = 12.dp))
             SectionTitle(tr("Community"))
-            DiscordCard()
-            Spacer(Modifier.height(10.dp))
             SettingsGroup(
+                { CommunityLinks() },
                 {
                     Setting(
                         tr("DiscordPresence"),
@@ -1111,13 +1080,17 @@ fun ConfigTab(shell: Shell) {
 
             SectionTitle(tr("About"))
             PixelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Field("Bunny Loader", "v${dev.bunnyloader.BuildConfig.VERSION_NAME}")
-                    Spacer(Modifier.height(8.dp))
-                    Field(
-                        tr("BundledTerraria"),
-                        "${BundledRuntime.VERSION_NAME} (${BundledRuntime.VERSION_CODE})",
-                    )
+                Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Field("Bunny Loader", "v${dev.bunnyloader.BuildConfig.VERSION_NAME}")
+                        Spacer(Modifier.height(8.dp))
+                        Field(
+                            tr("BundledTerraria"),
+                            "${BundledRuntime.VERSION_NAME} (${BundledRuntime.VERSION_CODE})",
+                        )
+                    }
+                    SettingsDivider()
+                    CatalogNumbers(shell, Modifier.padding(vertical = 10.dp))
                 }
             }
             LicensesCard(Modifier.padding(top = 8.dp))
@@ -1277,6 +1250,24 @@ private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
             PixelText(value, size = Ts.Big, color = Bl.PressedText)
             PixelText(label, size = Ts.Small, color = Bl.TextFaint)
         }
+    }
+}
+
+@Composable
+private fun CatalogNumbers(shell: Shell, modifier: Modifier = Modifier) {
+    val total = remember(shell.downloadCounts) { shell.downloadCounts.values.sum() }
+    Row(modifier.fillMaxWidth()) {
+        NumberCell("${shell.catalogEntries.size}", tr("StatInCatalog"), Modifier.weight(1f))
+        if (total > 0) NumberCell(formatCount(total), tr("StatDownloads"), Modifier.weight(1f))
+        NumberCell("${shell.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun NumberCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        PixelText(value, size = Ts.Head, color = Bl.PressedText)
+        PixelText(label, size = Ts.Small, color = Bl.TextFaint)
     }
 }
 

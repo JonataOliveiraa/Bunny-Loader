@@ -183,6 +183,7 @@ fun ModRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fill: Color = Bl.Panel,
+    faint: Color = Bl.TextFaint,
     downloads: Long? = null,
     besideIcon: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
@@ -203,7 +204,7 @@ fun ModRow(
                 )
                 PixelText(
                     tr("ByAuthor", entry.manifest.authorLine),
-                    size = Ts.Small, color = Bl.TextFaint,
+                    size = Ts.Small, color = faint,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Row(
@@ -216,7 +217,7 @@ fun ModRow(
                     }
                     PixelText(
                         sizeLabel,
-                        size = Ts.Small, color = Bl.TextFaint,
+                        size = Ts.Small, color = faint,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                     if (downloads != null) DownloadCount(downloads, Modifier.padding(start = 10.dp))

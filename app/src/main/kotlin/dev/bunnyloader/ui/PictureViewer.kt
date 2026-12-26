@@ -248,7 +248,7 @@ private fun ViewerStrip(
                     .clipToBounds()
                     .graphicsLayer { alpha = if (on) 1f else 0.6f },
             ) {
-                if (picture != null) PictureFrames(picture, Modifier.fillMaxSize(), PictureFit.Crop)
+                if (picture != null) PictureFrames(picture, Modifier.fillMaxSize(), PictureFit.Crop, whole = false)
             }
         }
     }

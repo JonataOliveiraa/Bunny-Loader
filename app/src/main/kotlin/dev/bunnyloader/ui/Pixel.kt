@@ -325,6 +325,8 @@ fun PixelButton(
     icon: Int? = null,
     fontSize: Int = Ts.Item,
     pressedFill: Color = Bl.ButtonPressed,
+    padX: Dp = 18.dp,
+    padY: Dp = 10.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -336,7 +338,7 @@ fun PixelButton(
                 outline = if (pressed) Bl.PressedBorder else Bl.Outline,
             )
             .clickable(interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = padX, vertical = padY),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {

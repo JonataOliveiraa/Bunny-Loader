@@ -2,6 +2,7 @@ package dev.bunnyloader.mods
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -63,6 +64,16 @@ class GifDecoderTest {
         val gif = bytes("sprite.gif")
         val partial = requireNotNull(GifDecoder.decode(gif.copyOf(gif.size - 60)))
         assertTrue("${partial.frames.size} quadros", partial.frames.isNotEmpty() && partial.frames.size < 4)
+    }
+
+    @Test fun tellsWhenTheLimitCutTheAnimation() {
+        val whole = requireNotNull(GifDecoder.decode(bytes("sprite.gif")))
+        assertFalse(whole.cut)
+        val short = requireNotNull(
+            GifDecoder.decode(bytes("sprite.gif"), maxOutputPixels = whole.width * whole.height * 2),
+        )
+        assertEquals(2, short.frames.size)
+        assertTrue(short.cut)
     }
 
     @Test fun refusesAHugeCanvas() {

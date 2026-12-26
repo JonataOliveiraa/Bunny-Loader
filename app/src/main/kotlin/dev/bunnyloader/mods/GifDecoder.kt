@@ -2,7 +2,10 @@ package dev.bunnyloader.mods
 
 import java.io.ByteArrayOutputStream
 
-class GifImage(val width: Int, val height: Int, val frames: List<IntArray>, val delaysMs: IntArray)
+class GifImage(
+    val width: Int, val height: Int, val frames: List<IntArray>, val delaysMs: IntArray,
+    val cut: Boolean = false, // hit a size limit before the last frame
+)
 
 object GifDecoder {
     const val MAX_SIDE = 512
@@ -22,6 +25,7 @@ object GifDecoder {
 
     private class Reader(private val b: ByteArray, private val maxOutputSide: Int, private val maxOutputPixels: Int) {
         private var pos = 0
+        private var cut = false
 
         private fun u8(): Int {
             if (pos >= b.size) throw IllegalStateException("GIF cortado")
@@ -99,7 +103,11 @@ object GifDecoder {
                             if (table == null || minCode !in 1..11) return finish(ow, oh, frames, delays)
 
                             if (total + w * h > MAX_TOTAL_PIXELS ||
-                                (frames.size + 1) * ow * oh > maxOutputPixels || frames.size >= 256) break@loop
+                                (frames.size + 1) * ow * oh > maxOutputPixels || frames.size >= 256
+                            ) {
+                                cut = true
+                                break@loop
+                            }
                             if (fw <= 0 || fh <= 0 || fw.toLong() * fh > MAX_SIDE * MAX_SIDE) break@loop
                             val before = if (dispose == 3) canvas.copyOf() else null
                             val indices = lzw(data, minCode, fw * fh)
@@ -130,7 +138,7 @@ object GifDecoder {
         }
 
         private fun finish(w: Int, h: Int, frames: List<IntArray>, delays: List<Int>): GifImage? =
-            if (frames.isEmpty()) null else GifImage(w, h, frames, delays.toIntArray())
+            if (frames.isEmpty()) null else GifImage(w, h, frames, delays.toIntArray(), cut)
     }
 
     private fun draw(

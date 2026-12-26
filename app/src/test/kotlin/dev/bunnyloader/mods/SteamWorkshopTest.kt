@@ -108,9 +108,9 @@ class SteamWorkshopTest {
         }
     }
 
-    private fun page(data: String): String {
+    private fun page(data: String, extra: String = """{"state":{"data":null},"queryKey":["AOWarningCookie"]}"""): String {
         val queries = """{"queries":[
-            {"state":{"data":null},"queryKey":["AOWarningCookie"]},
+            $extra,
             {"state":{"data":$data},"queryKey":["workshop_browse",{"appid":105600},1]}
         ]}"""
         val root = """{"renderContext":{"queryData":${kotlinx.serialization.json.JsonPrimitive(queries)}}}"""
@@ -140,6 +140,23 @@ class SteamWorkshopTest {
         assertTrue(empty.last)
         assertEquals(null, SteamWorkshopBrowse.parseResults("<html>other layout</html>"))
         assertEquals(null, SteamWorkshopBrowse.parseResults(page("null")))
+    }
+
+    @Test fun listingCarriesDescriptionAuthorAndDate() {
+        val html = page(
+            """{"current_page":1,"total_pages":1,"total_count":1,"results":[{"publishedfileid":"111"}]}""",
+            """{"state":{"data":{"public_data":{"steamid":"7","persona_name":"Ana"}}},"queryKey":["PlayerLinkDetails","7"]}""",
+        )
+        val found = SteamWorkshopBrowse.parseResults(html)!!
+        assertEquals(mapOf("7" to "Ana"), found.authors)
+        val body = """{"response":{"result":1,"publishedfiledetails":[
+          {"publishedfileid":"111","result":1,"consumer_app_id":105600,"title":"A","file_size":"9","creator":"7",
+           "visibility":0,"banned":0,"time_updated":1797763452,"description":" [b]hi[/b] "}]}}"""
+        val item = SteamWorkshopBrowse.parseListings(body, setOf("111"), found.authors).single()
+        assertEquals("Ana", item.author)
+        assertEquals("[b]hi[/b]", item.description)
+        assertEquals(1797763452L, item.updatedSeconds)
+        assertEquals("", SteamWorkshopBrowse.parseListings(body, setOf("111")).single().author)
     }
 
     @Test fun browseUrlCarriesTextTagsAndOrder() {

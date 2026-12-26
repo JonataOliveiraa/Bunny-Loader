@@ -49,4 +49,17 @@ class PackageDragGeometryTest {
         assertEquals(1, packageDropIndex(1, 500f, scrolled, setOf(0, 1)))
         assertEquals(3, packageDropIndex(3, 0f, slots.take(2), setOf(2, 3)))
     }
+
+    @Test fun edgePullGrowsAsTheCardLeavesTheListAndIsZeroInTheMiddle() {
+        fun pull(top: Float) = packageEdgePull(top, 100f, 0f, 500f, 20f)
+        assertEquals(0f, pull(200f))
+        assertEquals(0f, pull(20f))
+        assertEquals(0f, pull(380f))
+        assertEquals(0.5f, pull(415f))
+        assertEquals(1f, pull(450f))
+        assertEquals(1f, pull(900f))
+        assertEquals(-0.5f, pull(-15f))
+        assertEquals(-1f, pull(-50f))
+        assertEquals(-1f, pull(-400f))
+    }
 }

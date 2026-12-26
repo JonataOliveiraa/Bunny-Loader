@@ -1,20 +1,13 @@
 package dev.bunnyloader.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
@@ -40,12 +33,7 @@ fun SelectCheckbox(checked: Boolean) {
     }
 }
 
-@Composable
-fun Modifier.tremble(seed: String): Modifier {
-    val transition = rememberInfiniteTransition(label = "tremble")
-    val phase = (seed.hashCode() and 0xFF) / 255f
-    fun spec(ms: Int) = infiniteRepeatable(tween<Float>(ms, easing = LinearEasing), RepeatMode.Reverse)
-    val dx by transition.animateFloat(-1.5f, 1.5f, spec(90 + (phase * 70).toInt()), label = "trembleX")
-    val dy by transition.animateFloat(1f, -1f, spec(70 + (phase * 90).toInt()), label = "trembleY")
-    return this.offset(x = dx.dp, y = dy.dp)
+fun Modifier.selectedBorder(): Modifier = drawWithContent {
+    drawContent()
+    drawPressBorder(PixelCorner.LARGE)
 }

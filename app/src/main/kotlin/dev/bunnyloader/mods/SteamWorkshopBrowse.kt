@@ -17,7 +17,9 @@ internal object SteamWorkshopBrowse {
         "Starter Worlds",
     )
 
-    internal data class Results(val ids: List<String>, val total: Int?, val last: Boolean)
+    internal data class Results(
+        val ids: List<String>, val total: Int?, val last: Boolean, val authors: Map<String, String> = emptyMap(),
+    )
 
     internal fun browseUrl(search: SteamWorkshop.Search, page: Int): String {
         val text = search.text.trim().take(80)
@@ -57,7 +59,7 @@ internal object SteamWorkshopBrowse {
         }
         val results = parseResults(html)
             ?: parseBrowseIds(html).let { Results(it, null, it.isEmpty()) }
-        val items = if (results.ids.isEmpty()) emptyList() else fetchListings(results.ids)
+        val items = if (results.ids.isEmpty()) emptyList() else fetchListings(results)
         return SteamWorkshop.Page(items, results.total, results.last)
     }
 
@@ -76,7 +78,16 @@ internal object SteamWorkshopBrowse {
             runCatching { SteamWorkshopIds.checked(SteamWorkshopSupport.stringOf(it.jsonObject["publishedfileid"])) }
                 .getOrNull()
         }.distinct()
+        val authors = queries.mapNotNull { query ->
+            val key = query.jsonObject["queryKey"] as? JsonArray
+            if (SteamWorkshopSupport.stringOf(key?.firstOrNull()) != "PlayerLinkDetails") return@mapNotNull null
+            val player = ((query.jsonObject["state"] as? JsonObject)?.get("data") as? JsonObject)
+                ?.get("public_data") as? JsonObject ?: return@mapNotNull null
+            val name = SteamWorkshopSupport.stringOf(player["persona_name"]).trim().take(64)
+            if (name.isEmpty()) null else SteamWorkshopSupport.stringOf(player["steamid"]) to name
+        }.toMap()
         Results(
+            authors = authors,
             ids = ids,
             total = SteamWorkshopSupport.longOf(found["total_count"]).toInt().coerceAtLeast(0),
             last = SteamWorkshopSupport.longOf(found["current_page"]) >= SteamWorkshopSupport.longOf(found["total_pages"]),
@@ -94,14 +105,17 @@ internal object SteamWorkshopBrowse {
         return out.toList()
     }
 
-    private fun fetchListings(ids: List<String>): List<SteamWorkshop.Listing> = parseListings(
-        SteamWorkshopSupport.fetchDetails(ids, SteamWorkshopSupport.MAX_DETAILS_BYTES * 4) {
+    private fun fetchListings(found: Results): List<SteamWorkshop.Listing> = parseListings(
+        SteamWorkshopSupport.fetchDetails(found.ids, SteamWorkshopSupport.MAX_DETAILS_BYTES * 4) {
             "a Steam respondeu $it ao consultar a Oficina"
         },
-        ids.toSet(),
+        found.ids.toSet(),
+        found.authors,
     )
 
-    internal fun parseListings(text: String, requested: Set<String>): List<SteamWorkshop.Listing> {
+    internal fun parseListings(
+        text: String, requested: Set<String>, authors: Map<String, String> = emptyMap(),
+    ): List<SteamWorkshop.Listing> {
         val response = SteamWorkshopSupport.responseObject(text) ?: return emptyList()
         val details = response["publishedfiledetails"] as? JsonArray
             ?: return emptyList()
@@ -125,6 +139,9 @@ internal object SteamWorkshopBrowse {
                 fileSize = size,
                 subscriptions = SteamWorkshopSupport.longOf(detail["subscriptions"]).coerceAtLeast(0),
                 tags = tags,
+                description = SteamWorkshopSupport.stringOf(detail["description"]).trim(),
+                author = authors[SteamWorkshopSupport.stringOf(detail["creator"])].orEmpty(),
+                updatedSeconds = SteamWorkshopSupport.longOf(detail["time_updated"]).coerceAtLeast(0),
             )
         }
         return requested.mapNotNull { byId[it] }
