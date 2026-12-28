@@ -448,6 +448,13 @@ class ModRepository(private val context: Context) {
         return builds
     }
 
+    fun enabledEffectBuilds(): List<EffectBuild> = list()
+        .filter { !it.isOutdated && isEnabled(it.uid) && it.packType == PackType.MOD }
+        .mapNotNull { m ->
+            val dir = dirOf(m.uid) ?: return@mapNotNull null
+            EffectBuild(m.id, dir.path, entryOf(dir)?.extension.equals("cs", ignoreCase = true))
+        }
+
     fun modAssemblies(): List<File> = list()
         .filter { !it.isOutdated && it.packType == PackType.MOD }
         .mapNotNull { m ->

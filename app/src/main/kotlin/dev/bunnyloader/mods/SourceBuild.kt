@@ -17,7 +17,7 @@ data class SourceBuild(val name: String, val entry: String, val references: List
     fun encode(): String = (listOf(name, entry) + references).joinToString("\n")
 
     companion object {
-        private val IGNORED = setOf("bin", "obj")
+        internal val IGNORED = setOf("bin", "obj")
         private val COMPILED = setOf("cs", "dll")
 
         fun decode(value: String): SourceBuild {
