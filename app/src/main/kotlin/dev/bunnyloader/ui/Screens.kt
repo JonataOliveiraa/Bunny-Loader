@@ -20,14 +20,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,16 +49,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -98,7 +93,6 @@ import dev.bunnyloader.ui.pixel.LocalTabVisible
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCard
-import dev.bunnyloader.ui.pixel.PixelCorner
 import dev.bunnyloader.ui.pixel.PixelDialog
 import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelScrollbar
@@ -112,9 +106,19 @@ import dev.bunnyloader.ui.pixel.pixelClickable
 import dev.bunnyloader.ui.pixel.pixelImage
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.pixel.selectedBorder
+import dev.bunnyloader.ui.search.ExploreSort
+import dev.bunnyloader.ui.search.FilterResultLine
+import dev.bunnyloader.ui.search.PackTypeTabs
+import dev.bunnyloader.ui.search.PackageSort
+import dev.bunnyloader.ui.search.PackageStatus
+import dev.bunnyloader.ui.search.SearchField
+import dev.bunnyloader.ui.search.SortButton
+import dev.bunnyloader.ui.search.filterPackages
+import dev.bunnyloader.ui.search.rememberPackageSearchIndex
+import dev.bunnyloader.ui.search.searchPackages
+import dev.bunnyloader.ui.search.sortExplore
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
-import dev.bunnyloader.ui.theme.PixelFont
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.ui.theme.mix
 import dev.bunnyloader.util.Prefs
@@ -648,37 +652,6 @@ private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SearchField(
-    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
-    placeholder: String = tr("SearchPlaceholder"), clearable: Boolean = true,
-) {
-    Box(modifier.fillMaxWidth().pixelPanel(fill = Bl.Select, raised = false)
-        .padding(horizontal = 12.dp, vertical = 10.dp)) {
-        if (value.isEmpty()) {
-            PixelText(placeholder, size = Ts.Body, color = Bl.TextMuted)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = TextStyle(
-                    fontFamily = PixelFont, fontSize = Ts.Body.sp, color = Bl.Text,
-                ),
-                cursorBrush = SolidColor(Bl.PressedText),
-                modifier = Modifier.weight(1f),
-            )
-            if (clearable && value.isNotEmpty()) {
-                Box(Modifier.semantics { contentDescription = tr("ClearSearch") }
-                    .pixelClickable { onChange("") }.padding(4.dp)) {
-                    PixelIcon(R.drawable.ic_fechar, 18.dp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(PackType.MOD) }
@@ -927,76 +900,6 @@ private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String
                 val px = x + dir * (20f + values[2] * 70f) * dt
                 val py = y + (-24f + values[3] * 30f) * dt + 44f * dt * dt
                 drawRect(color, Offset(px, py), Size(5f, 5f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberPackageSearchIndex(packages: List<Catalog.Entry>): PackageSearchIndex {
-    val manifests = packages.map { it.manifest }.toSet()
-    val language = UiLocalization.language
-    return remember(manifests, language) { PackageSearchIndex(packages, language) }
-}
-
-@Composable
-private fun FilterResultLine(
-    count: Int?, active: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier,
-    trailing: @Composable (() -> Unit)? = null,
-) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PixelText(count?.let { tr(if (it == 1) "PackageCountOne" else "PackageCountOther", it) }.orEmpty(),
-            size = Ts.Small, color = Bl.TextDim, modifier = Modifier.weight(1f))
-        if (active) {
-            Box(Modifier.pixelClickable(onReset).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                PixelText(tr("ClearSearch"), size = Ts.Small, color = Bl.PressedText)
-            }
-        }
-        trailing?.invoke()
-    }
-}
-
-@Composable
-private fun <T> SortButton(sort: T, options: List<T>, label: @Composable (T) -> String, onSort: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var height by remember { mutableIntStateOf(0) }
-    Box {
-        Row(
-            Modifier.onSizeChanged { height = it.height }
-                .pixelPanel(fill = if (open) Bl.TitleFill else Bl.Select, raised = !open)
-                .pixelClickable { open = !open }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            PixelText(tr("SortLabel"), size = Ts.Small, color = Bl.TextFaint)
-            PixelText(label(sort), size = Ts.Small, color = Bl.PressedText)
-            PixelIcon(R.drawable.ic_seta_dir, 14.dp, Modifier.rotate(if (open) -90f else 90f))
-        }
-        if (open) {
-            androidx.compose.ui.window.Popup(
-                alignment = Alignment.TopEnd,
-                offset = androidx.compose.ui.unit.IntOffset(0, height + 4),
-                onDismissRequest = { open = false },
-                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-            ) {
-                Column(
-                    Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-                        .pixelPanel(corner = PixelCorner.LARGE).padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    for (option in options) {
-                        val on = option == sort
-                        Box(
-                            Modifier.fillMaxWidth()
-                                .then(if (on) Modifier.pixelPanel(fill = Bl.TitleFill) else Modifier)
-                                .pixelClickable { onSort(option); open = false }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                        ) {
-                            PixelText(label(option), size = Ts.Body, color = if (on) Bl.PressedText else Bl.Text)
-                        }
-                    }
-                }
             }
         }
     }

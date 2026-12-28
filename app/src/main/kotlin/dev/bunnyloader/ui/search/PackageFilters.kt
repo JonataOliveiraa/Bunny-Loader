@@ -1,44 +1,9 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.search
 
-import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.PackType
 import java.text.Collator
-import java.text.Normalizer
 import java.util.Locale
-
-internal enum class PackageStatus(private val sourceLabel: String) {
-    ALL("FilterAll"), ENABLED("FilterEnabled"), DISABLED("FilterDisabled");
-    val label: String get() = tr(sourceLabel)
-}
-
-internal enum class PackageSort(private val sourceLabel: String) {
-    LOAD("SortLoadOrder"), SIZE_ASC("SortSmallestSize"), SIZE_DESC("SortLargestSize"), NAME("SortAZ");
-    val label: String get() = tr(sourceLabel)
-}
-
-internal enum class ExploreSort(private val sourceLabel: String) {
-    POPULAR("SortMostDownloaded"), NEWEST("SortNewest"), NAME("SortAZ"), LIGHTEST("SortSmallest"), HEAVIEST("SortLargest");
-    val label: String get() = tr(sourceLabel)
-}
-
-private val SEARCH_MARKS = Regex("\\p{M}+")
-private val SEARCH_SPACE = Regex("\\s+")
-
-private fun searchText(value: String): String = SEARCH_MARKS
-    .replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
-    .lowercase(Locale.ROOT).trim()
-
-internal class PackageSearchIndex(packages: List<Catalog.Entry>, val language: String = "pt-BR") {
-    private val textByUid = packages.associate { entry ->
-        val m = entry.manifest
-        entry.uid to searchText(listOf(m.nameFor(language), m.name, m.id, m.uid, m.category,
-            m.summaryFor(language), m.summary, m.description, m.credits.joinToString(" ") { it.name }).joinToString(" "))
-    }
-
-    fun matches(uid: String, terms: List<String>): Boolean =
-        textByUid[uid]?.let { text -> terms.all { it in text } } ?: false
-}
 
 internal fun searchPackages(
     packages: List<Catalog.Entry>, query: String = "", type: PackType? = null,

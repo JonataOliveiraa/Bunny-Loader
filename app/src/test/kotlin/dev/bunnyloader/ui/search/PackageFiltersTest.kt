@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.search
 
 import dev.bunnyloader.mods.Author
 import dev.bunnyloader.mods.Catalog
