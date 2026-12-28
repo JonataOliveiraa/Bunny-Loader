@@ -67,7 +67,6 @@ import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.AppSplash
 import dev.bunnyloader.ui.GameBlockedDialog
 import dev.bunnyloader.ui.LanguageConfirmDialog
-import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.components.LocalRemoteFiles
 import dev.bunnyloader.ui.components.LocalRemoteMedia
 import dev.bunnyloader.ui.explore.ExploreTab
@@ -86,6 +85,7 @@ import dev.bunnyloader.ui.pixel.pixelDisk
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.scenery.Scenery
 import dev.bunnyloader.ui.settings.SettingsTab
+import dev.bunnyloader.ui.steam.SteamDetail
 import dev.bunnyloader.ui.store.ModUpdatesDialog
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts

@@ -27,7 +27,6 @@ import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.store.RemoteStatus
-import dev.bunnyloader.ui.SteamExplore
 import dev.bunnyloader.ui.pixel.EmptyMessage
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelScrollbar
@@ -42,6 +41,7 @@ import dev.bunnyloader.ui.search.SortButton
 import dev.bunnyloader.ui.search.rememberPackageSearchIndex
 import dev.bunnyloader.ui.search.searchPackages
 import dev.bunnyloader.ui.search.sortExplore
+import dev.bunnyloader.ui.steam.SteamExplore
 import dev.bunnyloader.ui.store.FeaturedCard
 import dev.bunnyloader.ui.store.RemoteStatusLine
 import dev.bunnyloader.ui.store.StorePullToRefresh
