@@ -470,5 +470,14 @@
   "SteamNoResults": "No public packs found.",
   "SteamImported": "%1$s imported from Steam.",
   "SteamImportedNoTexts": "นำเข้า %1$s จาก Steam แล้ว ข้อความแปลในแพ็กเกจจะไม่ถูกใช้",
-  "SteamTextOnly": "แพ็กเกจนี้มีแต่ข้อความแปล และแอปไม่ใช้ข้อความจากแพ็กเกจ"
+  "SteamTextOnly": "แพ็กเกจนี้มีแต่ข้อความแปล และแอปไม่ใช้ข้อความจากแพ็กเกจ",
+  "DownloadWaiting": "รอคิว",
+  "DownloadingMany": "กำลังดาวน์โหลด %1$s แพ็กเกจ",
+  "DownloadsDone": "ดาวน์โหลดเสร็จแล้ว",
+  "DownloadsNeedAnswer": "เปิดแอปเพื่อนำเข้าให้เสร็จ: %1$s",
+  "CancelAll": "ยกเลิกทั้งหมด",
+  "ImportDone": "นำเข้าเสร็จแล้ว",
+  "ImportingMany": "กำลังนำเข้า %1$s แพ็กเกจ",
+  "ImportingName": "กำลังนำเข้า %1$s",
+  "DownloadingName": "กำลังดาวน์โหลด %1$s"
 }

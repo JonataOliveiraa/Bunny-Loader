@@ -470,5 +470,14 @@
   "SteamNoResults": "No public packs found.",
   "SteamImported": "%1$s imported from Steam.",
   "SteamImportedNoTexts": "%1$s импортирован из Steam. Переведённые тексты из него не используются.",
-  "SteamTextOnly": "в этом пакете только переведённые тексты, а приложение не использует тексты из пакетов"
+  "SteamTextOnly": "в этом пакете только переведённые тексты, а приложение не использует тексты из пакетов",
+  "DownloadWaiting": "В очереди",
+  "DownloadingMany": "Загрузка пакетов: %1$s",
+  "DownloadsDone": "Загрузки завершены",
+  "DownloadsNeedAnswer": "Откройте приложение, чтобы завершить импорт: %1$s",
+  "CancelAll": "Отменить все",
+  "ImportDone": "Импорт завершён",
+  "ImportingMany": "Импорт пакетов: %1$s",
+  "ImportingName": "Импорт: %1$s",
+  "DownloadingName": "Загрузка: %1$s"
 }

@@ -470,5 +470,14 @@
   "SteamNoResults": "No public packs found.",
   "SteamImported": "%1$s imported from Steam.",
   "SteamImportedNoTexts": "已从 Steam 导入 %1$s。其中的翻译文本不会被使用。",
-  "SteamTextOnly": "此资源包只有翻译文本，而应用不使用资源包中的文本"
+  "SteamTextOnly": "此资源包只有翻译文本，而应用不使用资源包中的文本",
+  "DownloadWaiting": "排队中",
+  "DownloadingMany": "正在下载 %1$s 个包",
+  "DownloadsDone": "下载完成",
+  "DownloadsNeedAnswer": "打开应用以完成导入：%1$s",
+  "CancelAll": "全部取消",
+  "ImportDone": "导入完成",
+  "ImportingMany": "正在导入 %1$s 个包",
+  "ImportingName": "正在导入 %1$s",
+  "DownloadingName": "正在下载 %1$s"
 }

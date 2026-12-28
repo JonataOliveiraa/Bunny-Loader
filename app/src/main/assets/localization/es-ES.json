@@ -470,5 +470,14 @@
   "SteamNoResults": "No public packs found.",
   "SteamImported": "%1$s imported from Steam.",
   "SteamImportedNoTexts": "%1$s importado de Steam. Sus textos traducidos no se usan.",
-  "SteamTextOnly": "este paquete solo tiene textos traducidos, y la app no usa textos de paquetes"
+  "SteamTextOnly": "este paquete solo tiene textos traducidos, y la app no usa textos de paquetes",
+  "DownloadWaiting": "En cola",
+  "DownloadingMany": "Descargando %1$s paquetes",
+  "DownloadsDone": "Descargas terminadas",
+  "DownloadsNeedAnswer": "Abre la app para terminar de importar: %1$s",
+  "CancelAll": "Cancelar todo",
+  "ImportDone": "Importación terminada",
+  "ImportingMany": "Importando %1$s paquetes",
+  "ImportingName": "Importando %1$s",
+  "DownloadingName": "Descargando %1$s"
 }

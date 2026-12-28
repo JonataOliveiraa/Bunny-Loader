@@ -470,5 +470,14 @@
   "SteamNoResults": "No public packs found.",
   "SteamImported": "%1$s imported from Steam.",
   "SteamImportedNoTexts": "Đã nhập %1$s từ Steam. Văn bản dịch trong gói không được dùng.",
-  "SteamTextOnly": "gói này chỉ có văn bản dịch, và ứng dụng không dùng văn bản từ gói"
+  "SteamTextOnly": "gói này chỉ có văn bản dịch, và ứng dụng không dùng văn bản từ gói",
+  "DownloadWaiting": "Đang chờ",
+  "DownloadingMany": "Đang tải %1$s gói",
+  "DownloadsDone": "Đã tải xong",
+  "DownloadsNeedAnswer": "Mở ứng dụng để hoàn tất nhập: %1$s",
+  "CancelAll": "Hủy tất cả",
+  "ImportDone": "Đã nhập xong",
+  "ImportingMany": "Đang nhập %1$s gói",
+  "ImportingName": "Đang nhập %1$s",
+  "DownloadingName": "Đang tải %1$s"
 }
