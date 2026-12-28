@@ -1,8 +1,5 @@
 package dev.bunnyloader.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -31,25 +28,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -65,16 +54,12 @@ import dev.bunnyloader.R
 import dev.bunnyloader.game.BootLog
 import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.SaveFiles
-import dev.bunnyloader.launcher.ImportCancelled
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.LanguageNames
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.mods.ModManifest
-import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
-import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.store.RemoteCatalog
@@ -93,27 +78,21 @@ import dev.bunnyloader.ui.pixel.LocalTabVisible
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCard
-import dev.bunnyloader.ui.pixel.PixelDialog
 import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelScrollbar
 import dev.bunnyloader.ui.pixel.PixelSelect
 import dev.bunnyloader.ui.pixel.PixelTag
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.SectionTitle
-import dev.bunnyloader.ui.pixel.SelectCheckbox
 import dev.bunnyloader.ui.pixel.SwitchSprite
 import dev.bunnyloader.ui.pixel.pixelClickable
 import dev.bunnyloader.ui.pixel.pixelImage
 import dev.bunnyloader.ui.pixel.pixelPanel
-import dev.bunnyloader.ui.pixel.selectedBorder
 import dev.bunnyloader.ui.search.ExploreSort
 import dev.bunnyloader.ui.search.FilterResultLine
 import dev.bunnyloader.ui.search.PackTypeTabs
-import dev.bunnyloader.ui.search.PackageSort
-import dev.bunnyloader.ui.search.PackageStatus
 import dev.bunnyloader.ui.search.SearchField
 import dev.bunnyloader.ui.search.SortButton
-import dev.bunnyloader.ui.search.filterPackages
 import dev.bunnyloader.ui.search.rememberPackageSearchIndex
 import dev.bunnyloader.ui.search.searchPackages
 import dev.bunnyloader.ui.search.sortExplore
@@ -406,11 +385,6 @@ private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Uni
 }
 
 @Composable
-internal fun ImportDialogs(shell: Shell) {
-    shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell.pendingTitle, shell::answerSubpacks) }
-}
-
-@Composable
 private fun SteamExplore(
     shell: Shell, query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
@@ -648,260 +622,6 @@ private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
         )
         PixelButton(tr("TryAgain"), { shell.refreshRemote(force = true) },
             fontSize = Ts.Small)
-    }
-}
-
-@Composable
-fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf(PackType.MOD) }
-    val search = rememberPackageSearchIndex(shell.packages)
-    val packages = remember(shell.packages, shell.enabled, type, query, search) {
-        filterPackages(shell.packages, shell.enabled, PackageStatus.ALL, PackageSort.LOAD, type, query, index = search)
-    }
-    val counts = remember(shell.packages) { shell.packages.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
-    val manualOrder = query.isBlank()
-    // A posição vive no Shell: voltar do detalhe não reseta a lista.
-    val state = shell.packagesListState
-    var lastFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(type, query) {
-        val key = "$type|$query"
-        if (lastFilter != null && lastFilter != key) state.scrollToItem(0)
-        lastFilter = key
-    }
-    var moves by remember { mutableIntStateOf(0) }
-    var animateMoves by remember { mutableStateOf(false) }
-    var movedUid by remember { mutableStateOf<String?>(null) }
-    val animateNextMove = { uid: String -> animateMoves = true; movedUid = uid; moves++ }
-    LaunchedEffect(moves) {
-        if (moves == 0) return@LaunchedEffect
-        delay(MOVE_MS + 250L)
-        animateMoves = false
-    }
-    var asking by remember { mutableStateOf(false) }
-    var selecting by rememberSaveable { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    LaunchedEffect(shell.packages) {
-        val installed = shell.packages.map { it.uid }.toSet()
-        if (selected.any { it !in installed }) selected = selected intersect installed
-    }
-    val importing = shell.importBusy
-    val reportImport: (Result<List<ModManifest>>) -> Unit = { result ->
-        shell.importNotice = result.fold(
-            onSuccess = { installed ->
-                if (installed.size == 1) {
-                    tr("InstalledCount", installed[0].nameFor(UiLocalization.language)) to true
-                } else {
-                    tr("InstalledMany", installed.size) to true
-                }
-            },
-            onFailure = {
-                if (it is ImportCancelled) tr("ImportCancelled") to true
-                else tr("Failed", it.message) to false
-            },
-        )
-    }
-
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.size == 1) {
-            shell.importPackage(uris[0], reportImport)
-        } else if (uris.isNotEmpty()) {
-            shell.importPackages(uris) { installed, cancelled, failures ->
-                val summary = buildString {
-                    append(tr("ImportSummary", installed, failures.size, cancelled))
-                    failures.take(3).forEach { append("\n").append(it) }
-                    if (failures.size > 3) append("\n").append(tr("ImportFailedMore", failures.size - 3))
-                }
-                shell.importNotice = summary to failures.isEmpty()
-            }
-        }
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PixelText(tr("Packages"), size = Ts.Big, modifier = Modifier.weight(1f))
-            PixelText(if (selecting) tr("SelectedCount", selected.size)
-                      else tr("EnabledOfTotal", shell.enabled.size, shell.installed.size),
-                size = Ts.Body, color = Bl.TextDim)
-            PixelButton(
-                if (selecting) tr("Cancel") else tr("SelectPackages"),
-                { selecting = !selecting; if (!selecting) selected = emptySet() },
-                Modifier.padding(start = 10.dp), fontSize = Ts.Small, padX = 10.dp, padY = 6.dp,
-            )
-        }
-
-        Box(Modifier.padding(start = EdgePad, end = EdgePad, top = 10.dp)) {
-            PixelButton(
-                if (importing) tr("Importing") else tr("ImportPackage"),
-                { if (!importing) asking = true },
-                Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_folder,
-            )
-        }
-        if (confirmDelete) {
-            PixelDialog(tr("Remove"), onDismiss = { confirmDelete = false }) {
-                PixelText(tr("DeleteSelectedConfirm", selected.size), size = Ts.Body, color = Bl.TextDim)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PixelButton(tr("Cancel"), { confirmDelete = false }, Modifier.weight(1f), fontSize = Ts.Body)
-                    PixelButton(tr("Remove"), {
-                        shell.uninstallMany(selected, afterMs = 780)
-                        selected = emptySet(); selecting = false; confirmDelete = false
-                    }, Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
-                }
-            }
-        }
-        if (asking) {
-            PixelDialog(tr("ImportPackage"), onDismiss = { asking = false }) {
-                for (line in listOf(
-                    tr("ImportPackageWarning"),
-                    tr("ImportPackageFormat"),
-                    tr("ImportReplaceHint"),
-                )) {
-                    Row {
-                        PixelText("•", size = Ts.Body, color = Bl.PressedText, modifier = Modifier.padding(end = 8.dp))
-                        PixelText(line, size = Ts.Small, color = Bl.TextDim)
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PixelButton(tr("Cancel"), { asking = false }, Modifier.weight(1f), fontSize = Ts.Body)
-                    PixelButton(tr("ChooseFile"), { asking = false; picker.launch(arrayOf("*/*")) },
-                        Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
-                }
-            }
-        }
-        shell.importNotice?.let { (texto, ok) ->
-            PixelText(texto, size = Ts.Small, color = if (ok) Bl.TextDim else Bl.Bad,
-                modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 6.dp))
-        }
-        shell.packageError?.let {
-            PixelText(it, size = Ts.Small, color = Bl.Bad, modifier = Modifier.padding(horizontal = EdgePad))
-        }
-        SearchField(query, { query = it }, Modifier.padding(start = EdgePad, end = EdgePad, top = 10.dp))
-        PackTypeTabs(type, counts, { type = it }, Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
-        FilterResultLine(packages.size, query.isNotBlank(), { query = "" },
-            Modifier.padding(start = EdgePad, end = EdgePad, top = 6.dp))
-        if (selecting && selected.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = EdgePad, end = EdgePad, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PixelButton(tr("EnableSelected"), {
-                    shell.setEnabledMany(selected, true); selected = emptySet(); selecting = false
-                }, Modifier.weight(1f), fontSize = Ts.Body)
-                PixelButton(tr("DisableSelected"), {
-                    shell.setEnabledMany(selected, false); selected = emptySet(); selecting = false
-                }, Modifier.weight(1f), fontSize = Ts.Body)
-                PixelButton(tr("Remove"), { confirmDelete = true },
-                    Modifier.weight(1f), fontSize = Ts.Body)
-            }
-        }
-        PixelText(if (manualOrder) tr("ReorderHint")
-                  else tr("ClearSearchToReorder"), size = Ts.Small, color = Bl.TextDim,
-            modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
-
-        DraggablePackageList(
-            state = state,
-            uids = remember(packages) { packages.map { it.uid } },
-            enabledUids = shell.enabled,
-            reorderEnabled = manualOrder && !selecting,
-            onDrop = shell::moveModTo,
-            animateMoves = animateMoves && shell.removing.isEmpty(),
-            raisedUid = movedUid,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            empty = { EmptyMessage(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
-                           else if (shell.installed.isEmpty()) tr("PackagesEmpty")
-                           else tr("NoPackagesInThisFilter")) },
-        ) { index, modifier, preview ->
-            val e = packages[index]
-            val fill = if (preview) Bl.PressedBorder else if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
-            val dust = if (e.uid in shell.removing) rememberDust(e.uid) else null
-            Box(modifier) {
-            ModRow(e, shell.catalog, {
-                if (!preview) {
-                    if (selecting) {
-                        selected = if (e.uid in selected) selected - e.uid else selected + e.uid
-                    } else onOpen(e.uid)
-                }
-            }, (if (preview || selecting && e.uid in selected) Modifier.selectedBorder() else Modifier)
-                .then(if (dust != null) Modifier.erasedBy(dust) else Modifier),
-                fill = fill, faint = if (preview) Bl.Text else Bl.TextFaint, besideIcon = if (selecting) ({
-                SelectCheckbox(e.uid in selected)
-            }) else if (manualOrder) ({
-                val canMoveUp = index > 0 && (packages[index - 1].uid in shell.enabled) == (e.uid in shell.enabled)
-                val canMoveDown = index < packages.lastIndex && (packages[index + 1].uid in shell.enabled) == (e.uid in shell.enabled)
-                ModOrderButtons(e.manifest.nameFor(UiLocalization.language), canMoveUp, canMoveDown,
-                    { if (!preview) { animateNextMove(e.uid); shell.moveModTo(e.uid, packages[index - 1].uid) } },
-                    { if (!preview) { animateNextMove(e.uid); shell.moveModTo(e.uid, packages[index + 1].uid) } })
-            }) else null) {
-                SwitchSprite(e.uid in shell.enabled) {
-                    if (!preview) {
-                        if (state.anchoredAt(e.uid)) {
-                            state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-                        }
-                        animateNextMove(e.uid)
-                        shell.setEnabled(e.uid, e.uid !in shell.enabled)
-                    }
-                }
-            }
-            if (dust != null) DustOverlay(e.uid, dust)
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberDust(seed: String): () -> Float {
-    var progress by remember(seed) { mutableStateOf(0f) }
-    LaunchedEffect(seed) {
-        val start = withFrameMillis { it }
-        while (progress < 1f) {
-            withFrameMillis { frame ->
-                progress = ((frame - start) / 720f).coerceIn(0f, 1f)
-            }
-        }
-    }
-    return { progress }
-}
-
-/** Cuts the card open from the middle, so the scenery shows instead of a flat color. */
-private fun Modifier.erasedBy(progress: () -> Float) =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        drawRect(Color.Black, alpha = progress() * 0.92f, blendMode = BlendMode.DstOut)
-        val half = size.width / 2f * progress()
-        drawRect(Color.Black, Offset(size.width / 2f - half, 0f), Size(half * 2f, size.height), blendMode = BlendMode.Clear)
-    }
-
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String, dust: () -> Float) {
-    val particles = remember(seed) {
-        val random = kotlin.random.Random(seed.hashCode())
-        val colors = listOf(Bl.TextFaint, Bl.TextDim, Bl.PressedText, Bl.TitleFill)
-        List(140) {
-            listOf(random.nextFloat(), random.nextFloat(), random.nextFloat(), random.nextFloat())
-                .let { it to colors[random.nextInt(colors.size)] }
-        }
-    }
-    Canvas(Modifier.matchParentSize()) {
-        val progress = dust()
-        for ((values, color) in particles) {
-            val x = values[0] * size.width
-            val y = values[1] * size.height
-            val startAt = kotlin.math.abs(x - size.width / 2f) / (size.width / 2f)
-            if (progress > startAt) {
-                val dt = (progress - startAt) * 1.6f
-                val dir = if (x >= size.width / 2f) 1f else -1f
-                val px = x + dir * (20f + values[2] * 70f) * dt
-                val py = y + (-24f + values[3] * 30f) * dt + 44f * dt * dt
-                drawRect(color, Offset(px, py), Size(5f, 5f))
-            }
-        }
     }
 }
 
@@ -1244,113 +964,5 @@ private fun Field(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         PixelText(label, size = Ts.Small, color = Bl.TextFaint)
         PixelText(value, size = Ts.Body, color = Bl.Text)
-    }
-}
-
-@Composable
-internal fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAnswer: (Boolean) -> Unit) {
-    PixelDialog(tr("UpdateModQuestion"), onDismiss = { onAnswer(false) }) {
-        PixelText(tr("AlreadyInstalled", installed.nameFor(UiLocalization.language)), size = Ts.Body)
-        PixelText(tr("InstalledVersionAndFile", installed.version, file.version),
-            size = Ts.Small, color = Bl.TextDim)
-        val order = compareVersions(file.version, installed.version)
-        if (order == 0) {
-            PixelText(tr("SameVersionReinstall"), size = Ts.Small, color = Bl.TextFaint)
-        } else if (order < 0) {
-            PixelText(tr("FileOlderThanInstalled"), size = Ts.Small, color = Bl.Bad)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton(tr("Cancel"), { onAnswer(false) }, Modifier.weight(1f), fontSize = Ts.Body)
-            PixelButton(tr("Update"), { onAnswer(true) }, Modifier.weight(1f), fill = Bl.TitleFill,
-                fontSize = Ts.Body)
-        }
-    }
-}
-
-@Composable
-private fun SubpackDialog(
-    staged: ModRepository.StagedPackage,
-    title: String?,
-    onAnswer: (Set<String>?) -> Unit,
-) {
-    // Reimportar mantém a escolha: instalado vem marcado; primeira vez, todos os válidos.
-    var selected by remember(staged) {
-        mutableStateOf(
-            staged.choices.filter { it.error == null && it.installed }
-                .map { it.relPath }.toSet()
-                .ifEmpty {
-                    staged.choices.filter { it.error == null }.map { it.relPath }.toSet()
-                },
-        )
-    }
-    PixelDialog(tr("SubpacksTitle"), onDismiss = { onAnswer(null) }) {
-        title?.let { PixelText(it, size = Ts.Body) }
-        PixelText(tr("SubpacksHint"), size = Ts.Small, color = Bl.TextDim)
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (choice in staged.choices) {
-                val valid = choice.error == null
-                val checked = choice.relPath in selected
-                Row(
-                    Modifier.fillMaxWidth()
-                        .pixelPanel(
-                            fill = if (checked) Bl.EnabledPanel else Bl.DisabledPanel,
-                            raised = false,
-                        )
-                        .then(
-                            if (valid) {
-                                Modifier.pixelClickable {
-                                    selected = if (checked) {
-                                        selected - choice.relPath
-                                    } else {
-                                        selected + choice.relPath
-                                    }
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PixelText(
-                        if (checked) "[x]" else "[ ]",
-                        size = Ts.Body,
-                        color = if (valid) Bl.PressedText else Bl.TextFaint,
-                        modifier = Modifier.padding(end = 10.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        PixelText(
-                            choice.name,
-                            size = Ts.Body,
-                            color = if (valid) Bl.Text else Bl.TextFaint,
-                        )
-                        PixelText(
-                            listOf(choice.author, choice.version)
-                                .filter { it.isNotBlank() }.joinToString(" · ") +
-                                if (choice.installed) " · " + tr("SubpackInstalled") else "",
-                            size = Ts.Small,
-                            color = Bl.TextFaint,
-                        )
-                        choice.error?.let {
-                            PixelText(it, size = Ts.Small, color = Bl.Bad)
-                        }
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton(tr("Cancel"), { onAnswer(null) }, Modifier.weight(1f), fontSize = Ts.Body)
-            PixelButton(
-                tr("InstallSelected"),
-                { if (selected.isNotEmpty()) onAnswer(selected) },
-                Modifier.weight(1f),
-                fill = Bl.TitleFill,
-                fontSize = Ts.Body,
-            )
-        }
     }
 }

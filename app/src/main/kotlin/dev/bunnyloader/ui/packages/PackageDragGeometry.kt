@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.packages
 
 internal data class PackageDragSlot(val index: Int, val top: Int, val height: Int)
 

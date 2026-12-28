@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.imports
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.launcher.Shell
@@ -124,7 +125,7 @@ private fun ImportMiniCard(shell: Shell, progress: Float) {
 }
 
 @Composable
-private fun ImportBar(progress: Float, height: androidx.compose.ui.unit.Dp) {
+private fun ImportBar(progress: Float, height: Dp) {
     Box(Modifier.fillMaxWidth().height(height).pixelPanel(Bl.FrameFill, raised = false)) {
         Box(
             Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(height).padding(3.dp)

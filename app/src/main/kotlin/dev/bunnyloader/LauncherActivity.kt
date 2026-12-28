@@ -68,17 +68,17 @@ import dev.bunnyloader.ui.AppSplash
 import dev.bunnyloader.ui.ConfigTab
 import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.GameBlockedDialog
-import dev.bunnyloader.ui.ImportDialogs
-import dev.bunnyloader.ui.ImportOverlay
 import dev.bunnyloader.ui.InicioTab
 import dev.bunnyloader.ui.LanguageConfirmDialog
 import dev.bunnyloader.ui.ModUpdatesDialog
-import dev.bunnyloader.ui.PacotesTab
 import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.components.LocalRemoteFiles
 import dev.bunnyloader.ui.components.LocalRemoteMedia
+import dev.bunnyloader.ui.imports.ImportDialogs
+import dev.bunnyloader.ui.imports.ImportOverlay
 import dev.bunnyloader.ui.modpage.ModBackdrop
 import dev.bunnyloader.ui.modpage.ModDetail
+import dev.bunnyloader.ui.packages.PackagesTab
 import dev.bunnyloader.ui.pixel.LocalTabVisible
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelCorner
@@ -270,7 +270,7 @@ private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String)
                 when (tab) {
                     Tab.INICIO -> InicioTab(shell, onOpen)
                     Tab.EXPLORAR -> ExplorarTab(shell, onOpen)
-                    Tab.PACOTES -> PacotesTab(shell, onOpen)
+                    Tab.PACOTES -> PackagesTab(shell, onOpen)
                     Tab.CONFIG -> ConfigTab(shell)
                 }
             }

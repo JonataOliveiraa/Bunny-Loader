@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.packages
 
 import android.os.Build
 import android.os.VibrationEffect
@@ -7,7 +7,6 @@ import android.os.VibratorManager
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -20,13 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,100 +44,6 @@ import dev.bunnyloader.ui.theme.EdgePad
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.launch
-
-internal const val MOVE_MS = 420
-private const val LIST_HEAD = 1
-private const val HEAD_KEY = "list-head"
-private val LazyListItemInfo.uidIndex get() = index - LIST_HEAD
-
-internal fun LazyListState.anchoredAt(uid: String): Boolean =
-    layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex }?.key == uid
-
-// the list may have scrolled past the group, so the dropped card can be off screen
-private suspend fun LazyListState.reveal(index: Int) {
-    withFrameNanos { }
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-    val bottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
-    when {
-        item == null -> animateScrollToItem(index)
-        item.offset < 0 -> animateScrollBy(item.offset.toFloat())
-        item.offset + item.size > bottom -> animateScrollBy((item.offset + item.size - bottom).toFloat())
-    }
-}
-
-@Suppress("DEPRECATION")
-private fun vibrateDragStart(vibrator: Vibrator?) {
-    if (vibrator?.hasVibrator() != true) return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        vibrator.vibrate(VibrationEffect.createOneShot(40L, VibrationEffect.DEFAULT_AMPLITUDE))
-    } else {
-        vibrator.vibrate(40L)
-    }
-}
-
-private data class PackageDrag(
-    val uid: String, val from: Int, val height: Int,
-    val top: Float, val to: Int, val uids: List<String>,
-    val enabledUids: Set<String>, val allowedIndices: Set<Int>,
-    val highest: Float = top, val lowest: Float = top,
-)
-
-private class PackageDragState(private val list: LazyListState) {
-    var current by mutableStateOf<PackageDrag?>(null)
-        private set
-
-    fun start(y: Float, uids: List<String>, enabledUids: Set<String>): Boolean {
-        val info = list.layoutInfo
-        val contentY = y + info.viewportStartOffset
-        val item = info.visibleItemsInfo.firstOrNull { contentY >= it.offset && contentY < it.offset + it.size }
-            ?: return false
-        val uid = item.key as? String ?: return false
-        if (uids.getOrNull(item.uidIndex) != uid) return false
-        val allowed = uids.indices.filter { (uids[it] in enabledUids) == (uid in enabledUids) }.toSet()
-        current = PackageDrag(uid, item.uidIndex, item.size, (item.offset - info.viewportStartOffset).toFloat(),
-            item.uidIndex, uids, enabledUids, allowed)
-        return true
-    }
-
-    fun move(delta: Float) {
-        current = current?.let {
-            val top = it.top + delta
-            it.copy(top = top, highest = minOf(it.highest, top), lowest = maxOf(it.lowest, top))
-        }
-        updateTarget()
-    }
-
-    fun updateTarget() {
-        val drag = current ?: return
-        val info = list.layoutInfo
-        val slots = info.visibleItemsInfo.filter { it.uidIndex >= 0 }
-            .map { PackageDragSlot(it.uidIndex, it.offset - info.viewportStartOffset, it.size) }
-        if (slots.none { it.index in drag.allowedIndices }) return
-        current = drag.copy(to = packageDropIndex(drag.from, drag.top + drag.height / 2f, slots, drag.allowedIndices))
-    }
-
-    fun scrollPull(edge: Float, slop: Float): Float {
-        val drag = current ?: return 0f
-        val info = list.layoutInfo
-        val pull = packageEdgePull(
-            drag.top, drag.height.toFloat(), info.beforeContentPadding.toFloat(),
-            (info.viewportEndOffset - info.viewportStartOffset - info.afterContentPadding).toFloat(), edge)
-        // a card picked up beside the edge waits until it is dragged that way
-        return when {
-            pull < 0f && drag.top < drag.lowest - slop && list.canScrollBackward -> pull
-            pull > 0f && drag.top > drag.highest + slop && list.canScrollForward -> pull
-            else -> 0f
-        }
-    }
-
-    fun finish(): Pair<String, String>? {
-        val drag = current
-        current = null
-        return drag?.takeIf { it.highest != it.lowest }?.let { it.uid to it.uids[it.to] }
-    }
-
-    fun cancel() { current = null }
-}
 
 @Composable
 internal fun DraggablePackageList(
@@ -239,5 +142,17 @@ internal fun DraggablePackageList(
                 }
             }
         }
+    }
+}
+
+private const val HEAD_KEY = "list-head"
+
+@Suppress("DEPRECATION")
+private fun vibrateDragStart(vibrator: Vibrator?) {
+    if (vibrator?.hasVibrator() != true) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        vibrator.vibrate(VibrationEffect.createOneShot(40L, VibrationEffect.DEFAULT_AMPLITUDE))
+    } else {
+        vibrator.vibrate(40L)
     }
 }

@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.packages
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
