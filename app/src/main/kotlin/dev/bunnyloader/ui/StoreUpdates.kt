@@ -6,13 +6,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -59,8 +56,8 @@ fun ModUpdatesDialog(shell: Shell) {
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val pending = notices.filter { !shell.isUpdated(it) && it.uid !in shell.downloads }
-    val busy = notices.any { it.uid in shell.downloads }
+    val pending = notices.filter { !shell.isUpdated(it) && !shell.download(it.uid).running }
+    val busy = notices.any { shell.download(it.uid).running }
     val allDone = notices.all(shell::isUpdated)
     Dialog(onDismissRequest = shell::dismissUpdateNotices) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = 600.dp).pixelPanel(corner = PixelCorner.LARGE)
@@ -95,35 +92,25 @@ private fun UpdateNoticeRow(entry: Catalog.Entry, shell: Shell) {
     Column(Modifier.fillMaxWidth().pixelPanel(fill = if (done) Bl.EnabledPanel else Bl.Select, raised = false)
         .padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PixelText(entry.manifest.nameFor(UiLocalization.language), size = Ts.Item)
-        val progress = shell.downloads[entry.uid]
+        val download = shell.download(entry.uid)
         when {
             done -> Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelTag(tr("Updated"), Bl.Good)
                 PixelText("v${entry.manifest.version}", size = Ts.Small, color = Bl.TextDim)
             }
-            progress != null -> {
+            download.running -> {
                 PixelText(tr("VersionChange", shell.installedVersion(entry.uid), entry.manifest.version),
                     size = Ts.Small, color = Bl.TextDim)
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f).height(18.dp).pixelPanel(Bl.FrameFill, raised = false)) {
-                        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(18.dp).padding(3.dp)
-                            .background(Bl.Good))
-                    }
-                    PixelText(if (progress >= 1f) tr("Installing") else "${(progress * 100).toInt()}%",
-                        size = Ts.Small)
-                }
+                DownloadSlot(entry.uid, shell, size = Ts.Body) {}
             }
             else -> {
                 PixelText(tr("InstalledAndNewVersion", shell.installedVersion(entry.uid), entry.manifest.version),
                     size = Ts.Small, color = Bl.TextDim)
-                PixelButton(if (entry.uid in shell.downloadErrors) tr("TryAgain") else tr("Update"),
-                    { shell.installRemote(entry) }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
+                PixelButton(tr(if (download is PackageDownload.Finished && !download.ok) "TryAgain" else "Update"),
+                    { shell.downloadPackage(entry) }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
             }
         }
-        if (!done && progress == null) shell.downloadErrors[entry.uid]?.let {
-            PixelText(tr("Failed", it), size = Ts.Small, color = Bl.Bad)
-        }
+        if (!done) DownloadResult(entry.uid, shell, onlyFailure = true)
     }
 }

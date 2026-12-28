@@ -414,16 +414,15 @@ private fun Header(
         }
 
         Spacer(Modifier.height(12.dp))
-        val online = shell.remote.firstOrNull { it.uid == entry.uid }
-        val progress = shell.downloads[entry.uid]
         val update = shell.updateFor(entry.uid)
         if (!installed) {
-            PixelButton(
-                if (progress != null) tr("DownloadingPercent", (progress * 100).toInt()) else tr("DownloadMod"),
-                { if (progress == null) { if (online != null) shell.installRemote(online) else shell.install(entry) } },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_start,
-                fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed,
-            )
+            DownloadSlot(entry.uid, shell) {
+                PixelButton(
+                    tr("DownloadMod"), { shell.downloadPackage(entry) },
+                    Modifier.fillMaxWidth(), icon = R.drawable.ic_start,
+                    fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed,
+                )
+            }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
@@ -443,14 +442,14 @@ private fun Header(
                     fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed)
             }
             if (update != null) {
-                PixelButton(
-                    if (progress != null) tr("DownloadingPercent", (progress * 100).toInt())
-                    else tr("UpdateToVersion", update.manifest.version),
-                    { if (progress == null) shell.installRemote(update) },
-                    Modifier.fillMaxWidth().padding(top = 8.dp), icon = R.drawable.ic_start,
-                    fontSize = Ts.Body,
-                    fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed,
-                )
+                DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Body) {
+                    PixelButton(
+                        tr("UpdateToVersion", update.manifest.version), { shell.downloadPackage(update) },
+                        Modifier.fillMaxWidth().padding(top = 8.dp), icon = R.drawable.ic_start,
+                        fontSize = Ts.Body,
+                        fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed,
+                    )
+                }
             }
             PixelButton(tr("ExportBl"), {
                 exporter.launch("${m.id.replace(Regex("[^A-Za-z0-9._-]"), "_")}.bl")
@@ -462,10 +461,7 @@ private fun Header(
                     modifier = Modifier.padding(top = 6.dp))
             }
         }
-        shell.downloadErrors[entry.uid]?.let {
-            PixelText(tr("Failed", it), size = Ts.Small, color = Bl.Bad,
-                modifier = Modifier.padding(top = 6.dp))
-        }
+        DownloadResult(entry.uid, shell, onlyFailure = true)
 
         val links = m.links.filter { it.title.isNotBlank() && isWebUrl(it.url) }
         if (links.isNotEmpty()) {

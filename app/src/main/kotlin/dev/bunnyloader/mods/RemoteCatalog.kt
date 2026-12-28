@@ -158,7 +158,7 @@ class RemoteCatalog(private val context: Context, private val catalog: Catalog) 
                         }
                         digest.update(buffer, 0, n)
                         out.write(buffer, 0, n)
-                        if (expected > 0) onProgress(total.toFloat() / expected)
+                        onProgress(if (expected > 0) total.toFloat() / expected else 0f) // also the cancel check
                     }
                 }
             }

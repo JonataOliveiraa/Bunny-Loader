@@ -7,6 +7,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
+import dev.bunnyloader.DownloadNotice
+import dev.bunnyloader.ImportNotice
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.CatalogProgress
 import dev.bunnyloader.mods.CatalogSnapshot
@@ -14,14 +16,15 @@ import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModOrder
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.RemoteCatalog
+import dev.bunnyloader.mods.RemoteMod
 import dev.bunnyloader.mods.SteamTextOnlyException
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.networkMessage
 import dev.bunnyloader.mods.uidsWithTexts
 import dev.bunnyloader.mods.UpdateNotice
 import dev.bunnyloader.mods.dueModUpdates
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
@@ -34,7 +37,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-class Shell(context: Context) {
+class Shell private constructor(context: Context) {
     val catalog = Catalog(context)
 
     // Lista vive no Shell: desmontar a aba não pode resetar o scroll ao voltar.
@@ -144,7 +147,7 @@ class Shell(context: Context) {
         scope.launch {
             try {
                 val (result, outputPath) = installLock.withLock {
-                    require(!install || (pendingUpdate == null && importProgress == null)) {
+                    require(!install || !importBusy) {
                         tr("WaitForImport")
                     }
                     withContext(Dispatchers.IO) {
@@ -206,7 +209,6 @@ class Shell(context: Context) {
     private val remoteCatalog = RemoteCatalog(context, catalog)
     private val scope = MainScope()
     private val installLock = Mutex()
-    private val downloadSlots = Semaphore(3)
     private val fileSlots = Semaphore(2)
     private val filesInFlight = mutableSetOf<String>()
     private val filesLoaded = mutableSetOf<String>()
@@ -234,10 +236,22 @@ class Shell(context: Context) {
     private var remoteFetchedAt = 0L
     private var remoteCacheLoaded = false
 
-    var downloads by mutableStateOf(emptyMap<String, Float>())
+    /** Something running has a notification to show. */
+    var noticing by mutableStateOf(false)
         private set
-    var downloadErrors by mutableStateOf(emptyMap<String, String>())
-        private set
+    private val downloadBatch: WorkBatch = WorkBatch { batch ->
+        DownloadNotice.show(sourceContext, batch) { packageDownloads.cancelAll() }
+        refreshNoticing()
+    }
+    private val packageDownloads: PackageDownloads = PackageDownloads(scope, downloadBatch)
+    private val importBatch: WorkBatch = WorkBatch { batch ->
+        ImportNotice.show(sourceContext, batch)
+        refreshNoticing()
+    }
+
+    private fun refreshNoticing() {
+        noticing = downloadBatch.active.isNotEmpty() || importBatch.active.isNotEmpty()
+    }
 
     init {
         scope.launch {
@@ -245,6 +259,13 @@ class Shell(context: Context) {
                 entries = installLock.withLock {
                     withContext(Dispatchers.IO) {
                         repo.clearStaging()
+                        // picked files of an import that was cut short
+                        for (kept in sourceContext.contentResolver.persistedUriPermissions) {
+                            if (!android.provider.DocumentsContract.isTreeUri(kept.uri)) keepAccess(kept.uri, false)
+                        }
+                        for (left in listOf("steam", "download")) {
+                            java.io.File(sourceContext.cacheDir, left).deleteRecursively()
+                        }
                         catalog.seedOnFirstRun()
                         catalog.refreshInstalledOnUpdate()
                         catalog.seedBench()
@@ -260,7 +281,27 @@ class Shell(context: Context) {
         }
     }
 
-    fun close() = scope.cancel()
+    private var screens = 0
+
+    /** With something still running it waits for the next screen, see [obtain]. */
+    fun close() {
+        if (--screens > 0) return
+        steamOpen = null
+        if (packageDownloads.busy || importBusy || questions.isNotEmpty()) return
+        scope.cancel()
+        shared = null
+    }
+
+    companion object {
+        // one per process: Android may open a second launcher screen, and it has to see the same downloads
+        private var shared: Shell? = null
+
+        fun obtain(context: Context): Shell {
+            val shell = shared?.also(Shell::rescan) ?: Shell(context).also { shared = it }
+            shell.screens++
+            return shell
+        }
+    }
 
     private val mergedCatalog = derivedStateOf {
         val builtIn = entries.map { it.uid }.toSet()
@@ -302,7 +343,7 @@ class Shell(context: Context) {
     }
 
     fun updateAllNotices() {
-        updateNotices.forEach { entry -> updateFor(entry.uid)?.let(::installRemote) }
+        updateNotices.forEach { entry -> updateFor(entry.uid)?.let(::downloadPackage) }
     }
 
     private fun offerUpdateNotices(available: List<Catalog.Entry>) {
@@ -353,40 +394,91 @@ class Shell(context: Context) {
         popularUids = snapshot.popular
     }
 
-    fun installRemote(entry: Catalog.Entry) {
-        val mod = entry.remote ?: return
-        if (mod.uid in downloads) return
-        downloads = downloads + (mod.uid to 0f)
-        downloadErrors = downloadErrors - mod.uid
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    downloadSlots.withPermit {
-                        var shown = -1
-                        val file = remoteCatalog.download(mod) { p ->
-                            val pct = (p * 100).toInt()
-                            if (pct != shown) {
-                                shown = pct
-                                scope.launch {
-                                    if (mod.uid in downloads) downloads = downloads + (mod.uid to p)
-                                }
-                            }
-                        }
-                        try {
-                            installLock.withLock { repo.import(file).getOrThrow() }
-                        } finally {
-                            file.delete()
-                        }
-                    }
+    internal fun download(id: String): PackageDownload? = packageDownloads[id]
+
+    fun cancelDownload(id: String) = packageDownloads.cancel(id)
+
+    /** From the online catalog, or the copy inside the app when it isn't there. */
+    fun downloadPackage(entry: Catalog.Entry) {
+        val mod = entry.remote ?: remote.firstOrNull { it.uid == entry.uid }?.remote
+        packageDownloads.start(if (mod != null) CatalogPackage(entry, mod) else BundledPackage(entry))
+    }
+
+    internal fun downloadSteam(item: dev.bunnyloader.mods.SteamWorkshop.Listing) =
+        packageDownloads.start(SteamPackage(item.id, item.title, item.fileSize))
+
+    private inner class CatalogPackage(entry: Catalog.Entry, private val mod: RemoteMod) : PackageSource {
+        override val id = mod.uid
+        override val size = mod.download.size
+        override val title = entry.manifest.nameFor(UiLocalization.language)
+        private var file: java.io.File? = null
+
+        override fun fetch(onProgress: (Float) -> Unit) { file = remoteCatalog.download(mod, onProgress) }
+
+        override suspend fun install(onAsk: () -> Unit): String {
+            val manifest = installLock.withLock {
+                withContext(Dispatchers.IO) { repo.import(checkNotNull(file)).getOrThrow() }
+            }
+            discard()
+            // before the rescan, or the button would show again for a moment
+            installed = installed + manifest.uid
+            installedVersions = installedVersions + (manifest.uid to manifest.version)
+            rescan()
+            return tr("InstalledCount", title)
+        }
+
+        override fun discard() { file?.delete() }
+    }
+
+    private inner class BundledPackage(private val entry: Catalog.Entry) : PackageSource {
+        override val id = entry.uid
+        override val size = entry.sizeBytes
+        override val title = entry.manifest.nameFor(UiLocalization.language)
+
+        override fun fetch(onProgress: (Float) -> Unit) = Unit // already in the app
+
+        override suspend fun install(onAsk: () -> Unit): String {
+            installLock.withLock { withContext(Dispatchers.IO) { catalog.install(entry) } }
+            installed = installed + entry.uid
+            rescan()
+            return tr("InstalledCount", title)
+        }
+
+        override fun discard() = Unit
+    }
+
+    private inner class SteamPackage(
+        override val id: String, override val title: String, override val size: Long,
+    ) : PackageSource {
+        private val zip = java.io.File(sourceContext.cacheDir, "steam/$id.zip")
+        private var picture: ByteArray? = null
+
+        override fun fetch(onProgress: (Float) -> Unit) {
+            val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
+            try {
+                dev.bunnyloader.mods.SteamWorkshop.download(item, zip, onProgress)
+            } catch (e: SteamTextOnlyException) {
+                throw Exception(tr("SteamTextOnly"), e)
+            }
+            // Preview vira icon.png se faltar; falhar aqui não derruba a importação.
+            picture = dev.bunnyloader.mods.SteamWorkshop.downloadPreview(item.previewUrl)
+        }
+
+        override suspend fun install(onAsk: () -> Unit): String? {
+            val staged = installLock.withLock {
+                withContext(Dispatchers.IO) {
+                    repo.stage(zip, steamId = id, resourcePackOnly = true, steamPreview = picture)
                 }
             }
-            result.onSuccess { installedVersions = installedVersions + (it.uid to it.version) }
-            downloads = downloads - mod.uid
-            result.onFailure {
-                downloadErrors = downloadErrors + (mod.uid to networkMessage(it))
-            }
-            rescan()
+            discard()
+            val withTexts = staged.getOrThrow().uidsWithTexts()
+            val result = CompletableDeferred<Result<List<ModManifest>>>()
+            if (handleStaged(staged, title) { result.complete(it) }) onAsk()
+            val manifests = result.await().getOrElse { if (it is ImportCancelled) return null else throw it }
+            return tr(if (manifests.any { it.uid in withTexts }) "SteamImportedNoTexts" else "SteamImported", title)
         }
+
+        override fun discard() { zip.delete() }
     }
 
     fun requestRemoteFiles(uid: String, rels: List<String>) = fetchRemoteFiles(uid, rels) {}
@@ -436,35 +528,6 @@ class Shell(context: Context) {
         }
     }
 
-    fun install(entry: Catalog.Entry) {
-        if (entry.uid in downloads) return
-        downloads = downloads + (entry.uid to 0f)
-        downloadErrors = downloadErrors - entry.uid
-        scope.launch {
-            var shown = -1
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    installLock.withLock {
-                        catalog.install(entry) { p ->
-                            val pct = (p * 100).toInt()
-                            if (pct != shown) {
-                                shown = pct
-                                scope.launch {
-                                    if (entry.uid in downloads) downloads = downloads + (entry.uid to p)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            downloads = downloads - entry.uid
-            result.onFailure {
-                downloadErrors = downloadErrors + (entry.uid to (it.message ?: tr("PackagesChangeFailed")))
-            }
-            rescan()
-        }
-    }
-
     var importProgress by mutableStateOf<Float?>(null)
         private set
     // here, not in PacotesTab: survives a tab switch while the card is minimized
@@ -475,45 +538,121 @@ class Shell(context: Context) {
     var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
         private set
     var importMinimized by mutableStateOf(false)
-    // only while downloading; installing can't stop halfway
-    var importCancel by mutableStateOf<(() -> Unit)?>(null)
+
+    // all picked files, questions included. Steam downloads run beside it
+    var importBusy by mutableStateOf(false)
         private set
-    private var steamJob: Job? = null
 
     // Sem isso o card reseta entre arquivos da cadeia.
-    var importChainActive = false
-
     fun resetImportCard() {
-        if (importChainActive) return
+        if (importBusy) return
         importMinimized = false
         importTitle = null
         importIcon = null
     }
 
-    var pendingUpdate by mutableStateOf<ModRepository.StagedPackage?>(null)
-        private set
-    var pendingSubpacks by mutableStateOf<ModRepository.StagedPackage?>(null)
-        private set
-    private var pendingResult: ((Result<List<ModManifest>>) -> Unit)? = null
+    /** One at a time on screen; [title] only for those that came from Steam. */
+    private class Question(
+        val pkg: ModRepository.StagedPackage,
+        val title: String?,
+        val onResult: (Result<List<ModManifest>>) -> Unit,
+    )
 
-    val importBusy: Boolean
-        get() = importProgress != null || pendingUpdate != null || pendingSubpacks != null
+    private var questions by mutableStateOf(emptyList<Question>())
+    val asking: Boolean get() = questions.isNotEmpty()
+    val pendingUpdate: ModRepository.StagedPackage?
+        get() = questions.firstOrNull()?.pkg?.takeIf { it.choices.isEmpty() }
+    val pendingSubpacks: ModRepository.StagedPackage?
+        get() = questions.firstOrNull()?.pkg?.takeIf { it.choices.isNotEmpty() }
+    val pendingTitle: String? get() = questions.firstOrNull()?.title
 
-    fun importPackage(uri: Uri, onResult: (Result<List<ModManifest>>) -> Unit) {
+    private class PickedFile(val uri: Uri, val name: String, val size: Long) {
+        val id = java.util.UUID.randomUUID().toString()
+    }
+
+    fun importPackage(uri: Uri, onResult: (Result<List<ModManifest>>) -> Unit) =
+        importFiles(listOf(uri)) { onResult(it.single().second) }
+
+    fun importPackages(uris: List<Uri>, onDone: (Int, Int, List<String>) -> Unit) = importFiles(uris) { results ->
+        val failed = results.mapNotNull { (name, result) ->
+            result.exceptionOrNull()?.takeIf { it !is ImportCancelled }?.let {
+                listOfNotNull(name, it.message?.takeIf(String::isNotBlank)).joinToString(": ")
+            }
+        }
+        onDone(results.count { it.second.isSuccess }, results.count { it.second.exceptionOrNull() is ImportCancelled }, failed)
+    }
+
+    /** Read one at a time, also with the app in the background. [onDone] gets each file's name and result. */
+    private fun importFiles(uris: List<Uri>, onDone: (List<Pair<String, Result<List<ModManifest>>>>) -> Unit) {
         if (importBusy) {
-            onResult(Result.failure(IllegalStateException(tr("ImportBusy"))))
+            onDone(uris.map { displayName(sourceContext, it) to Result.failure(IllegalStateException(tr("ImportBusy"))) })
             return
         }
-        importTitle = displayName(sourceContext, uri)
-        importIcon = null
+        importBusy = true
         importProgress = 0f
         scope.launch {
-            val staged = installLock.withLock {
-                withContext(Dispatchers.IO) {
-                    repo.stage(uri, progressReporter())
+            val results = try {
+                val files = withContext(Dispatchers.IO) {
+                    uris.take(MAX_KEPT_FILES).forEach { keepAccess(it, true) }
+                    uris.map { PickedFile(it, displayName(sourceContext, it), repo.sizeOf(it)) }
                 }
+                for (file in files) noteImport(file, WorkBatch.State.WAITING)
+                // a question doesn't hold the other files
+                files.map { it to importFile(it) }.also { importProgress = null }
+                    .map { (file, answer) -> file.name to answer.await() }
+            } finally {
+                importProgress = null
+                importBusy = false
             }
-            handleStaged(staged, onResult)
+            resetImportCard()
+            onDone(results)
+        }
+    }
+
+    private suspend fun importFile(file: PickedFile): CompletableDeferred<Result<List<ModManifest>>> {
+        importTitle = file.name
+        importIcon = null
+        importProgress = 0f
+        noteImport(file, WorkBatch.State.IMPORTING)
+        val staged = installLock.withLock {
+            withContext(Dispatchers.IO) {
+                repo.stage(file.uri, progressReporter { p ->
+                    importProgress = p
+                    noteImport(file, WorkBatch.State.IMPORTING, p)
+                }).also { keepAccess(file.uri, false) }
+            }
+        }
+        val answer = CompletableDeferred<Result<List<ModManifest>>>()
+        val asks = handleStaged(staged, null) { result ->
+            noteResult(file, result)
+            answer.complete(result)
+        }
+        if (asks) noteImport(file, WorkBatch.State.ASKING)
+        else answer.await() // the next one may be an update of this one
+        return answer
+    }
+
+    private fun noteResult(file: PickedFile, result: Result<List<ModManifest>>) {
+        result.onSuccess {
+            val title = it.singleOrNull()?.nameFor(UiLocalization.language)
+            noteImport(file, WorkBatch.State.INSTALLED,
+                message = if (title != null) tr("InstalledCount", title) else tr("InstalledMany", it.size))
+        }.onFailure {
+            if (it is ImportCancelled) importBatch.remove(file.id)
+            else noteImport(file, WorkBatch.State.FAILED, message = tr("Failed", it.message))
+        }
+    }
+
+    private fun noteImport(file: PickedFile, state: WorkBatch.State, progress: Float = 0f, message: String = "") {
+        if (WorkBatch.worthNotice(file.size)) importBatch.update(file.id, file.name, state, progress, message)
+    }
+
+    // the picker's own permission ends with the screen
+    private fun keepAccess(uri: Uri, keep: Boolean) {
+        val read = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        runCatching {
+            if (keep) sourceContext.contentResolver.takePersistableUriPermission(uri, read)
+            else sourceContext.contentResolver.releasePersistableUriPermission(uri, read)
         }
     }
 
@@ -525,8 +664,6 @@ class Shell(context: Context) {
     var steamError by mutableStateOf<String?>(null)
         private set
     var steamEnd by mutableStateOf(false)
-        private set
-    var steamMessage by mutableStateOf<String?>(null)
         private set
     var steamTotal by mutableStateOf<Int?>(null)
         private set
@@ -603,7 +740,6 @@ class Shell(context: Context) {
         synchronized(steamPreviewCache) { steamPreviewCache[item.id] }
 
     internal fun openSteam(item: dev.bunnyloader.mods.SteamWorkshop.Listing) {
-        steamMessage = null
         steamOpen = item
     }
 
@@ -646,167 +782,53 @@ class Shell(context: Context) {
         return bitmap
     }
 
-    internal fun importSteamListing(item: dev.bunnyloader.mods.SteamWorkshop.Listing) {
-        if (importBusy) return
-        steamMessage = null
-        importTitle = item.title
-        importIcon = null
-        importSteam(item.id) { result, unusedTexts ->
-            steamMessage = result.fold(
-                onSuccess = { tr(if (unusedTexts) "SteamImportedNoTexts" else "SteamImported", item.title) },
-                onFailure = { if (it is ImportCancelled) null else tr("Failed", it.message) },
-            )
-        }
-    }
-
-    private fun importSteam(id: String, onResult: (Result<List<ModManifest>>, Boolean) -> Unit) {
-        if (importBusy) return
-        importProgress = 0f
-        val previous = steamJob
-        val job = scope.launch {
-            // a cancelled one may still be cleaning the same files
-            previous?.join()
-            val progress = progressReporter()
-            val zip = java.io.File(sourceContext.cacheDir, "steam/$id.zip")
-            // Download fora do installLock; só o stage (.import compartilhada) entra na fila.
-            val downloaded = try {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
-                        dev.bunnyloader.mods.SteamWorkshop.download(item, zip) { p ->
-                            ensureActive()
-                            progress(p * 0.8f)
-                        }
-                        // Preview vira icon.png se faltar; falhar aqui não derruba a importação.
-                        val preview = dev.bunnyloader.mods.SteamWorkshop
-                            .downloadPreview(item.previewUrl)
-                        Triple(id, zip, preview)
-                    }.recoverCatching {
-                        throw Exception(
-                            if (it is SteamTextOnlyException) tr("SteamTextOnly") else networkMessage(it), it,
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                zip.delete()
-                throw e
-            }
-            importCancel = null
-            val staged = downloaded.mapCatching { (id, zip, preview) ->
-                try {
-                    installLock.withLock {
-                        withContext(Dispatchers.IO) {
-                            repo.stage(
-                                zip,
-                                onProgress = { p -> progress(0.8f + p * 0.15f) },
-                                steamId = id,
-                                resourcePackOnly = true,
-                                steamPreview = preview,
-                            ).getOrThrow()
-                        }
-                    }
-                } finally {
-                    zip.delete()
-                }
-            }
-            val withTexts = staged.getOrNull()?.uidsWithTexts().orEmpty()
-            handleStaged(staged) { result ->
-                onResult(result, result.getOrNull().orEmpty().any { it.uid in withTexts })
-            }
-        }
-        steamJob = job
-        importCancel = {
-            importCancel = null
-            job.cancel()
-            importProgress = null
-            onResult(Result.failure(ImportCancelled()), false)
-        }
-    }
-
-    private fun progressReporter(): (Float) -> Unit {
+    private fun progressReporter(show: (Float) -> Unit): (Float) -> Unit {
         var shown = -1
         return { p ->
             val pct = (p * 100).toInt()
             if (pct != shown) {
                 shown = pct
-                scope.launch { if (importProgress != null) importProgress = p }
+                scope.launch { show(p) }
             }
         }
     }
 
+    /** True when the user has to answer something first. */
     private fun handleStaged(
         staged: Result<ModRepository.StagedPackage>,
+        title: String?,
         onResult: (Result<List<ModManifest>>) -> Unit,
-    ) {
-        staged.fold(
-            onSuccess = { pkg ->
-                when {
-                    pkg.choices.isNotEmpty() -> {
-                        importMinimized = false
-                        importProgress = null
-                        pendingResult = onResult
-                        pendingSubpacks = pkg
-                    }
-                    pkg.installed != null -> {
-                        importMinimized = false
-                        importProgress = null
-                        pendingResult = onResult
-                        pendingUpdate = pkg
-                    }
-                    else -> finishImport(pkg, onResult)
-                }
-            },
-            onFailure = {
-                importProgress = null
-                onResult(Result.failure(it))
-            },
-        )
-    }
-
-    fun importPackages(uris: List<Uri>, onDone: (Int, Int, List<String>) -> Unit) {
-        if (uris.isEmpty()) {
-            onDone(0, 0, emptyList())
-            return
+    ): Boolean {
+        val pkg = staged.getOrElse {
+            onResult(Result.failure(it))
+            return false
         }
-        importChainActive = true
-        var installed = 0
-        var cancelled = 0
-        val failures = mutableListOf<String>()
-        fun next(index: Int) {
-            if (index >= uris.size) {
-                importChainActive = false
-                resetImportCard()
-                onDone(installed, cancelled, failures)
-                return
-            }
-            importPackage(uris[index]) { result ->
-                result.fold(
-                    onSuccess = { installed++ },
-                    onFailure = {
-                        if (it is ImportCancelled) cancelled++
-                        else failures += listOfNotNull(
-                            displayName(sourceContext, uris[index]),
-                            it.message?.takeIf(String::isNotBlank),
-                        ).joinToString(": ")
-                    },
-                )
-                next(index + 1)
-            }
+        if (pkg.choices.isEmpty() && pkg.installed == null) {
+            finishImport(onResult) { repo.commit(pkg).map { listOf(it) } }
+            return false
         }
-        next(0)
+        questions = questions + Question(pkg, title, onResult)
+        return true
     }
 
     fun answerUpdate(update: Boolean) {
-        val pkg = pendingUpdate ?: return
-        val onResult = pendingResult
-        pendingUpdate = null
-        pendingResult = null
-        if (update) {
-            importProgress = 0.95f
-            finishImport(pkg, onResult ?: {})
+        val question = questions.firstOrNull()?.takeIf { it.pkg.choices.isEmpty() } ?: return
+        answer(question, update) { repo.commit(question.pkg).map { listOf(it) } }
+    }
+
+    /** selected null = cancelou; senão instala os subpacks marcados. */
+    fun answerSubpacks(selected: Set<String>?) {
+        val question = questions.firstOrNull()?.takeIf { it.pkg.choices.isNotEmpty() } ?: return
+        answer(question, selected != null) { repo.commitSubpacks(question.pkg, selected.orEmpty()) }
+    }
+
+    private fun answer(question: Question, accepted: Boolean, commit: () -> Result<List<ModManifest>>) {
+        questions = questions - question
+        if (accepted) {
+            finishImport(question.onResult, commit)
         } else {
-            scope.launch(Dispatchers.IO) { repo.discard(pkg) }
-            onResult?.invoke(Result.failure(ImportCancelled()))
+            scope.launch(Dispatchers.IO) { repo.discard(question.pkg) }
+            question.onResult(Result.failure(ImportCancelled()))
         }
     }
 
@@ -837,36 +859,13 @@ class Shell(context: Context) {
         }
     }
 
-    /** selected null = cancelou; senão instala os subpacks marcados. */
-    fun answerSubpacks(selected: Set<String>?) {
-        val pkg = pendingSubpacks ?: return
-        val onResult = pendingResult
-        pendingSubpacks = null
-        pendingResult = null
-        if (selected == null) {
-            scope.launch(Dispatchers.IO) { repo.discard(pkg) }
-            onResult?.invoke(Result.failure(ImportCancelled()))
-            return
-        }
-        importProgress = 0.95f
-        scope.launch {
-            val result = installLock.withLock {
-                withContext(Dispatchers.IO) { repo.commitSubpacks(pkg, selected) }
-            }
-            importProgress = null
-            onResult?.invoke(result)
-            rescan()
-        }
-    }
-
     private fun finishImport(
-        pkg: ModRepository.StagedPackage,
         onResult: (Result<List<ModManifest>>) -> Unit,
+        commit: () -> Result<List<ModManifest>>,
     ) {
         scope.launch {
-            val result = installLock.withLock { withContext(Dispatchers.IO) { repo.commit(pkg) } }
-            importProgress = null
-            onResult(result.map { listOf(it) })
+            val result = installLock.withLock { withContext(Dispatchers.IO) { commit() } }
+            onResult(result)
             rescan()
         }
     }
@@ -993,5 +992,8 @@ sealed interface RemoteStatus {
 }
 
 private const val SHOWN_AT = "@shownAt"
+
+// Android drops the oldest kept permissions past its limit, the source folders among them
+private const val MAX_KEPT_FILES = 50
 
 private const val REMOTE_TTL_MS = 10 * 60 * 1000L

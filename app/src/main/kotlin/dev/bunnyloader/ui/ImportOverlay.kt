@@ -39,7 +39,7 @@ import dev.bunnyloader.R
 @Composable
 fun ImportOverlay(shell: Shell, modifier: Modifier = Modifier) {
     val progress = shell.importProgress
-    val pending = shell.pendingUpdate != null
+    val pending = shell.asking
     var lastProgress by remember { mutableStateOf(0f) }
     if (progress != null) lastProgress = progress
     LaunchedEffect(progress, pending) {
@@ -75,9 +75,6 @@ private fun ImportProgressDialog(shell: Shell, progress: Float) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PixelText(tr("PercentDone", pct), size = Ts.Body, color = Bl.TextDim,
                 modifier = Modifier.weight(1f))
-            shell.importCancel?.let {
-                PixelButton(tr("Cancel"), it, Modifier.padding(end = 8.dp), fontSize = Ts.Small)
-            }
             PixelButton(tr("Minimize"), { shell.importMinimized = true },
                 fill = Bl.TitleFill, fontSize = Ts.Small)
         }

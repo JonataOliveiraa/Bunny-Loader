@@ -186,14 +186,13 @@ fun ModRow(
     faint: Color = Bl.TextFaint,
     downloads: Long? = null,
     besideIcon: @Composable (() -> Unit)? = null,
+    footer: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val sizeLabel = remember(entry.sizeBytes) { formatSize(entry.sizeBytes) }
     PixelCard(modifier.fillMaxWidth(), fill = fill, onClick = onClick) {
-        Row(
-            Modifier.padding(10.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column(Modifier.padding(10.dp).fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             besideIcon?.invoke()
             ModIcon(entry, catalog, 64.dp)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -224,6 +223,8 @@ fun ModRow(
                 }
             }
             trailing?.invoke()
+        }
+        footer?.invoke()
         }
     }
 }

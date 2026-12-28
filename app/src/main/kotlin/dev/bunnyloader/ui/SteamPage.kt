@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -148,14 +149,8 @@ private fun SteamDetailContent(item: SteamWorkshop.Listing, shell: Shell, onBack
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    PixelButton(
-                        if (shell.importBusy) tr("Importing") else tr("SteamDownload"),
-                        { if (!shell.importBusy) shell.importSteamListing(item) },
-                        Modifier.fillMaxWidth(), icon = R.drawable.ic_start,
-                    )
-                    shell.steamMessage?.let {
-                        PixelText(it, size = Ts.Small, color = Bl.PressedText, modifier = Modifier.padding(top = 6.dp))
-                    }
+                    SteamDownloadButton(item, shell, wide = true)
+                    DownloadResult(item.id, shell)
                     Row(Modifier.padding(top = 10.dp)) {
                         PixelButton(tr("SteamWorkshop"), { ctx.openUrl(url) }, fill = Bl.Select,
                             textColor = Bl.PressedText, fontSize = Ts.Small)
@@ -169,6 +164,15 @@ private fun SteamDetailContent(item: SteamWorkshop.Listing, shell: Shell, onBack
     }
     viewing?.let { (images, start) ->
         PictureViewer(images, start, shell.catalog, item.id) { viewing = null }
+    }
+}
+
+@Composable
+internal fun SteamDownloadButton(item: SteamWorkshop.Listing, shell: Shell, wide: Boolean) {
+    val size = if (wide) Ts.Item else Ts.Small
+    DownloadSlot(item.id, shell, wide = wide, size = size) {
+        PixelButton(tr("SteamDownload"), { shell.downloadSteam(item) }, if (wide) Modifier.fillMaxWidth() else Modifier,
+            icon = R.drawable.ic_start.takeIf { wide }, fontSize = size)
     }
 }
 

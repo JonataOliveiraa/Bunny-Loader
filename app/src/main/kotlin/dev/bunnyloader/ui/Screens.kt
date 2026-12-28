@@ -138,11 +138,7 @@ fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
                         }
                     }
                     items(popular, key = { "popular:" + it.uid }, contentType = { "package" }) { e ->
-                        ModRow(e, shell.catalog, { onOpen(e.uid) },
-                            Modifier.padding(horizontal = EdgePad).padding(bottom = 8.dp),
-                            downloads = counts[e.uid]) {
-                            StoreStatusTag(e, shell)
-                        }
+                        StoreRow(e, shell, onOpen, Modifier.padding(horizontal = EdgePad).padding(bottom = 8.dp))
                     }
                 }
             }
@@ -323,12 +319,12 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                             FeaturedCard(spotlight.first(), shell, onOpen, fill = Bl.NewPanel, isNew = true)
                         }
                         items(spotlight.drop(1), key = { "new:" + it.uid }, contentType = { "package" }) { e ->
-                            ExploreRow(e, shell, onOpen, isNew = true, fill = Bl.NewPanel)
+                            StoreRow(e, shell, onOpen, isNew = true, fill = Bl.NewPanel)
                         }
                         item(key = "all-title", contentType = "title") { SectionTitle(tr("FilterAll")) }
                     }
                     items(list, key = { it.uid }, contentType = { "package" }) { e ->
-                        ExploreRow(e, shell, onOpen, isNew = e.uid in newIds)
+                        StoreRow(e, shell, onOpen, isNew = e.uid in newIds)
                     }
                     if (list.isEmpty() && shell.remoteStatus != RemoteStatus.Loading) {
                         item { Empty(tr("NoPackagesMatchFilters")) }
@@ -367,7 +363,7 @@ private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Uni
 
 @Composable
 internal fun ImportDialogs(shell: Shell) {
-    shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell::answerSubpacks) }
+    shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell.pendingTitle, shell::answerSubpacks) }
 }
 
 @Composable
@@ -397,10 +393,6 @@ private fun SteamExplore(
             SortButton(shell.steamSort, SteamWorkshop.Sort.entries, {
                 tr(if (it == SteamWorkshop.Sort.TREND && query.isNotBlank()) "SortRelevance" else it.label)
             }) { shell.steamSort = it }
-        }
-        shell.steamMessage?.let {
-            PixelText(it, size = Ts.Small, color = Bl.PressedText,
-                modifier = Modifier.padding(horizontal = EdgePad, vertical = 4.dp))
         }
         shell.steamError?.let { message ->
             Row(
@@ -454,7 +446,6 @@ private fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
     val preview by produceState(shell.steamPreview(item), item.id) {
         if (value == null) value = shell.loadSteamPreview(item)
     }
-    val importing = shell.importBusy
     PixelCard(Modifier.fillMaxWidth(), onClick = { shell.openSteam(item) }) {
         Column(Modifier.padding(10.dp).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -491,37 +482,60 @@ private fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
                     maxLines = 1)
                 if (item.subscriptions > 0) DownloadCount(item.subscriptions)
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                PixelButton(
-                    if (importing) tr("Importing") else tr("SteamDownload"),
-                    { if (!importing) shell.importSteamListing(item) },
-                    fontSize = Ts.Small,
-                )
+                SteamDownloadButton(item, shell, wide = false)
             }
+            DownloadResult(item.id, shell)
         }
     }
 }
 
 @Composable
-private fun ExploreRow(
+private fun StoreRow(
     entry: Catalog.Entry,
     shell: Shell,
     onOpen: (String) -> Unit,
-    isNew: Boolean,
+    modifier: Modifier = Modifier,
+    isNew: Boolean = false,
     fill: Color = Bl.Panel,
 ) {
-    ModRow(entry, shell.catalog, { onOpen(entry.uid) }, fill = fill, downloads = shell.downloadCounts[entry.uid]) {
+    ModRow(entry, shell.catalog, { onOpen(entry.uid) }, modifier, fill = fill, downloads = shell.downloadCounts[entry.uid],
+        footer = {
+            DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Small) {}
+            DownloadResult(entry.uid, shell, onlyFailure = true)
+        },
+    ) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (isNew) NewBadge(entry.uid)
-            StoreStatusTag(entry, shell)
+            if (!shell.download(entry.uid).running) StoreDownloadButton(entry, shell)
         }
+    }
+}
+
+/** Small, so the row keeps its height; the progress goes under it. */
+@Composable
+private fun StoreDownloadButton(entry: Catalog.Entry, shell: Shell) {
+    val update = shell.updateFor(entry.uid)
+    val description = tr("DownloadMod")
+    when {
+        update != null -> PixelButton(tr("Update"), { shell.downloadPackage(update) },
+            fill = Bl.Good, fontSize = Ts.Small, padX = 10.dp)
+        entry.uid in shell.installed -> PixelTag(tr("Installed"))
+        else -> Box(
+            Modifier.size(44.dp).pixelPanel(fill = Bl.Button)
+                .semantics { contentDescription = description }
+                .pixelClickable { shell.downloadPackage(entry) },
+            contentAlignment = Alignment.Center,
+        ) { PixelIcon(R.drawable.ic_download, 20.dp) }
     }
 }
 
 @Composable
 private fun StoreStatusTag(entry: Catalog.Entry, shell: Shell) {
-    val progress = shell.downloads[entry.uid]
+    val download = shell.download(entry.uid)
     when {
-        progress != null -> PixelTag("${(progress * 100).toInt()}%")
+        download is PackageDownload.Downloading && download.progress < 1f ->
+            PixelTag("${(download.progress * 100).toInt()}%")
+        download != null && download.running -> PixelTag(download.label())
         shell.updateFor(entry.uid) != null -> PixelTag(tr("Update"), Bl.Good)
         entry.uid in shell.installed -> PixelTag(tr("Installed"))
     }
@@ -1312,6 +1326,7 @@ internal fun UpdateImportDialog(file: ModManifest, installed: ModManifest, onAns
 @Composable
 private fun SubpackDialog(
     staged: ModRepository.StagedPackage,
+    title: String?,
     onAnswer: (Set<String>?) -> Unit,
 ) {
     // Reimportar mantém a escolha: instalado vem marcado; primeira vez, todos os válidos.
@@ -1325,6 +1340,7 @@ private fun SubpackDialog(
         )
     }
     PixelDialog(tr("SubpacksTitle"), onDismiss = { onAnswer(null) }) {
+        title?.let { PixelText(it, size = Ts.Body) }
         PixelText(tr("SubpacksHint"), size = Ts.Small, color = Bl.TextDim)
         Column(
             Modifier.fillMaxWidth().heightIn(max = 360.dp)

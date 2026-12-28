@@ -1,10 +1,15 @@
 package dev.bunnyloader
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -97,7 +102,7 @@ class LauncherActivity : ComponentActivity() {
         val model = ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass == LauncherState::class.java)
-                return modelClass.cast(LauncherState(Shell(applicationContext)))
+                return modelClass.cast(LauncherState(Shell.obtain(applicationContext)))
             }
         })[LauncherState::class.java]
         window.setBackgroundDrawableResource(R.color.splash_background)
@@ -108,6 +113,16 @@ class LauncherActivity : ComponentActivity() {
                 if (intro) AppSplash({ !model.shell.refreshingPackages }) { intro = false }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        WorkNotice.onAppVisible(this, true)
+    }
+
+    override fun onStop() {
+        WorkNotice.onAppVisible(this, false)
+        super.onStop()
     }
 
     override fun onResume() {
@@ -153,6 +168,14 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
 
     LaunchedEffect(tab) {
         if (tab == Tab.INICIO || tab == Tab.EXPLORAR) shell.refreshRemote()
+    }
+
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(shell.noticing) {
+        // refused: it downloads all the same, just w/o the notification
+        if (shell.noticing && Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     BackHandler(enabled = openMod != null) { openMod = null }
