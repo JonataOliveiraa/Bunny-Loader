@@ -24,6 +24,7 @@ in `profiles/`, `mojoshader_profile.h`, `mojoshader_profile_common.c` and
 CMake builds it as the static `mojoshader` library with only the GLSL profiles
 (`SUPPORT_PROFILE_*=0` for the others), `MOJOSHADER_EFFECT_SUPPORT` and
 `MOJOSHADER_NO_VERSION_INCLUDE`. To update, copy the same files from a newer commit and
-record the commit here. One change, marked `BL:`; apply it again after an update:
+record the commit here. Two changes, marked `BL:`; apply them again after an update:
 
+- `mojoshader.c`: `texld` accepts a source swizzle in shader model 2, which vkd3d writes.
 - `mojoshader_effects.c`: a shader parameter that is not in the effect is an error, not a crash.
