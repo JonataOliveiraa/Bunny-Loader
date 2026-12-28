@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,12 +66,4 @@ internal fun DownloadSlot(
             ) { PixelIcon(R.drawable.ic_fechar, 16.dp) }
         }
     }
-}
-
-@Composable
-internal fun DownloadResult(id: String, shell: Shell, modifier: Modifier = Modifier, onlyFailure: Boolean = false) {
-    val result = shell.download(id) as? PackageDownload.Finished ?: return
-    if (result.ok && onlyFailure) return
-    PixelText(result.message, size = Ts.Small, color = if (result.ok) Bl.PressedText else Bl.Bad,
-        modifier = modifier.padding(top = 6.dp))
 }

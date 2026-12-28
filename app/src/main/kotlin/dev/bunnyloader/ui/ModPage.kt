@@ -10,7 +10,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,9 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -69,15 +64,23 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.media.MediaDispatcher
-import dev.bunnyloader.mods.Author
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.PackTheme
 import dev.bunnyloader.mods.readModChangelog
 import dev.bunnyloader.mods.readModDescription
+import dev.bunnyloader.ui.components.AuthorAvatar
+import dev.bunnyloader.ui.components.AuthorStrip
+import dev.bunnyloader.ui.components.DownloadResult
+import dev.bunnyloader.ui.components.DownloadSlot
+import dev.bunnyloader.ui.components.InfoCell
+import dev.bunnyloader.ui.components.LocalRemoteMedia
+import dev.bunnyloader.ui.components.ModBanner
+import dev.bunnyloader.ui.components.ModIcon
+import dev.bunnyloader.ui.components.RoundIcon
+import dev.bunnyloader.ui.components.categoryColor
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCorner
-import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelScrollbar
 import dev.bunnyloader.ui.pixel.PixelTag
 import dev.bunnyloader.ui.pixel.PixelText
@@ -508,14 +511,6 @@ private fun Header(
 }
 
 @Composable
-internal fun InfoCell(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 2.dp)) {
-        PixelText(label, size = Ts.Tiny, color = Bl.TextMuted)
-        PixelText(value, size = Ts.Small, color = Bl.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
 private fun TabStrip(
     titles: List<String>, selected: Int, style: MdStyle,
     modifier: Modifier = Modifier, onSelect: (Int) -> Unit,
@@ -681,77 +676,5 @@ private fun CreditsView(entry: Catalog.Entry, catalog: Catalog, ctx: MdContext) 
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun AuthorStrip(
-    entry: Catalog.Entry,
-    catalog: Catalog,
-    modifier: Modifier = Modifier,
-    maxLines: Int = 2,
-) {
-    val credits = entry.manifest.credits
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        val shown = credits.take(4)
-        if (shown.isNotEmpty()) {
-            Box(Modifier.width(22.dp + 15.dp * (shown.size - 1)).height(22.dp)) {
-                shown.forEachIndexed { i, a ->
-                    Box(Modifier.padding(start = 15.dp * i)) { AuthorAvatar(a, entry, catalog, 22.dp) }
-                }
-            }
-        }
-        PixelText(tr("ByAuthor", entry.manifest.authorLine), size = Ts.Small, color = Bl.TextFaint,
-            maxLines = maxLines, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = if (shown.isEmpty()) 0.dp else 6.dp))
-    }
-}
-
-@Composable
-fun AuthorAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog, size: Dp) {
-    val media = LocalRemoteMedia.current(entry)
-    val bmp = produceState<ImageBitmap?>(null, media, author, catalog) {
-        value = withContext(MediaDispatcher) { findAvatar(author, media, catalog) }
-    }.value
-    val sizePx = with(LocalDensity.current) { size.toPx() }
-    val tint = parseHexColor(author.color) ?: Bl.TitleFill
-    Box(
-        Modifier.size(size).framePanel(fill = if (bmp == null) tint.mix(Bl.Night, 0.5f) else Bl.FrameFill),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (bmp != null) {
-            Image(bmp, author.name, contentScale = ContentScale.Crop,
-                filterQuality = if (bmp.width < sizePx) FilterQuality.None else FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize().padding(2.dp))
-        } else {
-            PixelText(author.name.take(1).uppercase(), size = if (size >= 40.dp) Ts.Big else Ts.Tiny)
-        }
-    }
-}
-
-private fun findAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog): ImageBitmap? {
-    val candidates = if (author.avatar.isNotBlank()) {
-        listOf(author.avatar)
-    } else {
-        val slug = author.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        listOf(author.name, slug).distinct().filter { it.isNotBlank() }
-            .flatMap { base -> AVATAR_EXTENSIONS.map { "$base.$it" } }
-    }
-    return candidates.asSequence()
-        .map { "${Catalog.AUTHORS}/$it" }
-        .filter { catalog.exists(entry, it) }
-        .mapNotNull { rel -> catalog.resolve(entry, rel)?.let(catalog::loadAvatarBitmap) }
-        .firstOrNull()
-}
-
-private val AVATAR_EXTENSIONS = listOf("png", "jpg", "jpeg", "webp", "gif")
-
-@Composable
-internal fun RoundIcon(res: Int, onClick: () -> Unit) {
-    Box(
-        Modifier.size(38.dp).framePanel().pixelClickable(onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        PixelIcon(res, 20.dp)
     }
 }

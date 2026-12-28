@@ -52,6 +52,10 @@ import dev.bunnyloader.steam.SteamBbCode
 import dev.bunnyloader.steam.SteamPictures
 import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
+import dev.bunnyloader.ui.components.DownloadResult
+import dev.bunnyloader.ui.components.DownloadSlot
+import dev.bunnyloader.ui.components.InfoCell
+import dev.bunnyloader.ui.components.RoundIcon
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCorner
 import dev.bunnyloader.ui.pixel.PixelScrollbar

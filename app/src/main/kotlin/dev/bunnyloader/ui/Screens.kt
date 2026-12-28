@@ -84,6 +84,14 @@ import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.store.RemoteCatalog
 import dev.bunnyloader.store.RemoteStatus
+import dev.bunnyloader.ui.components.AuthorStrip
+import dev.bunnyloader.ui.components.DownloadCount
+import dev.bunnyloader.ui.components.DownloadResult
+import dev.bunnyloader.ui.components.DownloadSlot
+import dev.bunnyloader.ui.components.ModBanner
+import dev.bunnyloader.ui.components.ModIcon
+import dev.bunnyloader.ui.components.ModRow
+import dev.bunnyloader.ui.components.categoryColor
 import dev.bunnyloader.ui.pixel.EmptyMessage
 import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
 import dev.bunnyloader.ui.pixel.LocalTabVisible

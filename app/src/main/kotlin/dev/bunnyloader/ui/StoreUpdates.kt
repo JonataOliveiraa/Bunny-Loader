@@ -33,6 +33,8 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.components.DownloadResult
+import dev.bunnyloader.ui.components.DownloadSlot
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCorner
 import dev.bunnyloader.ui.pixel.PixelIcon
