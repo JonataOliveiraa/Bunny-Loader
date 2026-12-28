@@ -1,5 +1,8 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.sources
 
+import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.readModDescription
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipFile

@@ -1,9 +1,15 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.sources
 
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
+import android.util.Base64
+import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.util.UUID
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
@@ -62,7 +68,7 @@ class SourceLocations(private val context: Context, val local: ModSources) {
                         val file = children(directory.uri).singleOrNull { it.name == "manifest.json" && !it.directory }
                             ?: error("Missing manifest.json")
                         val bytes = resolver.openInputStream(file.uri)?.use { input ->
-                            val buffer = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArrayOutputStream()
                             val chunk = ByteArray(8192)
                             while (buffer.size() <= 1024 * 1024) {
                                 val count = input.read(chunk, 0, minOf(chunk.size, 1024 * 1024 + 1 - buffer.size()))
@@ -73,7 +79,7 @@ class SourceLocations(private val context: Context, val local: ModSources) {
                         } ?: error("Cannot read manifest.json")
                         check(bytes.size <= 1024 * 1024) { "Manifest exceeds 1 MB" }
                         manifest = json.decodeFromString<ModManifest>(
-                            Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString())
+                            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString())
                         val sourceManifest = requireNotNull(manifest)
                         check(sourceManifest.hasValidUid && sourceManifest.blVersion == ModRepository.BL_VERSION &&
                             sourceManifest.type == "mod" &&
@@ -106,8 +112,8 @@ class SourceLocations(private val context: Context, val local: ModSources) {
         check(directory.parentFile?.canonicalFile == local.root.canonicalFile) {
             "This local folder is not exposed by the default document provider"
         }
-        val id = "d:" + android.util.Base64.encodeToString(directory.name.toByteArray(Charsets.UTF_8),
-            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+        val id = "d:" + Base64.encodeToString(directory.name.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         return Docs.buildDocumentUri(ModSourcesDocumentsProvider.AUTHORITY, id)
     }
 
@@ -149,7 +155,7 @@ class SourceLocations(private val context: Context, val local: ModSources) {
 
     private fun snapshot(folder: Uri, output: File): ModManifest {
         val scratch = File(context.cacheDir, "source-snapshots").apply { check(isDirectory || mkdirs()) }
-        val staging = File(scratch, java.util.UUID.randomUUID().toString()).apply { check(mkdir()) }
+        val staging = File(scratch, UUID.randomUUID().toString()).apply { check(mkdir()) }
         try {
             val target = File(staging, "Project").apply { check(mkdir()) }
             copyFromTree(folder, target, mutableSetOf(), 0)
@@ -185,7 +191,7 @@ class SourceLocations(private val context: Context, val local: ModSources) {
         validateTree(tree)
         check(children(parent).none { it.name.equals(id, true) }) { "A project with this ID already exists" }
         val scratch = File(context.cacheDir, "source-templates").apply { check(isDirectory || mkdirs()) }
-        val staging = File(scratch, java.util.UUID.randomUUID().toString()).apply { check(mkdir()) }
+        val staging = File(scratch, UUID.randomUUID().toString()).apply { check(mkdir()) }
         var created: Uri? = null
         try {
             val template = ModSources(staging) { context.assets.open("templates/basic-sword.png") }

@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.sources
 
 import android.content.ContentProvider
 import android.content.ContentValues

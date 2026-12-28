@@ -1,7 +1,7 @@
 package dev.bunnyloader.ui
 
 import dev.bunnyloader.mods.ModManifest
-import dev.bunnyloader.mods.ModSources
+import dev.bunnyloader.sources.ModSources
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import dev.bunnyloader.R
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
-import dev.bunnyloader.mods.ModSources
+import dev.bunnyloader.sources.ModSources
 
 @Composable
 fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {

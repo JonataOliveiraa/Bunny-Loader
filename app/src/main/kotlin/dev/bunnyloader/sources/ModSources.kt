@@ -1,8 +1,15 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.sources
 
+import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.mods.modCulture
+import dev.bunnyloader.mods.resolvePackagePath
 import dev.bunnyloader.resourcepacks.ResourcePackLayout
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -306,7 +313,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
     private fun readLimited(file: File): String {
         check(file.length() <= MAX_TEXT_BYTES, "O arquivo ultrapassa o limite de 1 MB em UTF-8")
         val bytes = file.inputStream().use { input ->
-            val buffer = java.io.ByteArrayOutputStream()
+            val buffer = ByteArrayOutputStream()
             val chunk = ByteArray(8192)
             while (buffer.size() <= MAX_TEXT_BYTES) {
                 val count = input.read(chunk, 0, minOf(chunk.size, MAX_TEXT_BYTES + 1 - buffer.size()))
@@ -317,7 +324,7 @@ class ModSources(val root: File, private val basicSwordImage: (() -> InputStream
         }
         check(bytes.size <= MAX_TEXT_BYTES, "O arquivo ultrapassa o limite de 1 MB em UTF-8")
         return Charsets.UTF_8.newDecoder().run {
-            try { decode(java.nio.ByteBuffer.wrap(bytes)).toString() }
+            try { decode(ByteBuffer.wrap(bytes)).toString() }
             catch (e: Exception) { throw SourceException("O arquivo não contém texto UTF-8 válido", e) }
         }
     }

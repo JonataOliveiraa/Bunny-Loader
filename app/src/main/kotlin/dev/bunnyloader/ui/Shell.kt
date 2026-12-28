@@ -13,14 +13,14 @@ import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.mods.EditorLauncher
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModOrder
 import dev.bunnyloader.mods.ModRepository
-import dev.bunnyloader.mods.ModSources
-import dev.bunnyloader.mods.SourceLocations
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.resourcepacks.uidsWithTexts
+import dev.bunnyloader.sources.EditorLauncher
+import dev.bunnyloader.sources.ModSources
+import dev.bunnyloader.sources.SourceLocations
 import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamTextOnlyException
 import dev.bunnyloader.steam.SteamWorkshop

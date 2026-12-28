@@ -1,8 +1,10 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.sources
 
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.util.Prefs
 import java.io.File
 import java.util.UUID

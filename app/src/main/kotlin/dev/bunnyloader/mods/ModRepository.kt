@@ -7,6 +7,9 @@ import dev.bunnyloader.resourcepacks.ResourcePackConvert
 import dev.bunnyloader.resourcepacks.ResourcePackIcon
 import dev.bunnyloader.resourcepacks.ResourcePackLayout
 import dev.bunnyloader.resourcepacks.ResourcePackSubpacks
+import dev.bunnyloader.sources.EffectBuild
+import dev.bunnyloader.sources.ModSources
+import dev.bunnyloader.sources.SourceBuild
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream

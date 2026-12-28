@@ -12,8 +12,8 @@ import android.provider.DocumentsContract
 import android.util.Log
 import dev.bunnyloader.compile.CompileActivity
 import dev.bunnyloader.game.Eligibility
-import dev.bunnyloader.mods.EditorBridge
-import dev.bunnyloader.mods.ModSourcesDocumentsProvider
+import dev.bunnyloader.sources.EditorBridge
+import dev.bunnyloader.sources.ModSourcesDocumentsProvider
 import dev.bunnyloader.util.TAG
 
 class EditorBridgeActivity : Activity() {

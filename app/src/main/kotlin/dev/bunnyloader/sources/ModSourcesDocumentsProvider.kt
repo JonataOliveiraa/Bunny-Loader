@@ -1,15 +1,16 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.sources
 
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
-import android.provider.DocumentsProvider
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
+import android.provider.DocumentsProvider
 import android.util.Base64
-import dev.bunnyloader.R
 import android.webkit.MimeTypeMap
+import dev.bunnyloader.BuildConfig
+import dev.bunnyloader.R
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -201,7 +202,7 @@ class ModSourcesDocumentsProvider : DocumentsProvider() {
     }
 
     companion object {
-        const val AUTHORITY = dev.bunnyloader.BuildConfig.APPLICATION_ID + ".documents"
+        const val AUTHORITY = BuildConfig.APPLICATION_ID + ".documents"
         const val ROOT_ID = "mod-sources"
         private val ROOT_COLUMNS = arrayOf(
             Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY,

@@ -51,7 +51,7 @@
         <meta-data android:name="notch.config" android:value="portrait|landscape" />
 
         <provider
-            android:name=".mods.ModSourcesDocumentsProvider"
+            android:name=".sources.ModSourcesDocumentsProvider"
             android:authorities="${applicationId}.documents"
             android:exported="true"
             android:grantUriPermissions="true"
@@ -80,7 +80,7 @@
             android:foregroundServiceType="dataSync" />
 
         <provider
-            android:name=".mods.EditorBridgeProvider"
+            android:name=".sources.EditorBridgeProvider"
             android:authorities="${applicationId}.editorbridge"
             android:exported="true"
             android:permission="${editorPermission}" />

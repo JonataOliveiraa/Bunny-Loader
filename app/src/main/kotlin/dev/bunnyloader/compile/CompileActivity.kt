@@ -38,9 +38,9 @@ import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.DotnetRuntime
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
-import dev.bunnyloader.mods.EffectBuild
 import dev.bunnyloader.mods.ModRepository
-import dev.bunnyloader.mods.SourceBuild
+import dev.bunnyloader.sources.EffectBuild
+import dev.bunnyloader.sources.SourceBuild
 import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.PixelButton
 import dev.bunnyloader.ui.PixelDialog
