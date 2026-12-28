@@ -88,6 +88,7 @@ import dev.bunnyloader.ui.UiLocalization
 import dev.bunnyloader.ui.tr
 import dev.bunnyloader.ui.PixelText
 import dev.bunnyloader.ui.mix
+import dev.bunnyloader.ui.Scenery
 import dev.bunnyloader.ui.Shell
 import dev.bunnyloader.ui.Ts
 import dev.bunnyloader.ui.Prefs
@@ -207,6 +208,7 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
         LocalRemoteMedia provides mediaEntry,
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bl.BackdropTop, Bl.BackdropBottom)))) {
+            Scenery(covered = NavBarHeight, Modifier.fillMaxSize())
             val detail = openMod?.let { shell.entry(it) }
             val steam = shell.steamOpen.takeIf { detail == null }
             detail?.let { entry ->
@@ -279,13 +281,15 @@ private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String)
     }
 }
 
+private val NavBarHeight = 88.dp
+
 @Composable
 private fun NavBar(current: Tab, onSelect: (Tab) -> Unit, onStart: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(112.dp)) {
         Row(
             Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(88.dp)
+                .height(NavBarHeight)
                 .drawBehind {
                     val u = 2.dp.toPx()
                     val bar = Bl.GamePanel
