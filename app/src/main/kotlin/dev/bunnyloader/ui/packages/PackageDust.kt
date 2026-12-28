@@ -21,6 +21,8 @@ import dev.bunnyloader.ui.theme.Bl
 import kotlin.math.abs
 import kotlin.random.Random
 
+internal const val DUST_MS = 720L
+
 @Composable
 internal fun rememberDust(seed: String): () -> Float {
     var progress by remember(seed) { mutableStateOf(0f) }
@@ -28,7 +30,7 @@ internal fun rememberDust(seed: String): () -> Float {
         val start = withFrameMillis { it }
         while (progress < 1f) {
             withFrameMillis { frame ->
-                progress = ((frame - start) / 720f).coerceIn(0f, 1f)
+                progress = ((frame - start) / DUST_MS.toFloat()).coerceIn(0f, 1f)
             }
         }
     }

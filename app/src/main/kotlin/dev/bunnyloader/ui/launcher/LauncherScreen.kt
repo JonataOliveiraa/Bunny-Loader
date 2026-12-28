@@ -153,7 +153,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
             // once here: cached tabs would each show it
             if (showDialogs) ImportDialogs(shell)
             if (showDialogs) ImportOverlay(
-                shell,
+                shell.imports, shell.questions,
                 Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 124.dp),
             )
         }

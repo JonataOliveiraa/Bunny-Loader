@@ -33,7 +33,7 @@ internal fun SubpackDialog(
     title: String?,
     onAnswer: (Set<String>?) -> Unit,
 ) {
-    // Reimportar mantém a escolha: instalado vem marcado; primeira vez, todos os válidos.
+    // importing again keeps the choice: installed ones come marked; the first time, every valid one
     var selected by remember(staged) {
         mutableStateOf(
             staged.choices.filter { it.error == null && it.installed }
