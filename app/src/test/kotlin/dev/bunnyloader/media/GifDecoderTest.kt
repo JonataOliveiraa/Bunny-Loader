@@ -1,5 +1,6 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.media
 
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,7 +128,7 @@ class GifDecoderTest {
     @Test fun tinyFramesCannotCreateAnUnboundedObjectList() {
         val header = "GIF89a".toByteArray() + byteArrayOf(1, 0, 1, 0, 0x80.toByte(), 0, 0, 0, 0, 0, -1, -1, -1)
         val frame = byteArrayOf(0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0)
-        val bytes = java.io.ByteArrayOutputStream().apply {
+        val bytes = ByteArrayOutputStream().apply {
             write(header)
             repeat(1000) { write(frame) }
             write(0x3B)

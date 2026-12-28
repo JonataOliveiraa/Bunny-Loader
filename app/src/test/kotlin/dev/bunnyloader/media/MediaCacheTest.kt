@@ -1,11 +1,11 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.media
 
-import org.junit.Assert.*
-import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.*
+import org.junit.Test
 
 class MediaCacheTest {
     @Test fun failedDecodeIsRememberedButNewRevisionCanLoad() {

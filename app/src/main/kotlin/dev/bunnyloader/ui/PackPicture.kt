@@ -35,15 +35,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import dev.bunnyloader.media.IconAnimation
+import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.mods.IconAnimation
 import java.io.File
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 sealed interface PictureFit {
     data object Crop : PictureFit

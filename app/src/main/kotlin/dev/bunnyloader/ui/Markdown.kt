@@ -60,7 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.bunnyloader.localization.tr
-import dev.bunnyloader.mods.IconAnimation
+import dev.bunnyloader.media.IconAnimation
+import dev.bunnyloader.media.MediaDispatcher
 import kotlin.math.floor
 import kotlinx.coroutines.withContext
 

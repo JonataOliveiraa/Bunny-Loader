@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.media
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

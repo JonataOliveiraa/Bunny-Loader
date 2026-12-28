@@ -46,12 +46,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.bunnyloader.R
+import dev.bunnyloader.media.IconAnimation
+import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.mods.IconAnimation
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ViewerImage(val path: String, val label: String = "")
 

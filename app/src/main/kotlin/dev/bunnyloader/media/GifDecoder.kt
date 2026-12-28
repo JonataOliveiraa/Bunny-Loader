@@ -1,11 +1,6 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.media
 
 import java.io.ByteArrayOutputStream
-
-class GifImage(
-    val width: Int, val height: Int, val frames: List<IntArray>, val delaysMs: IntArray,
-    val cut: Boolean = false, // hit a size limit before the last frame
-)
 
 object GifDecoder {
     const val MAX_SIDE = 512

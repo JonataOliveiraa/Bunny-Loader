@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.bunnyloader.BuildConfig
+import dev.bunnyloader.media.GifDecoder
+import dev.bunnyloader.media.IconAnimation
+import dev.bunnyloader.media.MediaCache
 import dev.bunnyloader.util.Prefs
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -342,8 +345,3 @@ class Catalog(private val context: Context) {
         const val AUTHORS = "authors"
     }
 }
-
-class IconAnimation(
-    val frames: List<ImageBitmap>, val delaysMs: IntArray,
-    val source: String? = null, // GIF too long to keep in frames; play it from here
-)

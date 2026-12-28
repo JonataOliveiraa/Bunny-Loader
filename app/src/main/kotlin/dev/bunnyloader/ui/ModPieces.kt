@@ -36,8 +36,9 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.media.IconAnimation
+import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.mods.IconAnimation
 import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatSize
