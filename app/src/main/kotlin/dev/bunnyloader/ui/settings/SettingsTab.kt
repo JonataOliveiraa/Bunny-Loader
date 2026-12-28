@@ -47,7 +47,7 @@ fun SettingsTab(shell: Shell) {
     val prefs = remember { Prefs(ctx) }
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     if (sourcesOpen) {
-        ModSourcesScreen(shell) { sourcesOpen = false }
+        ModSourcesScreen(shell.sources) { sourcesOpen = false }
         return
     }
 
