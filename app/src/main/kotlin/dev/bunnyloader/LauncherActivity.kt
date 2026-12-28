@@ -61,6 +61,7 @@ import androidx.lifecycle.ViewModelProvider
 import dev.bunnyloader.compile.CompileActivity
 import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.game.Eligibility
+import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.AppSplash
@@ -84,7 +85,6 @@ import dev.bunnyloader.ui.PixelCorner
 import dev.bunnyloader.ui.PixelIcon
 import dev.bunnyloader.ui.PixelText
 import dev.bunnyloader.ui.Scenery
-import dev.bunnyloader.ui.Shell
 import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.Ts
 import dev.bunnyloader.ui.mix

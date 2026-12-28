@@ -1,11 +1,17 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.launcher
 
 import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.localization.UiLocalization
@@ -39,9 +45,12 @@ import dev.bunnyloader.work.PackageDownload
 import dev.bunnyloader.work.PackageDownloads
 import dev.bunnyloader.work.PackageSource
 import dev.bunnyloader.work.WorkBatch
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -57,14 +66,14 @@ class Shell private constructor(context: Context) {
     val catalog = Catalog(context)
 
     // Lista vive no Shell: desmontar a aba não pode resetar o scroll ao voltar.
-    val packagesListState = androidx.compose.foundation.lazy.LazyListState()
-    val steamListState = androidx.compose.foundation.lazy.LazyListState()
+    val packagesListState = LazyListState()
+    val steamListState = LazyListState()
     private val repo by lazy { ModRepository(context) }
     val modSources = ModSources(
-        java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "ModSources"),
+        File(context.getExternalFilesDir(null) ?: context.filesDir, "ModSources"),
         { context.assets.open("templates/basic-sword.png") },
     )
-    private val sourceBuilds = java.io.File(context.cacheDir, "ModBuilds")
+    private val sourceBuilds = File(context.cacheDir, "ModBuilds")
     private val sourceContext = context.applicationContext
     val sourceLocations = SourceLocations(sourceContext, modSources).apply {
         trees = Prefs(sourceContext).sourceTrees
@@ -102,7 +111,7 @@ class Shell private constructor(context: Context) {
         sourceTask {
             try {
                 sourceContext.contentResolver.takePersistableUriPermission(uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             } catch (e: Exception) {
                 throw IllegalArgumentException(tr("FolderPermissionFailed"), e)
             }
@@ -126,7 +135,7 @@ class Shell private constructor(context: Context) {
             scope.launch { sourceFolders = folders }
             runCatching {
                 sourceContext.contentResolver.releasePersistableUriPermission(Uri.parse(id),
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
             tr("SourceLocationRemoved")
         }
@@ -167,7 +176,7 @@ class Shell private constructor(context: Context) {
                         tr("WaitForImport")
                     }
                     withContext(Dispatchers.IO) {
-                        val output = java.io.File(sourceBuilds, "source-${java.util.UUID.randomUUID()}.bl")
+                        val output = File(sourceBuilds, "source-${UUID.randomUUID()}.bl")
                         try {
                             val manifest = sourceLocations.build(key, output)
                             if (destination != null) {
@@ -212,7 +221,7 @@ class Shell private constructor(context: Context) {
         private set
     private var refreshRequested = false
     private var refreshRunning = false
-    private var sizeJob: kotlinx.coroutines.Job? = null
+    private var sizeJob: Job? = null
 
     var imported by mutableStateOf(emptyList<Catalog.Entry>())
         private set
@@ -277,10 +286,10 @@ class Shell private constructor(context: Context) {
                         repo.clearStaging()
                         // picked files of an import that was cut short
                         for (kept in sourceContext.contentResolver.persistedUriPermissions) {
-                            if (!android.provider.DocumentsContract.isTreeUri(kept.uri)) keepAccess(kept.uri, false)
+                            if (!DocumentsContract.isTreeUri(kept.uri)) keepAccess(kept.uri, false)
                         }
                         for (left in listOf("steam", "download")) {
-                            java.io.File(sourceContext.cacheDir, left).deleteRecursively()
+                            File(sourceContext.cacheDir, left).deleteRecursively()
                         }
                         catalog.seedOnFirstRun()
                         catalog.refreshInstalledOnUpdate()
@@ -427,7 +436,7 @@ class Shell private constructor(context: Context) {
         override val id = mod.uid
         override val size = mod.download.size
         override val title = entry.manifest.nameFor(UiLocalization.language)
-        private var file: java.io.File? = null
+        private var file: File? = null
 
         override fun fetch(onProgress: (Float) -> Unit) { file = remoteCatalog.download(mod, onProgress) }
 
@@ -466,7 +475,7 @@ class Shell private constructor(context: Context) {
     private inner class SteamPackage(
         override val id: String, override val title: String, override val size: Long,
     ) : PackageSource {
-        private val zip = java.io.File(sourceContext.cacheDir, "steam/$id.zip")
+        private val zip = File(sourceContext.cacheDir, "steam/$id.zip")
         private var picture: ByteArray? = null
 
         override fun fetch(onProgress: (Float) -> Unit) {
@@ -551,7 +560,7 @@ class Shell private constructor(context: Context) {
 
     var importTitle by mutableStateOf<String?>(null)
         private set
-    var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    var importIcon by mutableStateOf<ImageBitmap?>(null)
         private set
     var importMinimized by mutableStateOf(false)
 
@@ -583,7 +592,7 @@ class Shell private constructor(context: Context) {
     val pendingTitle: String? get() = questions.firstOrNull()?.title
 
     private class PickedFile(val uri: Uri, val name: String, val size: Long) {
-        val id = java.util.UUID.randomUUID().toString()
+        val id = UUID.randomUUID().toString()
     }
 
     fun importPackage(uri: Uri, onResult: (Result<List<ModManifest>>) -> Unit) =
@@ -665,7 +674,7 @@ class Shell private constructor(context: Context) {
 
     // the picker's own permission ends with the screen
     private fun keepAccess(uri: Uri, keep: Boolean) {
-        val read = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
         runCatching {
             if (keep) sourceContext.contentResolver.takePersistableUriPermission(uri, read)
             else sourceContext.contentResolver.releasePersistableUriPermission(uri, read)
@@ -690,9 +699,9 @@ class Shell private constructor(context: Context) {
     private var steamSearch: SteamWorkshop.Search? = null
     private var steamPage = 0
     private var steamGeneration = 0
-    private val steamPreviewCache = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(24, 0.75f, true) {
+    private val steamPreviewCache = object : LinkedHashMap<String, ImageBitmap>(24, 0.75f, true) {
         override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>?,
+            eldest: MutableMap.MutableEntry<String, ImageBitmap>?,
         ): Boolean = size > 24
     }
 
@@ -752,7 +761,7 @@ class Shell private constructor(context: Context) {
         return true
     }
 
-    internal fun steamPreview(item: SteamWorkshop.Listing): androidx.compose.ui.graphics.ImageBitmap? =
+    internal fun steamPreview(item: SteamWorkshop.Listing): ImageBitmap? =
         synchronized(steamPreviewCache) { steamPreviewCache[item.id] }
 
     internal fun openSteam(item: SteamWorkshop.Listing) {
@@ -763,35 +772,35 @@ class Shell private constructor(context: Context) {
     internal suspend fun steamPictureFile(item: SteamWorkshop.Listing): String? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val dir = java.io.File(sourceContext.cacheDir, "steam-picture")
+                val dir = File(sourceContext.cacheDir, "steam-picture")
                 dir.listFiles()?.firstOrNull { it.nameWithoutExtension == item.id }?.let { return@runCatching it.path }
                 val bytes = SteamWorkshop.downloadPreview(item.previewUrl)
                     ?: return@runCatching null
                 dir.deleteRecursively()
                 dir.mkdirs()
                 val gif = bytes.size > 3 && String(bytes, 0, 3, Charsets.US_ASCII) == "GIF"
-                val part = java.io.File(dir, "part")
+                val part = File(dir, "part")
                 part.writeBytes(bytes)
-                java.io.File(dir, item.id + if (gif) ".gif" else ".img").also { part.renameTo(it) }.path
+                File(dir, item.id + if (gif) ".gif" else ".img").also { part.renameTo(it) }.path
             }.getOrNull()
         }
 
     internal suspend fun loadSteamPreview(
         item: SteamWorkshop.Listing,
-    ): androidx.compose.ui.graphics.ImageBitmap? {
+    ): ImageBitmap? {
         steamPreview(item)?.let { return it }
         if (item.previewUrl.isBlank()) return null
         val bytes = withContext(Dispatchers.IO) {
             SteamWorkshop.downloadPreview(item.previewUrl)
         } ?: return null
         val bitmap = withContext(Dispatchers.Default) {
-            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192) sample *= 2
-            val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                 ?.let { it.asImageBitmap() }
         } ?: return null
         synchronized(steamPreviewCache) { steamPreviewCache[item.id] = bitmap }
@@ -848,14 +857,14 @@ class Shell private constructor(context: Context) {
         }
     }
 
-    private fun measurePackages(entries: List<Catalog.Entry>, cache: android.content.SharedPreferences) {
+    private fun measurePackages(entries: List<Catalog.Entry>, cache: SharedPreferences) {
         sizeJob?.cancel()
         sizeJob = scope.launch {
             val sizes = withContext(Dispatchers.IO) {
                 val edits = cache.edit()
                 val measured = entries.associateWith { entry ->
                     var total = 0L
-                    for (file in java.io.File(entry.assetDir).walkTopDown()) {
+                    for (file in File(entry.assetDir).walkTopDown()) {
                         ensureActive()
                         if (file.isFile) total += file.length()
                     }
@@ -997,8 +1006,6 @@ class Shell private constructor(context: Context) {
         }
     }
 }
-
-class ImportCancelled : Exception("import cancelled")
 
 private const val SHOWN_AT = "@shownAt"
 

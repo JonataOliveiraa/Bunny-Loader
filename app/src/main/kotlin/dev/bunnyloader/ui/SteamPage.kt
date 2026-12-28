@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
+import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.steam.SteamBbCode
