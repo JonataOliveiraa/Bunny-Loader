@@ -65,13 +65,13 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.AppSplash
-import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.GameBlockedDialog
-import dev.bunnyloader.ui.InicioTab
 import dev.bunnyloader.ui.LanguageConfirmDialog
 import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.components.LocalRemoteFiles
 import dev.bunnyloader.ui.components.LocalRemoteMedia
+import dev.bunnyloader.ui.explore.ExploreTab
+import dev.bunnyloader.ui.home.HomeTab
 import dev.bunnyloader.ui.imports.ImportDialogs
 import dev.bunnyloader.ui.imports.ImportOverlay
 import dev.bunnyloader.ui.modpage.ModBackdrop
@@ -268,8 +268,8 @@ private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String)
         androidx.compose.runtime.CompositionLocalProvider(LocalTabVisible provides visible) {
             PauseListAnimations({ !visible }) {
                 when (tab) {
-                    Tab.INICIO -> InicioTab(shell, onOpen)
-                    Tab.EXPLORAR -> ExplorarTab(shell, onOpen)
+                    Tab.INICIO -> HomeTab(shell, onOpen)
+                    Tab.EXPLORAR -> ExploreTab(shell, onOpen)
                     Tab.PACOTES -> PackagesTab(shell, onOpen)
                     Tab.CONFIG -> SettingsTab(shell)
                 }
