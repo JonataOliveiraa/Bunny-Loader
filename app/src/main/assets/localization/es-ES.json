@@ -84,6 +84,7 @@
   "ErrorTypeLoader": "tipo: loader",
   "About": "Acerca de",
   "BundledTerraria": "Terraria incluido",
+  "BackgroundScenery": "Escenarios de fondo",
   "QuickStart": "Inicio rápido",
   "QuickStartDescription": "El logo de Re-Logic desaparece al terminar la carga y el juego entra directamente al mundo elegido abajo. También se aplica al reiniciar desde el menú de mods.",
   "LoadingCharactersAndWorlds": "Cargando personajes y mundos...",

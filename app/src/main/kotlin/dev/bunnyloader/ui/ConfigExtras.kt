@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,6 +141,15 @@ fun PixelDialog(title: String, onDismiss: () -> Unit, content: @Composable () ->
             PixelText(title, size = Ts.Head)
             content()
         }
+    }
+}
+
+@Composable
+internal fun SceneryCredit() {
+    val uriHandler = LocalUriHandler.current
+    Column(Modifier.clickable { runCatching { uriHandler.openUri("https://craftpix.net/download/49620/") } }) {
+        PixelText(tr("BackgroundScenery"), size = Ts.Small, color = Bl.TextFaint)
+        PixelText("CraftPix.net", size = Ts.Body, color = Bl.PressedText)
     }
 }
 

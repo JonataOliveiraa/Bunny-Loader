@@ -1122,6 +1122,8 @@ fun ConfigTab(shell: Shell) {
                             tr("BundledTerraria"),
                             "${BundledRuntime.VERSION_NAME} (${BundledRuntime.VERSION_CODE})",
                         )
+                        Spacer(Modifier.height(8.dp))
+                        SceneryCredit()
                     }
                     SettingsDivider()
                     CatalogNumbers(shell, Modifier.padding(vertical = 10.dp))

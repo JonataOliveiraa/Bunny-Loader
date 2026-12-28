@@ -84,6 +84,7 @@
   "ErrorTypeLoader": "тип: загрузчик",
   "About": "О программе",
   "BundledTerraria": "Встроенная Terraria",
+  "BackgroundScenery": "Фоновые пейзажи",
   "QuickStart": "Быстрый запуск",
   "QuickStartDescription": "Логотип Re-Logic исчезает после загрузки, и игра сразу открывает выбранный ниже мир. Работает и при перезапуске из меню модов.",
   "LoadingCharactersAndWorlds": "Загрузка персонажей и миров...",

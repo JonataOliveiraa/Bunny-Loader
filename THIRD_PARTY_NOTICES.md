@@ -369,6 +369,17 @@ AndroidX and Jetpack Compose (The Android Open Source Project), the Kotlin stand
    limitations under the License.
 ```
 
+### Pixel art backgrounds (CraftPix)
+
+The scenery behind the launcher, by CraftPix.net, under the [CraftPix file license](https://craftpix.net/file-licenses/):
+
+- Free Nature Backgrounds Pixel Art: <https://craftpix.net/download/49620/>
+- Free Mountain Backgrounds Pixel Art: <https://craftpix.net/freebies/free-mountain-backgrounds-pixel-art/>
+- Free Pixel Art Cloud and Sky Backgrounds: <https://craftpix.net/freebies/free-pixel-art-cloud-and-sky-backgrounds/>
+- Free Crystal Cave Pixel Art Backgrounds: <https://craftpix.net/freebies/free-crystal-cave-pixel-art-backgrounds/>
+
+The app recolors them for dawn, dusk and night. The files are not in this repository: whoever builds the app downloads the packs and runs `tools/scenery.py`, and builds without them show a plain gradient.
+
 ### Comic Neue
 
 Only in builds made without the Andy font: the fallback font in `app/src/fontFallback/`. Copyright 2014 The Comic Neue Project Authors (<https://github.com/crozynski/comicneue>). SIL Open Font License 1.1; the full text is in `app/src/fontFallback/OFL.txt`.

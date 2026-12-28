@@ -84,6 +84,7 @@
   "ErrorTypeLoader": "type: loader",
   "About": "About",
   "BundledTerraria": "Bundled Terraria",
+  "BackgroundScenery": "Background scenery",
   "QuickStart": "Quick start",
   "QuickStartDescription": "The Re-Logic logo disappears when loading finishes, and the game enters the world below directly. Also applies when restarting from the Mod Menu.",
   "LoadingCharactersAndWorlds": "Loading characters and worlds...",
