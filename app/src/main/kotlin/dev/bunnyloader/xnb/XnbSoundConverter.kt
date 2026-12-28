@@ -34,7 +34,7 @@ internal object XnbSoundConverter {
             "XNB não é um efeito sonoro"
         }
         r.var7() // recursos compartilhados
-        r.var7() // índice do objeto principal
+        r.var7() // index of the main object
         val format = r.take(r.i32())
         val pcm = r.take(r.i32())
         require(format.size >= 16) { "formato de som curto demais no XNB" }

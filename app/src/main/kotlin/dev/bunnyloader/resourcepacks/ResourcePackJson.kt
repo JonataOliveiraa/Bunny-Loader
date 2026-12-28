@@ -31,7 +31,7 @@ internal object ResourcePackJson {
             when {
                 c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E' ||
                     c == '\'' || c == '\u2018' || c == '\u2019' -> {
-                    // Aspas duplas: barra escapa qualquer caractere; simples: só o fechamento.
+                    // double quotes: a backslash escapes any character; single: only the closing one
                     val double = c == '"' || c == '\u201C' || c == '\u201D' || c == '\u201E'
                     val close = when {
                         c == '"' -> '"'

@@ -163,7 +163,6 @@ class GameActivity : Activity() {
         }.onFailure { logFailure("DiscordPresence.start", it) }
     }
 
-
     @JvmField var MouseInside: Boolean = false
     @JvmField var MouseMode: Int = 0
     @JvmField val PressedStates = BooleanArray(330)

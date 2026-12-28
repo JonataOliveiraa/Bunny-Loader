@@ -39,7 +39,7 @@ internal object ResourcePackLayout {
         folder.walkTopDown().any { it.isFile && it.extension.lowercase() in SOUND_EXTENSIONS }
     }
 
-    /** Tipos presentes, som primeiro (capa não vira textura). */
+    /** Types present, sound first (its cover is not a texture). */
     fun kinds(sounds: Boolean, images: Boolean, fonts: Boolean): List<String> = buildList {
         if (sounds) add("sound")
         if (images) add("texture")

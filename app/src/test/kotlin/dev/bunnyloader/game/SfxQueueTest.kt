@@ -1,10 +1,10 @@
 package dev.bunnyloader.game
 
-import org.junit.Assert.*
-import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import org.junit.Assert.*
+import org.junit.Test
 
 class SfxQueueTest {
     private class Audio : SfxQueue.Backend {

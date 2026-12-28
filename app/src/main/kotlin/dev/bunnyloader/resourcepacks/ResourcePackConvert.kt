@@ -77,7 +77,6 @@ internal object ResourcePackConvert {
         return manifest
     }
 
-
     private fun convertPcTextures(root: File): Boolean = convertPcKind(
         listOfNotNull(ResourcePackLayout.images(root)), XnbTextureConverter::convertFolder,
         "texture", "texturas", {
@@ -97,7 +96,7 @@ internal object ResourcePackConvert {
         { !hasOtherKind && !ResourcePackLayout.hasSounds(root) },
     ) { ResourcePackLayout.hasSounds(root) }
 
-    /** [blocked]: falha total sem converter só é erro se nenhum outro tipo salvar o pack. */
+    /** [blocked]: when nothing converted, it is an error only if no other type saves the pack. */
     private fun convertPcKind(
         folders: List<File>,
         convert: (File) -> Pair<Int, List<String>>,

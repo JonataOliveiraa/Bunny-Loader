@@ -3,7 +3,7 @@ package dev.bunnyloader.xnb
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Corpo XNB descomprimido; erros vêm de quem chama (textos próprios de fonte/som no log). */
+/** An unpacked XNB body; the errors come from the caller, with its own words for fonts and sounds. */
 internal class XnbReader(
     private val data: ByteArray,
     private val truncated: String,
