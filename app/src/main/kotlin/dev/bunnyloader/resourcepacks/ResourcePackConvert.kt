@@ -1,6 +1,10 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
 import android.util.Log
+import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.PackLink
 import dev.bunnyloader.xnb.XnbFontConverter
 import dev.bunnyloader.xnb.XnbSoundConverter
 import dev.bunnyloader.xnb.XnbTextureConverter

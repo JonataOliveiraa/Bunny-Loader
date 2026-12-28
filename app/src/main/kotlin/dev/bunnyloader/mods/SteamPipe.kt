@@ -1,5 +1,6 @@
 package dev.bunnyloader.mods
 
+import dev.bunnyloader.resourcepacks.ResourcePackTexts
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipEntry

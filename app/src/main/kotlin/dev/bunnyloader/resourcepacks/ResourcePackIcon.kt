@@ -1,8 +1,9 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
+import dev.bunnyloader.mods.Catalog
 import java.io.ByteArrayOutputStream
 import java.io.File
 

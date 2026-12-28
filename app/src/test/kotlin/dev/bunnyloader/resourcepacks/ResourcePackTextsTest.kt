@@ -1,5 +1,6 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
+import dev.bunnyloader.mods.SteamTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

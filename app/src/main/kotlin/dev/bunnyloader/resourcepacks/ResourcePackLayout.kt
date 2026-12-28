@@ -1,5 +1,6 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
+import dev.bunnyloader.mods.Catalog
 import java.io.File
 import kotlinx.serialization.json.Json
 

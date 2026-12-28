@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

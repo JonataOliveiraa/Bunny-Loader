@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
 import java.io.File
 

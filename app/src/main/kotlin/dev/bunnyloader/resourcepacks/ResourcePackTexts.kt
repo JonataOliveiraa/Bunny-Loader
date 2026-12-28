@@ -1,4 +1,7 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
+
+import dev.bunnyloader.mods.ModRepository
+import java.io.File
 
 internal object ResourcePackTexts {
     private const val FOLDER = "localization"
@@ -11,9 +14,9 @@ internal object ResourcePackTexts {
     }
 
     private fun isUsed(path: String): Boolean =
-        path.substringAfterLast('.', "") in USED && !ResourcePackLayout.isPreviewImage(java.io.File(path))
+        path.substringAfterLast('.', "") in USED && !ResourcePackLayout.isPreviewImage(File(path))
 
-    fun present(dir: java.io.File): Boolean = ResourcePackLayout.childIgnoreCase(dir, FOLDER) != null
+    fun present(dir: File): Boolean = ResourcePackLayout.childIgnoreCase(dir, FOLDER) != null
 }
 
 /** Read before commit: it moves the folders. */

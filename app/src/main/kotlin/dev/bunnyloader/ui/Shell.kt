@@ -29,7 +29,7 @@ import dev.bunnyloader.mods.SteamWorkshop
 import dev.bunnyloader.mods.UpdateNotice
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.dueModUpdates
-import dev.bunnyloader.mods.uidsWithTexts
+import dev.bunnyloader.resourcepacks.uidsWithTexts
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.displayName
 import dev.bunnyloader.util.networkMessage

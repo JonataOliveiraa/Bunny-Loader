@@ -3,14 +3,18 @@ package dev.bunnyloader.mods
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.decodeFromString
+import dev.bunnyloader.resourcepacks.ResourcePackConvert
+import dev.bunnyloader.resourcepacks.ResourcePackIcon
+import dev.bunnyloader.resourcepacks.ResourcePackLayout
+import dev.bunnyloader.resourcepacks.ResourcePackSubpacks
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class ModRepository(private val context: Context) {
     val modsDir: File = packsDir(context).also { migrateFrom(File(context.filesDir, "mods"), it) }

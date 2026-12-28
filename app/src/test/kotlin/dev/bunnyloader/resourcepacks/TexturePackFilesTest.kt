@@ -1,7 +1,12 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.resourcepacks
 
+import dev.bunnyloader.mods.ModManifest
+import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.xnb.XnbTextureConverter
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.Base64
 import kotlinx.serialization.json.Json
@@ -150,13 +155,13 @@ Second line","Version":{"major":1,"minor":12}}""")
 
     private fun soundXnb(): ByteArray {
         // XNB SoundEffect mínimo: PCM 22050Hz mono 16bit, 4 amostras.
-        val out = java.io.ByteArrayOutputStream()
+        val out = ByteArrayOutputStream()
         fun i32(v: Int) { repeat(4) { out.write(v shr (it * 8)) } }
         fun text(t: String) { out.write(t.length); out.write(t.toByteArray()) }
         out.write("XNBw".toByteArray()); out.write(5); out.write(0); i32(0)
         out.write(1); text("Microsoft.Xna.Framework.Content.SoundEffectReader"); i32(0)
         out.write(0); out.write(1)
-        val format = java.nio.ByteBuffer.allocate(18).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val format = ByteBuffer.allocate(18).order(ByteOrder.LITTLE_ENDIAN)
             .putShort(1).putShort(1).putInt(22050).putInt(44100).putShort(2).putShort(16)
             .putShort(0).array()
         i32(format.size); out.write(format)
@@ -244,7 +249,7 @@ Second line","Version":{"major":1,"minor":12}}""")
     private fun textureXnb(
         format: Int, width: Int, height: Int, pixels: ByteArray, reader: String = "Texture2DReader",
     ): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+        val out = ByteArrayOutputStream()
         fun i32(v: Int) { repeat(4) { out.write(v shr (it * 8)) } }
         out.write("XNBw".toByteArray()); out.write(5); out.write(0); i32(0)
         val name = "Microsoft.Xna.Framework.Content.$reader"
