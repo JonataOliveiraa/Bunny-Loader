@@ -16,11 +16,11 @@ import dev.bunnyloader.util.formatCount
 
 @Composable
 internal fun CatalogNumbers(shell: Shell, modifier: Modifier = Modifier) {
-    val total = remember(shell.downloadCounts) { shell.downloadCounts.values.sum() }
+    val total = remember(shell.online.downloadCounts) { shell.online.downloadCounts.values.sum() }
     Row(modifier.fillMaxWidth()) {
         NumberCell("${shell.catalogEntries.size}", tr("StatInCatalog"), Modifier.weight(1f))
         if (total > 0) NumberCell(formatCount(total), tr("StatDownloads"), Modifier.weight(1f))
-        NumberCell("${shell.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
+        NumberCell("${shell.library.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
     }
 }
 

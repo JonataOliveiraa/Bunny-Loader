@@ -66,7 +66,7 @@ fun ExploreTab(shell: Shell, onOpen: (String) -> Unit) {
     val all = shell.catalogEntries
     val search = rememberPackageSearchIndex(all)
     val counts = remember(all) { all.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
-    val downloads = shell.downloadCounts
+    val downloads = shell.online.downloadCounts
     val language = UiLocalization.language
     val list = remember(all, type, query, search, sort, downloads, language) {
         sortExplore(searchPackages(all, query, type, index = search), sort, downloads, language)
@@ -131,7 +131,7 @@ fun ExploreTab(shell: Shell, onOpen: (String) -> Unit) {
                     items(list, key = { it.uid }, contentType = { "package" }) { e ->
                         StoreRow(e, shell, onOpen, isNew = e.uid in newIds)
                     }
-                    if (list.isEmpty() && shell.remoteStatus != RemoteStatus.Loading) {
+                    if (list.isEmpty() && shell.online.status != RemoteStatus.Loading) {
                         item { EmptyMessage(tr("NoPackagesMatchFilters")) }
                     }
                 }

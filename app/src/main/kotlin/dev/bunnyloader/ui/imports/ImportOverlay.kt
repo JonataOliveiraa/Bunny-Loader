@@ -8,13 +8,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,21 +46,21 @@ import dev.bunnyloader.ui.theme.Ts
 // Pergunta pendente sempre volta ao diálogo, mesmo minimizado.
 @Composable
 fun ImportOverlay(shell: Shell, modifier: Modifier = Modifier) {
-    val progress = shell.importProgress
-    val pending = shell.asking
+    val progress = shell.imports.progress
+    val pending = shell.questions.asking
     var lastProgress by remember { mutableStateOf(0f) }
     if (progress != null) lastProgress = progress
     LaunchedEffect(progress, pending) {
-        if (progress == null && !pending) shell.resetImportCard()
+        if (progress == null && !pending) shell.imports.resetCard()
     }
-    shell.pendingUpdate?.let { pkg ->
-        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell::answerUpdate)
+    shell.questions.update?.let { pkg ->
+        UpdateImportDialog(pkg.manifest, pkg.installed ?: pkg.manifest, shell.questions::answerUpdate)
     }
-    if (progress != null && !pending && !shell.importMinimized) {
+    if (progress != null && !pending && !shell.imports.minimized) {
         ImportProgressDialog(shell, progress)
     }
     AnimatedVisibility(
-        visible = progress != null && !pending && shell.importMinimized,
+        visible = progress != null && !pending && shell.imports.minimized,
         modifier = modifier,
         enter = slideInVertically(tween(250)) { it / 2 } + fadeIn(tween(250)) +
             scaleIn(tween(250), initialScale = 0.85f, transformOrigin = TransformOrigin(1f, 1f)),
@@ -77,8 +74,8 @@ fun ImportOverlay(shell: Shell, modifier: Modifier = Modifier) {
 @Composable
 private fun ImportProgressDialog(shell: Shell, progress: Float) {
     val pct = (progress.coerceIn(0f, 1f) * 100).toInt()
-    PixelDialog(tr("ImportingPackage"), onDismiss = { shell.importMinimized = true }) {
-        shell.importTitle?.let {
+    PixelDialog(tr("ImportingPackage"), onDismiss = { shell.imports.minimized = true }) {
+        shell.imports.title?.let {
             PixelText(it, size = Ts.Body, color = Bl.Text, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
         }
@@ -86,7 +83,7 @@ private fun ImportProgressDialog(shell: Shell, progress: Float) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PixelText(tr("PercentDone", pct), size = Ts.Body, color = Bl.TextDim,
                 modifier = Modifier.weight(1f))
-            PixelButton(tr("Minimize"), { shell.importMinimized = true },
+            PixelButton(tr("Minimize"), { shell.imports.minimized = true },
                 fill = Bl.TitleFill, fontSize = Ts.Small)
         }
     }
@@ -95,7 +92,7 @@ private fun ImportProgressDialog(shell: Shell, progress: Float) {
 @Composable
 private fun ImportMiniCard(shell: Shell, progress: Float) {
     val pct = (progress.coerceIn(0f, 1f) * 100).toInt()
-    PixelCard(Modifier.width(176.dp), onClick = { shell.importMinimized = false }) {
+    PixelCard(Modifier.width(176.dp), onClick = { shell.imports.minimized = false }) {
         Column(
             Modifier.padding(10.dp).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,16 +102,10 @@ private fun ImportMiniCard(shell: Shell, progress: Float) {
                 Modifier.size(56.dp).pixelPanel(fill = Bl.Select, raised = false),
                 contentAlignment = Alignment.Center,
             ) {
-                val icon = shell.importIcon
-                if (icon != null) {
-                    Image(icon, shell.importTitle, Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop)
-                } else {
-                    PixelIcon(R.drawable.ic_tab_pacotes, 36.dp)
-                }
+                PixelIcon(R.drawable.ic_tab_pacotes, 36.dp)
             }
             PixelText(
-                shell.importTitle ?: tr("ImportingPackage"),
+                shell.imports.title ?: tr("ImportingPackage"),
                 size = Ts.Small, color = Bl.Text, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, align = TextAlign.Center,
             )

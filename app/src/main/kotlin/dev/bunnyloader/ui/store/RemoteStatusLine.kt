@@ -15,15 +15,15 @@ import dev.bunnyloader.ui.theme.Ts
 
 @Composable
 internal fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
-    val status = shell.remoteStatus
+    val status = shell.online.status
     if (status !is RemoteStatus.Failed) return
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PixelText(
             tr("OnlineCatalog", status.message) +
-                if (shell.remote.isEmpty()) "" else tr("ShowingCachedList"),
+                if (shell.online.entries.isEmpty()) "" else tr("ShowingCachedList"),
             size = Ts.Small, color = Bl.Bad, modifier = Modifier.weight(1f),
         )
-        PixelButton(tr("TryAgain"), { shell.refreshRemote(force = true) },
+        PixelButton(tr("TryAgain"), { shell.online.refresh(force = true) },
             fontSize = Ts.Small)
     }
 }

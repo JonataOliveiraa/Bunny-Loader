@@ -53,14 +53,14 @@ internal fun ModHeader(
     onOpenPicture: (String?) -> Unit,
 ) {
     val m = entry.manifest
-    val installed = entry.uid in shell.installed
-    val on = entry.uid in shell.enabled
+    val installed = entry.uid in shell.library.installed
+    val on = entry.uid in shell.library.enabled
     var exportMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val exporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/x-bunnyloader-mod")
     ) { uri ->
         if (uri != null) {
-            exportMessage = shell.exportMod(entry.uid, uri).fold(
+            exportMessage = shell.library.export(entry.uid, uri).fold(
                 onSuccess = { tr("ModExported", m.nameFor(UiLocalization.language)) to true },
                 onFailure = { tr("Failed", it.message) to false },
             )
@@ -90,18 +90,18 @@ internal fun ModHeader(
             InfoCell(tr("Version"), "v${m.version}", Modifier.weight(1f))
             if (m.updated.isNotBlank()) InfoCell(tr("Updated"), formatDate(m.updated), Modifier.weight(1.4f))
             InfoCell(tr("Size"), formatSize(entry.sizeBytes), Modifier.weight(1f))
-            shell.downloadCounts[entry.uid]?.let {
+            shell.online.downloadCounts[entry.uid]?.let {
                 InfoCell(tr("Downloads"), formatCount(it), Modifier.weight(1f))
             }
             if (m.license.isNotBlank()) InfoCell(tr("License"), m.license, Modifier.weight(1f))
         }
 
         Spacer(Modifier.height(12.dp))
-        val update = shell.updateFor(entry.uid)
+        val update = shell.updates.available(entry.uid)
         if (!installed) {
             DownloadSlot(entry.uid, shell) {
                 PixelButton(
-                    tr("DownloadMod"), { shell.downloadPackage(entry) },
+                    tr("DownloadMod"), { shell.downloads.start(entry) },
                     Modifier.fillMaxWidth(), icon = R.drawable.ic_start,
                     fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed,
                 )
@@ -117,17 +117,17 @@ internal fun ModHeader(
                         PixelText(if (on) tr("On") else tr("Off"), size = Ts.Item,
                             color = if (on) Bl.PressedText else Bl.TextFaint,
                             modifier = Modifier.weight(1f))
-                        SwitchSprite(on) { shell.setEnabled(entry.uid, !on) }
+                        SwitchSprite(on) { shell.library.setEnabled(entry.uid, !on) }
                     }
                 }
-                PixelButton(tr("Remove"), { shell.uninstall(entry.uid) },
+                PixelButton(tr("Remove"), { shell.library.uninstall(entry.uid) },
                     icon = R.drawable.ic_trash, fontSize = Ts.Body,
                     fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed)
             }
             if (update != null) {
                 DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Body) {
                     PixelButton(
-                        tr("UpdateToVersion", update.manifest.version), { shell.downloadPackage(update) },
+                        tr("UpdateToVersion", update.manifest.version), { shell.downloads.start(update) },
                         Modifier.fillMaxWidth().padding(top = 8.dp), icon = R.drawable.ic_start,
                         fontSize = Ts.Body,
                         fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed,

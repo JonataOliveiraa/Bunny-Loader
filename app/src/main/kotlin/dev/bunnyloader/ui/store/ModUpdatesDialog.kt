@@ -36,23 +36,23 @@ import dev.bunnyloader.work.running
 
 @Composable
 fun ModUpdatesDialog(shell: Shell) {
-    val notices = shell.updateNotices
+    val notices = shell.updates.offered
     if (notices.isEmpty()) return
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(notices, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) shell.markUpdateNoticesShown()
+            if (event == Lifecycle.Event.ON_RESUME) shell.updates.markShown()
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) shell.markUpdateNoticesShown()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) shell.updates.markShown()
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val pending = notices.filter { !shell.isUpdated(it) && !shell.download(it.uid).running }
-    val busy = notices.any { shell.download(it.uid).running }
-    val allDone = notices.all(shell::isUpdated)
-    Dialog(onDismissRequest = shell::dismissUpdateNotices) {
+    val pending = notices.filter { !shell.updates.isUpdated(it) && !shell.downloads[it.uid].running }
+    val busy = notices.any { shell.downloads[it.uid].running }
+    val allDone = notices.all(shell.updates::isUpdated)
+    Dialog(onDismissRequest = shell.updates::dismiss) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = 600.dp).pixelPanel(corner = PixelCorner.LARGE)
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PixelText(tr("ModUpdates"), size = Ts.Head)
@@ -64,7 +64,7 @@ fun ModUpdatesDialog(shell: Shell) {
                 items(notices, key = { it.uid }) { entry -> UpdateNoticeRow(entry, shell) }
             }
             if (pending.size > 1) {
-                PixelButton(tr("UpdateAllCount", pending.size), shell::updateAllNotices,
+                PixelButton(tr("UpdateAllCount", pending.size), shell::updateAll,
                     Modifier.fillMaxWidth(), fill = Bl.Good, fontSize = Ts.Body)
             }
             PixelButton(
@@ -73,7 +73,7 @@ fun ModUpdatesDialog(shell: Shell) {
                     busy -> tr("ContinueInBackground")
                     else -> tr("NotNow")
                 },
-                shell::dismissUpdateNotices, Modifier.fillMaxWidth(), fontSize = Ts.Body,
+                shell.updates::dismiss, Modifier.fillMaxWidth(), fontSize = Ts.Body,
             )
         }
     }
@@ -81,11 +81,11 @@ fun ModUpdatesDialog(shell: Shell) {
 
 @Composable
 private fun UpdateNoticeRow(entry: Catalog.Entry, shell: Shell) {
-    val done = shell.isUpdated(entry)
+    val done = shell.updates.isUpdated(entry)
     Column(Modifier.fillMaxWidth().pixelPanel(fill = if (done) Bl.EnabledPanel else Bl.Select, raised = false)
         .padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PixelText(entry.manifest.nameFor(UiLocalization.language), size = Ts.Item)
-        val download = shell.download(entry.uid)
+        val download = shell.downloads[entry.uid]
         when {
             done -> Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,15 +93,15 @@ private fun UpdateNoticeRow(entry: Catalog.Entry, shell: Shell) {
                 PixelText("v${entry.manifest.version}", size = Ts.Small, color = Bl.TextDim)
             }
             download.running -> {
-                PixelText(tr("VersionChange", shell.installedVersion(entry.uid), entry.manifest.version),
+                PixelText(tr("VersionChange", shell.library.versions[entry.uid], entry.manifest.version),
                     size = Ts.Small, color = Bl.TextDim)
                 DownloadSlot(entry.uid, shell, size = Ts.Body) {}
             }
             else -> {
-                PixelText(tr("InstalledAndNewVersion", shell.installedVersion(entry.uid), entry.manifest.version),
+                PixelText(tr("InstalledAndNewVersion", shell.library.versions[entry.uid], entry.manifest.version),
                     size = Ts.Small, color = Bl.TextDim)
                 PixelButton(tr(if (download is PackageDownload.Finished && !download.ok) "TryAgain" else "Update"),
-                    { shell.downloadPackage(entry) }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
+                    { shell.downloads.start(entry) }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
             }
         }
         if (!done) DownloadResult(entry.uid, shell, onlyFailure = true)

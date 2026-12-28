@@ -74,8 +74,8 @@ private fun SteamDetailContent(item: SteamWorkshop.Listing, shell: Shell, onBack
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
-    val preview by produceState(shell.steamPreview(item), item.id) {
-        if (value == null) value = shell.loadSteamPreview(item)
+    val preview by produceState(shell.steam.previews.cached(item), item.id) {
+        if (value == null) value = shell.steam.previews.load(item)
     }
     val description by produceState(emptyList<MdBlock>(), item.description) {
         value = withContext(MediaDispatcher) { Markdown.parse(SteamBbCode.toMarkdown(item.description)) }
@@ -89,12 +89,12 @@ private fun SteamDetailContent(item: SteamWorkshop.Listing, shell: Shell, onBack
         )
     }
     val url = "https://steamcommunity.com/sharedfiles/filedetails/?id=${item.id}"
-    val installed = remember(shell.packages, url) { shell.packages.any { e -> e.manifest.links.any { it.url == url } } }
+    val installed = remember(shell.library.packages, url) { shell.library.packages.any { e -> e.manifest.links.any { it.url == url } } }
     var viewing by remember { mutableStateOf<Pair<List<ViewerImage>, Int>?>(null) }
     var opening by remember { mutableStateOf<Job?>(null) }
     val openPicture = {
         if (opening?.isActive != true) opening = scope.launch {
-            shell.steamPictureFile(item)?.let { viewing = listOf(ViewerImage(it, item.title)) to 0 }
+            shell.steam.previews.file(item)?.let { viewing = listOf(ViewerImage(it, item.title)) to 0 }
         }
     }
     // null = still downloading; a picture that fails leaves the list

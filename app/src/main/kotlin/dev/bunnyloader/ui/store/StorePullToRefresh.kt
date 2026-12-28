@@ -38,8 +38,8 @@ internal fun StorePullToRefresh(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberPullToRefreshState()
-    val loading = shell.remoteStatus == RemoteStatus.Loading
-    val refresh = { shell.refreshRemote(force = true) }
+    val loading = shell.online.status == RemoteStatus.Loading
+    val refresh = { shell.online.refresh(force = true) }
 
     Box(
         modifier.clipToBounds()
@@ -82,7 +82,7 @@ internal fun StorePullToRefresh(
                         Modifier.rotate(distance.coerceIn(0f, 1f) * 180f))
                 }
 
-                val progress = shell.remoteProgress
+                val progress = shell.online.progress
 
                 PixelText(
                     when {

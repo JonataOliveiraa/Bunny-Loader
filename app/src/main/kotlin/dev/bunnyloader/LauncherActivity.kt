@@ -38,7 +38,7 @@ class LauncherActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var intro by rememberSaveable { mutableStateOf(savedInstanceState == null) }
                 LauncherScreen(model.shell, showDialogs = !intro)
-                if (intro) AppSplash({ !model.shell.refreshingPackages }) { intro = false }
+                if (intro) AppSplash({ !model.shell.library.refreshing }) { intro = false }
             }
         }
     }

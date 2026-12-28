@@ -88,7 +88,7 @@ internal fun FeaturedCard(
             ) {
                 PixelTag(entry.manifest.category, categoryColor(entry.manifest.category))
                 StoreStatusTag(entry, shell)
-                shell.downloadCounts[entry.uid]?.let { DownloadCount(it) }
+                shell.online.downloadCounts[entry.uid]?.let { DownloadCount(it) }
                 Spacer(Modifier.weight(1f))
                 PixelText(tr("ViewDetails"), size = Ts.Small, color = Bl.PressedText)
                 PixelIcon(R.drawable.ic_seta_esq, 16.dp, Modifier.rotate(180f))
@@ -99,12 +99,12 @@ internal fun FeaturedCard(
 
 @Composable
 private fun StoreStatusTag(entry: Catalog.Entry, shell: Shell) {
-    val download = shell.download(entry.uid)
+    val download = shell.downloads[entry.uid]
     when {
         download is PackageDownload.Downloading && download.progress < 1f ->
             PixelTag("${(download.progress * 100).toInt()}%")
         download != null && download.running -> PixelTag(download.label())
-        shell.updateFor(entry.uid) != null -> PixelTag(tr("Update"), Bl.Good)
-        entry.uid in shell.installed -> PixelTag(tr("Installed"))
+        shell.updates.available(entry.uid) != null -> PixelTag(tr("Update"), Bl.Good)
+        entry.uid in shell.library.installed -> PixelTag(tr("Installed"))
     }
 }

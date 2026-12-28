@@ -35,10 +35,10 @@ import dev.bunnyloader.util.formatSize
 
 @Composable
 internal fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
-    val preview by produceState(shell.steamPreview(item), item.id) {
-        if (value == null) value = shell.loadSteamPreview(item)
+    val preview by produceState(shell.steam.previews.cached(item), item.id) {
+        if (value == null) value = shell.steam.previews.load(item)
     }
-    PixelCard(Modifier.fillMaxWidth(), onClick = { shell.openSteam(item) }) {
+    PixelCard(Modifier.fillMaxWidth(), onClick = { shell.steam.open = item }) {
         Column(Modifier.padding(10.dp).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(

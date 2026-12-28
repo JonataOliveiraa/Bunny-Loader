@@ -15,7 +15,7 @@ import dev.bunnyloader.ui.theme.Ts
 internal fun SteamDownloadButton(item: SteamWorkshop.Listing, shell: Shell, wide: Boolean) {
     val size = if (wide) Ts.Item else Ts.Small
     DownloadSlot(item.id, shell, wide = wide, size = size) {
-        PixelButton(tr("SteamDownload"), { shell.downloadSteam(item) }, if (wide) Modifier.fillMaxWidth() else Modifier,
+        PixelButton(tr("SteamDownload"), { shell.downloads.start(item) }, if (wide) Modifier.fillMaxWidth() else Modifier,
             icon = R.drawable.ic_start.takeIf { wide }, fontSize = size)
     }
 }

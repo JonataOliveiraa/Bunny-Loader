@@ -12,7 +12,7 @@ import dev.bunnyloader.work.PackageDownload
 
 @Composable
 internal fun DownloadResult(id: String, shell: Shell, modifier: Modifier = Modifier, onlyFailure: Boolean = false) {
-    val result = shell.download(id) as? PackageDownload.Finished ?: return
+    val result = shell.downloads[id] as? PackageDownload.Finished ?: return
     if (result.ok && onlyFailure) return
     PixelText(result.message, size = Ts.Small, color = if (result.ok) Bl.PressedText else Bl.Bad,
         modifier = modifier.padding(top = 6.dp))

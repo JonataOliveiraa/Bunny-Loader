@@ -80,8 +80,8 @@ fun SettingsTab(shell: Shell) {
 
             SectionTitle(tr("Collection"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("${shell.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
-                Stat("${shell.enabled.size}", tr("StatEnabled"), Modifier.weight(1f))
+                Stat("${shell.library.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
+                Stat("${shell.library.enabled.size}", tr("StatEnabled"), Modifier.weight(1f))
                 Stat("${shell.catalogEntries.size}", tr("StatInCatalog"), Modifier.weight(1f))
             }
 

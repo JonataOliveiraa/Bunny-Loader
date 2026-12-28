@@ -52,7 +52,7 @@ fun ModDetail(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
 @Composable
 private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> Unit) {
     val catalog = shell.catalog
-    entry.remote?.let { LaunchedEffect(entry.uid) { shell.requestStorePage(entry.uid) } }
+    entry.remote?.let { LaunchedEffect(entry.uid) { shell.online.requestPage(entry.uid) } }
     val m = entry.manifest
     val uriHandler = LocalUriHandler.current
     val style = remember(m.theme) {
@@ -75,7 +75,7 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
         )
     }
     val pageSet = rememberPages(entry, catalog)
-    val loading = pageSet == null || (pageSet.texts.waiting && entry.uid !in shell.storeFailures)
+    val loading = pageSet == null || (pageSet.texts.waiting && entry.uid !in shell.online.failures)
     val media = LocalRemoteMedia.current(entry)
     // nothing to say: no tab and no box
     val pages = remember(pageSet, media) {

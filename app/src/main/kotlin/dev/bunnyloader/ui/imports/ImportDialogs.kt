@@ -5,5 +5,5 @@ import dev.bunnyloader.launcher.Shell
 
 @Composable
 internal fun ImportDialogs(shell: Shell) {
-    shell.pendingSubpacks?.let { pkg -> SubpackDialog(pkg, shell.pendingTitle, shell::answerSubpacks) }
+    shell.questions.subpacks?.let { pkg -> SubpackDialog(pkg, shell.questions.title, shell.questions::answerSubpacks) }
 }

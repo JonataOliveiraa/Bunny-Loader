@@ -37,7 +37,7 @@ internal fun StoreRow(
     isNew: Boolean = false,
     fill: Color = Bl.Panel,
 ) {
-    ModRow(entry, shell.catalog, { onOpen(entry.uid) }, modifier, fill = fill, downloads = shell.downloadCounts[entry.uid],
+    ModRow(entry, shell.catalog, { onOpen(entry.uid) }, modifier, fill = fill, downloads = shell.online.downloadCounts[entry.uid],
         footer = {
             DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Small) {}
             DownloadResult(entry.uid, shell, onlyFailure = true)
@@ -45,7 +45,7 @@ internal fun StoreRow(
     ) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (isNew) NewBadge(entry.uid)
-            if (!shell.download(entry.uid).running) StoreDownloadButton(entry, shell)
+            if (!shell.downloads[entry.uid].running) StoreDownloadButton(entry, shell)
         }
     }
 }
@@ -53,16 +53,16 @@ internal fun StoreRow(
 /** Small, so the row keeps its height; the progress goes under it. */
 @Composable
 private fun StoreDownloadButton(entry: Catalog.Entry, shell: Shell) {
-    val update = shell.updateFor(entry.uid)
+    val update = shell.updates.available(entry.uid)
     val description = tr("DownloadMod")
     when {
-        update != null -> PixelButton(tr("Update"), { shell.downloadPackage(update) },
+        update != null -> PixelButton(tr("Update"), { shell.downloads.start(update) },
             fill = Bl.Good, fontSize = Ts.Small, padX = 10.dp)
-        entry.uid in shell.installed -> PixelTag(tr("Installed"))
+        entry.uid in shell.library.installed -> PixelTag(tr("Installed"))
         else -> Box(
             Modifier.size(44.dp).pixelPanel(fill = Bl.Button)
                 .semantics { contentDescription = description }
-                .pixelClickable { shell.downloadPackage(entry) },
+                .pixelClickable { shell.downloads.start(entry) },
             contentAlignment = Alignment.Center,
         ) { PixelIcon(R.drawable.ic_download, 20.dp) }
     }

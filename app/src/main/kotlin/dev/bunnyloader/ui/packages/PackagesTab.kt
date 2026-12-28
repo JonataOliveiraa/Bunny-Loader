@@ -52,14 +52,14 @@ import kotlinx.coroutines.delay
 fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(PackType.MOD) }
-    val search = rememberPackageSearchIndex(shell.packages)
-    val packages = remember(shell.packages, shell.enabled, type, query, search) {
-        filterPackages(shell.packages, shell.enabled, PackageStatus.ALL, PackageSort.LOAD, type, query, index = search)
+    val search = rememberPackageSearchIndex(shell.library.packages)
+    val packages = remember(shell.library.packages, shell.library.enabled, type, query, search) {
+        filterPackages(shell.library.packages, shell.library.enabled, PackageStatus.ALL, PackageSort.LOAD, type, query, index = search)
     }
-    val counts = remember(shell.packages) { shell.packages.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
+    val counts = remember(shell.library.packages) { shell.library.packages.flatMap { it.manifest.packTypes }.groupingBy { it }.eachCount() }
     val manualOrder = query.isBlank()
     // A posição vive no Shell: voltar do detalhe não reseta a lista.
-    val state = shell.packagesListState
+    val state = shell.library.listState
     var lastFilter by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(type, query) {
         val key = "$type|$query"
@@ -79,13 +79,13 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    LaunchedEffect(shell.packages) {
-        val installed = shell.packages.map { it.uid }.toSet()
+    LaunchedEffect(shell.library.packages) {
+        val installed = shell.library.packages.map { it.uid }.toSet()
         if (selected.any { it !in installed }) selected = selected intersect installed
     }
-    val importing = shell.importBusy
+    val importing = shell.imports.busy
     val reportImport: (Result<List<ModManifest>>) -> Unit = { result ->
-        shell.importNotice = result.fold(
+        shell.imports.message = result.fold(
             onSuccess = { installed ->
                 if (installed.size == 1) {
                     tr("InstalledCount", installed[0].nameFor(UiLocalization.language)) to true
@@ -104,15 +104,15 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.size == 1) {
-            shell.importPackage(uris[0], reportImport)
+            shell.imports.start(uris[0], reportImport)
         } else if (uris.isNotEmpty()) {
-            shell.importPackages(uris) { installed, cancelled, failures ->
+            shell.imports.start(uris) { installed, cancelled, failures ->
                 val summary = buildString {
                     append(tr("ImportSummary", installed, failures.size, cancelled))
                     failures.take(3).forEach { append("\n").append(it) }
                     if (failures.size > 3) append("\n").append(tr("ImportFailedMore", failures.size - 3))
                 }
-                shell.importNotice = summary to failures.isEmpty()
+                shell.imports.message = summary to failures.isEmpty()
             }
         }
     }
@@ -124,7 +124,7 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
         ) {
             PixelText(tr("Packages"), size = Ts.Big, modifier = Modifier.weight(1f))
             PixelText(if (selecting) tr("SelectedCount", selected.size)
-                      else tr("EnabledOfTotal", shell.enabled.size, shell.installed.size),
+                      else tr("EnabledOfTotal", shell.library.enabled.size, shell.library.installed.size),
                 size = Ts.Body, color = Bl.TextDim)
             PixelButton(
                 if (selecting) tr("Cancel") else tr("SelectPackages"),
@@ -147,7 +147,7 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(tr("Cancel"), { confirmDelete = false }, Modifier.weight(1f), fontSize = Ts.Body)
                     PixelButton(tr("Remove"), {
-                        shell.uninstallMany(selected, afterMs = 780)
+                        shell.library.uninstallMany(selected, afterMs = 780)
                         selected = emptySet(); selecting = false; confirmDelete = false
                     }, Modifier.weight(1f), fill = Bl.TitleFill, fontSize = Ts.Body)
                 }
@@ -172,11 +172,11 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
                 }
             }
         }
-        shell.importNotice?.let { (texto, ok) ->
+        shell.imports.message?.let { (texto, ok) ->
             PixelText(texto, size = Ts.Small, color = if (ok) Bl.TextDim else Bl.Bad,
                 modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 6.dp))
         }
-        shell.packageError?.let {
+        shell.library.error?.let {
             PixelText(it, size = Ts.Small, color = Bl.Bad, modifier = Modifier.padding(horizontal = EdgePad))
         }
         SearchField(query, { query = it }, Modifier.padding(start = EdgePad, end = EdgePad, top = 10.dp))
@@ -189,10 +189,10 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PixelButton(tr("EnableSelected"), {
-                    shell.setEnabledMany(selected, true); selected = emptySet(); selecting = false
+                    shell.library.setEnabledMany(selected, true); selected = emptySet(); selecting = false
                 }, Modifier.weight(1f), fontSize = Ts.Body)
                 PixelButton(tr("DisableSelected"), {
-                    shell.setEnabledMany(selected, false); selected = emptySet(); selecting = false
+                    shell.library.setEnabledMany(selected, false); selected = emptySet(); selecting = false
                 }, Modifier.weight(1f), fontSize = Ts.Body)
                 PixelButton(tr("Remove"), { confirmDelete = true },
                     Modifier.weight(1f), fontSize = Ts.Body)
@@ -205,19 +205,19 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
         DraggablePackageList(
             state = state,
             uids = remember(packages) { packages.map { it.uid } },
-            enabledUids = shell.enabled,
+            enabledUids = shell.library.enabled,
             reorderEnabled = manualOrder && !selecting,
-            onDrop = shell::moveModTo,
-            animateMoves = animateMoves && shell.removing.isEmpty(),
+            onDrop = shell.library::move,
+            animateMoves = animateMoves && shell.library.removing.isEmpty(),
             raisedUid = movedUid,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            empty = { EmptyMessage(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
-                           else if (shell.installed.isEmpty()) tr("PackagesEmpty")
+            empty = { EmptyMessage(if (shell.library.refreshing && shell.library.packages.isEmpty()) tr("ReadingPackages")
+                           else if (shell.library.installed.isEmpty()) tr("PackagesEmpty")
                            else tr("NoPackagesInThisFilter")) },
         ) { index, modifier, preview ->
             val e = packages[index]
-            val fill = if (preview) Bl.PressedBorder else if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
-            val dust = if (e.uid in shell.removing) rememberDust(e.uid) else null
+            val fill = if (preview) Bl.PressedBorder else if (e.uid in shell.library.enabled) Bl.EnabledPanel else Bl.DisabledPanel
+            val dust = if (e.uid in shell.library.removing) rememberDust(e.uid) else null
             Box(modifier) {
             ModRow(e, shell.catalog, {
                 if (!preview) {
@@ -230,19 +230,19 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
                 fill = fill, faint = if (preview) Bl.Text else Bl.TextFaint, besideIcon = if (selecting) ({
                 SelectCheckbox(e.uid in selected)
             }) else if (manualOrder) ({
-                val canMoveUp = index > 0 && (packages[index - 1].uid in shell.enabled) == (e.uid in shell.enabled)
-                val canMoveDown = index < packages.lastIndex && (packages[index + 1].uid in shell.enabled) == (e.uid in shell.enabled)
+                val canMoveUp = index > 0 && (packages[index - 1].uid in shell.library.enabled) == (e.uid in shell.library.enabled)
+                val canMoveDown = index < packages.lastIndex && (packages[index + 1].uid in shell.library.enabled) == (e.uid in shell.library.enabled)
                 ModOrderButtons(e.manifest.nameFor(UiLocalization.language), canMoveUp, canMoveDown,
-                    { if (!preview) { animateNextMove(e.uid); shell.moveModTo(e.uid, packages[index - 1].uid) } },
-                    { if (!preview) { animateNextMove(e.uid); shell.moveModTo(e.uid, packages[index + 1].uid) } })
+                    { if (!preview) { animateNextMove(e.uid); shell.library.move(e.uid, packages[index - 1].uid) } },
+                    { if (!preview) { animateNextMove(e.uid); shell.library.move(e.uid, packages[index + 1].uid) } })
             }) else null) {
-                SwitchSprite(e.uid in shell.enabled) {
+                SwitchSprite(e.uid in shell.library.enabled) {
                     if (!preview) {
                         if (state.anchoredAt(e.uid)) {
                             state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
                         }
                         animateNextMove(e.uid)
-                        shell.setEnabled(e.uid, e.uid !in shell.enabled)
+                        shell.library.setEnabled(e.uid, e.uid !in shell.library.enabled)
                     }
                 }
             }

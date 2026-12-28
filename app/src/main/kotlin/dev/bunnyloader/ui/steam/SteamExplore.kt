@@ -36,31 +36,31 @@ import kotlinx.coroutines.delay
 internal fun SteamExplore(
     shell: Shell, query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val state = shell.steamListState
+    val state = shell.steam.listState
 
-    LaunchedEffect(query, shell.steamTags, shell.steamSort) {
+    LaunchedEffect(query, shell.steam.tags, shell.steam.sort) {
         delay(450)
         // same search on return: keep the scroll
-        if (shell.loadSteam(query, reset = true)) state.scrollToItem(0)
+        if (shell.steam.load(query, reset = true)) state.scrollToItem(0)
     }
-    LaunchedEffect(state, shell.steamItems.size, shell.steamLoading, shell.steamEnd) {
+    LaunchedEffect(state, shell.steam.items.size, shell.steam.loading, shell.steam.ended) {
         snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last ->
-                if (last >= shell.steamItems.size - 10 && shell.steamItems.isNotEmpty()) {
-                    shell.loadSteam(query)
+                if (last >= shell.steam.items.size - 10 && shell.steam.items.isNotEmpty()) {
+                    shell.steam.load(query)
                 }
             }
     }
     Column(modifier.fillMaxWidth()) {
-        SteamTagFilter(shell.steamTags, shell::toggleSteamTag, Modifier.padding(bottom = 8.dp))
-        FilterResultLine(shell.steamTotal, query.isNotBlank() || shell.steamTags.isNotEmpty(),
-            { onQuery(""); shell.toggleSteamTag(null) },
+        SteamTagFilter(shell.steam.tags, shell.steam::toggleTag, Modifier.padding(bottom = 8.dp))
+        FilterResultLine(shell.steam.total, query.isNotBlank() || shell.steam.tags.isNotEmpty(),
+            { onQuery(""); shell.steam.toggleTag(null) },
             Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
-            SortButton(shell.steamSort, SteamWorkshop.Sort.entries, {
+            SortButton(shell.steam.sort, SteamWorkshop.Sort.entries, {
                 tr(if (it == SteamWorkshop.Sort.TREND && query.isNotBlank()) "SortRelevance" else it.label)
-            }) { shell.steamSort = it }
+            }) { shell.steam.sort = it }
         }
-        shell.steamError?.let { message ->
+        shell.steam.error?.let { message ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -69,7 +69,7 @@ internal fun SteamExplore(
                     modifier = Modifier.weight(1f))
                 PixelButton(tr("TryAgain"), {
                     // keeps the pages already loaded
-                    shell.loadSteam(query, reset = shell.steamItems.isEmpty(), retry = true)
+                    shell.steam.load(query, reset = shell.steam.items.isEmpty(), retry = true)
                 }, fontSize = Ts.Small)
             }
         }
@@ -86,16 +86,16 @@ internal fun SteamExplore(
                     item(key = "steam-about", contentType = "about") {
                         PixelText(tr("SteamAbout"), size = Ts.Small, color = Bl.TextDim)
                     }
-                    items(shell.steamItems, key = { "steam:" + it.id }, contentType = { "steam" }) { item ->
+                    items(shell.steam.items, key = { "steam:" + it.id }, contentType = { "steam" }) { item ->
                         SteamRow(item, shell)
                     }
-                    if (shell.steamLoading) {
+                    if (shell.steam.loading) {
                         item(key = "steam-loading", contentType = "loading") {
                             PixelText(tr("SteamLoading"), size = Ts.Small, color = Bl.TextDim,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                 align = TextAlign.Center)
                         }
-                    } else if (shell.steamItems.isEmpty() && shell.steamError == null) {
+                    } else if (shell.steam.items.isEmpty() && shell.steam.error == null) {
                         item(key = "steam-empty", contentType = "empty") {
                             EmptyMessage(tr("SteamNoResults"))
                         }

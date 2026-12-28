@@ -23,24 +23,24 @@ import dev.bunnyloader.ui.theme.Ts
 @Composable
 fun SourceLocationsSettings(shell: Shell) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) shell.addSourceFolder(uri)
+        if (uri != null) shell.sources.addFolder(uri)
     }
     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelText(tr("SourceLocationsDescription"), size = Ts.Small, color = Bl.TextDim)
-        for (folder in shell.sourceFolders) {
+        for (folder in shell.sources.folders) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     if (folder.id.isEmpty()) PixelText(tr("DefaultFolder"), size = Ts.Small)
                     PixelText(folder.label, size = Ts.Tiny, color = Bl.TextFaint)
                 }
                 if (folder.id.isNotEmpty()) PixelButton(tr("RemoveSourceLocation"), {
-                    if (!shell.sourceBusy) shell.removeSourceFolder(folder.id)
+                    if (!shell.sources.busy) shell.sources.removeFolder(folder.id)
                 }, fontSize = Ts.Tiny)
             }
         }
-        PixelButton(tr("AddFolder"), { if (!shell.sourceBusy) picker.launch(null) },
+        PixelButton(tr("AddFolder"), { if (!shell.sources.busy) picker.launch(null) },
             Modifier.fillMaxWidth(), fontSize = Ts.Small)
-        shell.sourceMessage?.takeIf { it.isNotBlank() }?.let { PixelText(it, size = Ts.Tiny, color = Bl.TextDim) }
+        shell.sources.message?.takeIf { it.isNotBlank() }?.let { PixelText(it, size = Ts.Tiny, color = Bl.TextDim) }
     }
 }

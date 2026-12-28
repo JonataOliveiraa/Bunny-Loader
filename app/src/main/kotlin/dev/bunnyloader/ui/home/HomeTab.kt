@@ -33,15 +33,15 @@ fun HomeTab(shell: Shell, onOpen: (String) -> Unit) {
     val sway = remember { LogoSway() }
     val scroll = rememberLazyListState()
     val catalogEntries = shell.catalogEntries
-    val featured = remember(shell.featuredUids, catalogEntries, shell.entries) {
-        shell.featuredUids.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
+    val featured = remember(shell.online.featured, catalogEntries, shell.library.bundled) {
+        shell.online.featured.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
             .ifEmpty {
-                listOfNotNull(shell.entries.firstOrNull { it.manifest.featured } ?: shell.entries.firstOrNull())
+                listOfNotNull(shell.library.bundled.firstOrNull { it.manifest.featured } ?: shell.library.bundled.firstOrNull())
             }
     }
-    val counts = shell.downloadCounts
-    val curated = remember(shell.popularUids, catalogEntries) {
-        shell.popularUids.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
+    val counts = shell.online.downloadCounts
+    val curated = remember(shell.online.popular, catalogEntries) {
+        shell.online.popular.mapNotNull { uid -> catalogEntries.firstOrNull { it.uid == uid } }
     }
     val ranked = curated.isNotEmpty() || counts.isNotEmpty()
     val popular = remember(catalogEntries, counts, featured, curated) {

@@ -70,7 +70,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     val focus = LocalFocusManager.current
 
     LaunchedEffect(tab) {
-        if (tab == Tab.INICIO || tab == Tab.EXPLORAR) shell.refreshRemote()
+        if (tab == Tab.INICIO || tab == Tab.EXPLORAR) shell.online.refresh()
     }
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -82,10 +82,10 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     }
 
     BackHandler(enabled = openMod != null) { openMod = null }
-    BackHandler(enabled = openMod == null && shell.steamOpen != null) { shell.steamOpen = null }
+    BackHandler(enabled = openMod == null && shell.steam.open != null) { shell.steam.open = null }
     // else the search keyboard covers the page and eats the first back
-    LaunchedEffect(openMod, shell.steamOpen) {
-        if (openMod != null || shell.steamOpen != null) focus.clearFocus()
+    LaunchedEffect(openMod, shell.steam.open) {
+        if (openMod != null || shell.steam.open != null) focus.clearFocus()
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -95,16 +95,16 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
             if (event == Lifecycle.Event.ON_PAUSE) paused = true
             if (paused && event == Lifecycle.Event.ON_RESUME) {
                 paused = false
-                shell.rescan()
-                shell.refreshRemote()
+                shell.library.rescan()
+                shell.online.refresh()
             }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val requestFiles = remember(shell) { shell::requestRemoteFiles }
-    val mediaEntry = remember(shell) { shell::mediaEntry }
+    val requestFiles = remember(shell) { shell.online::requestFiles }
+    val mediaEntry = remember(shell) { shell.online::withMedia }
     CompositionLocalProvider(
         LocalRemoteFiles provides requestFiles,
         LocalRemoteMedia provides mediaEntry,
@@ -112,7 +112,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bl.BackdropTop, Bl.BackdropBottom)))) {
             Scenery(covered = NavBarHeight, Modifier.fillMaxSize())
             val detail = openMod?.let { shell.entry(it) }
-            val steam = shell.steamOpen.takeIf { detail == null }
+            val steam = shell.steam.open.takeIf { detail == null }
             detail?.let { entry ->
                 key(entry.uid) { ModBackdrop(entry, shell.catalog, Modifier.fillMaxSize()) }
             }
@@ -125,7 +125,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                             }
                         }
                         if (detail != null) ModDetail(detail, shell) { openMod = null }
-                        if (steam != null) SteamDetail(steam, shell) { shell.steamOpen = null }
+                        if (steam != null) SteamDetail(steam, shell) { shell.steam.open = null }
                     }
                 }
                 NavBar(
@@ -135,7 +135,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                         if (it !in visited) visited.add(it)
                         tab = it
                         openMod = null
-                        shell.steamOpen = null
+                        shell.steam.open = null
                     },
                     onStart = {
                         val status = Eligibility.check(ctx)

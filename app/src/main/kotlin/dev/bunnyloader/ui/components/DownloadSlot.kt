@@ -36,7 +36,7 @@ internal fun DownloadSlot(
     id: String, shell: Shell, modifier: Modifier = Modifier, wide: Boolean = true, size: Int = Ts.Item,
     idle: @Composable () -> Unit,
 ) {
-    val state = shell.download(id)
+    val state = shell.downloads[id]
     if (state == null || !state.running) {
         idle()
         return
@@ -61,7 +61,7 @@ internal fun DownloadSlot(
             Box(
                 Modifier.fillMaxHeight().width(40.dp).pixelPanel(fill = Bl.Button)
                     .semantics { contentDescription = tr("Cancel") }
-                    .pixelClickable { shell.cancelDownload(id) },
+                    .pixelClickable { shell.downloads.cancel(id) },
                 contentAlignment = Alignment.Center,
             ) { PixelIcon(R.drawable.ic_fechar, 16.dp) }
         }
