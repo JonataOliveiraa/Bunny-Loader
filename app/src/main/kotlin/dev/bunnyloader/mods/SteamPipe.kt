@@ -15,10 +15,12 @@ internal object SteamPipe {
     ) {
         if (manifestId == 0L) SteamPipeSupport.fail("a Steam não informou o manifest deste item")
         var hosts = SteamCdn.hosts()
+        onProgress(0f) // also the cancel check
         val session = SteamCmSession.open()
         val depotKey: ByteArray
         var manifest: SteamManifest.Manifest
         try {
+            onProgress(0f)
             depotKey = session.depotKey(appId)
             var code = session.manifestRequestCode(appId, manifestId)
             SteamPipeSupport.log("manifest: tentando ${hosts.size} hosts da CDN")
@@ -57,20 +59,22 @@ internal object SteamPipe {
         try {
             val deadline = System.currentTimeMillis() + SteamPipeSupport.DOWNLOAD_DEADLINE_MS
             var downloaded = 0L
-            for (chunk in chunks) {
+            SteamChunkPool.run(chunks, onTick = { done ->
                 if (System.currentTimeMillis() > deadline) {
                     SteamPipeSupport.fail("o download demorou demais e foi cancelado")
                 }
-                val plain = SteamChunk.download(hosts, appId, chunk, depotKey)
-                File(workDir, chunk.shaHex).writeBytes(plain)
-                downloaded += chunk.compressedSize
+                downloaded += done?.compressedSize ?: 0
                 onProgress((downloaded.toFloat() / totalCompressed).coerceIn(0f, 1f))
+            }) { chunk, stopped ->
+                val plain = SteamChunk.download(hosts, appId, chunk, depotKey, stopped)
+                File(workDir, chunk.shaHex).writeBytes(plain)
             }
             val part = File(dest.path + ".part")
             part.delete()
             try {
                 ZipOutputStream(part.outputStream().buffered()).use { zip ->
                     for (file in manifest.files) {
+                        onProgress(1f) // cancel check
                         if (file.isDirectory) continue
                         val name = checkedEntryName(file.name)
                         zip.putNextEntry(ZipEntry(name))

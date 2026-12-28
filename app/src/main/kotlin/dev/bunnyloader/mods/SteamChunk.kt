@@ -16,6 +16,7 @@ internal object SteamChunk {
         appId: Long,
         chunk: SteamManifest.Chunk,
         depotKey: ByteArray,
+        stopped: () -> Boolean = { false },
     ): ByteArray {
         if (chunk.compressedSize <= 0 || chunk.compressedSize > SteamPipeSupport.MAX_CHUNK_COMPRESSED ||
             chunk.originalSize < 0 || chunk.originalSize > SteamPipeSupport.MAX_CHUNK_COMPRESSED
@@ -24,6 +25,7 @@ internal object SteamChunk {
         }
         var lastError: Exception? = null
         for (host in hosts + hosts.reversed()) {
+            if (stopped()) break
             try {
                 val result = SteamCdn.httpGetResult(
                     "https://$host/depot/$appId/chunk/${chunk.shaHex}",

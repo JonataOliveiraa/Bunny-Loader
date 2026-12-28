@@ -19,6 +19,7 @@ import dev.bunnyloader.mods.networkMessage
 import dev.bunnyloader.mods.UpdateNotice
 import dev.bunnyloader.mods.dueModUpdates
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
@@ -471,6 +472,10 @@ class Shell(context: Context) {
     var importIcon by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
         private set
     var importMinimized by mutableStateOf(false)
+    // only while downloading; installing can't stop halfway
+    var importCancel by mutableStateOf<(() -> Unit)?>(null)
+        private set
+    private var steamJob: Job? = null
 
     // Sem isso o card reseta entre arquivos da cadeia.
     var importChainActive = false
@@ -654,22 +659,32 @@ class Shell(context: Context) {
     private fun importSteam(id: String, onResult: (Result<List<ModManifest>>) -> Unit) {
         if (importBusy) return
         importProgress = 0f
-        scope.launch {
+        val previous = steamJob
+        val job = scope.launch {
+            // a cancelled one may still be cleaning the same files
+            previous?.join()
             val progress = progressReporter()
+            val zip = java.io.File(sourceContext.cacheDir, "steam/$id.zip")
             // Download fora do installLock; só o stage (.import compartilhada) entra na fila.
-            val downloaded = withContext(Dispatchers.IO) {
-                runCatching {
-                    val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
-                    val zip = java.io.File(sourceContext.cacheDir, "steam/$id.zip")
-                    dev.bunnyloader.mods.SteamWorkshop.download(item, zip) { p ->
-                        progress(p * 0.8f)
-                    }
-                    // Preview vira icon.png se faltar; falhar aqui não derruba a importação.
-                    val preview = dev.bunnyloader.mods.SteamWorkshop
-                        .downloadPreview(item.previewUrl)
-                    Triple(id, zip, preview)
-                }.recoverCatching { throw Exception(networkMessage(it), it) }
+            val downloaded = try {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
+                        dev.bunnyloader.mods.SteamWorkshop.download(item, zip) { p ->
+                            ensureActive()
+                            progress(p * 0.8f)
+                        }
+                        // Preview vira icon.png se faltar; falhar aqui não derruba a importação.
+                        val preview = dev.bunnyloader.mods.SteamWorkshop
+                            .downloadPreview(item.previewUrl)
+                        Triple(id, zip, preview)
+                    }.recoverCatching { throw Exception(networkMessage(it), it) }
+                }
+            } catch (e: CancellationException) {
+                zip.delete()
+                throw e
             }
+            importCancel = null
             val staged = downloaded.mapCatching { (id, zip, preview) ->
                 try {
                     installLock.withLock {
@@ -688,6 +703,13 @@ class Shell(context: Context) {
                 }
             }
             handleStaged(staged, onResult)
+        }
+        steamJob = job
+        importCancel = {
+            importCancel = null
+            job.cancel()
+            importProgress = null
+            onResult(Result.failure(ImportCancelled()))
         }
     }
 

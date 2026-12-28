@@ -41,7 +41,8 @@ compactado, e caminho fora da pasta (zip slip) recusado.
 
 Quando o item não tem `file_url`, o download usa SteamPipe anônimo:
 login anônimo, chave do depot, manifest e chunks da CDN Steam, com
-SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário.
+SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário. São 4
+chunks por vez, e dá para cancelar enquanto baixa.
 
 A fonte **Oficina Steam** do Explorar tem busca por nome, filtro pelas
 tags oficiais da Steam para resource packs (várias marcadas = o pack tem

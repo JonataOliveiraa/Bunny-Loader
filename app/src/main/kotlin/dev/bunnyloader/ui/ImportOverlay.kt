@@ -75,6 +75,9 @@ private fun ImportProgressDialog(shell: Shell, progress: Float) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PixelText(tr("PercentDone", pct), size = Ts.Body, color = Bl.TextDim,
                 modifier = Modifier.weight(1f))
+            shell.importCancel?.let {
+                PixelButton(tr("Cancel"), it, Modifier.padding(end = 8.dp), fontSize = Ts.Small)
+            }
             PixelButton(tr("Minimize"), { shell.importMinimized = true },
                 fill = Bl.TitleFill, fontSize = Ts.Small)
         }
