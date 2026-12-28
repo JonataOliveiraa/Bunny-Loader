@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui.explore
+package dev.bunnyloader.ui.search
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -13,7 +13,7 @@ import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 
 @Composable
-internal fun SourceTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun FilterTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier.pixelPanel(fill = if (selected) Bl.TitleFill else Bl.Select, raised = selected)
             .pixelClickable { onClick() }

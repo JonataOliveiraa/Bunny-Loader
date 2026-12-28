@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.steam.SteamTag
-import dev.bunnyloader.ui.explore.SourceTab
+import dev.bunnyloader.ui.search.FilterTab
 import dev.bunnyloader.ui.theme.EdgePad
 
 @Composable
@@ -20,9 +20,9 @@ internal fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Un
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = EdgePad),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        SourceTab(tr("FilterAll"), selected.isEmpty(), Modifier) { onToggle(null) }
+        FilterTab(tr("FilterAll"), selected.isEmpty(), Modifier) { onToggle(null) }
         for (tag in SteamTag.FILTERS) {
-            SourceTab(tr(tag.label), tag in selected, Modifier) { onToggle(tag) }
+            FilterTab(tr(tag.label), tag in selected, Modifier) { onToggle(tag) }
         }
     }
 }

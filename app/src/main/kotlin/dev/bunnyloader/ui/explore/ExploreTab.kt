@@ -35,6 +35,7 @@ import dev.bunnyloader.ui.pixel.SectionTitle
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.search.ExploreSort
 import dev.bunnyloader.ui.search.FilterResultLine
+import dev.bunnyloader.ui.search.FilterTab
 import dev.bunnyloader.ui.search.PackTypeTabs
 import dev.bunnyloader.ui.search.SearchField
 import dev.bunnyloader.ui.search.SortButton
@@ -90,8 +91,8 @@ fun ExploreTab(shell: Shell, onOpen: (String) -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = EdgePad, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SourceTab(tr("Explore"), !steamSource, Modifier.weight(1f)) { steamSource = false }
-            SourceTab(tr("SteamWorkshop"), steamSource, Modifier.weight(1f)) { steamSource = true }
+            FilterTab(tr("Explore"), !steamSource, Modifier.weight(1f)) { steamSource = false }
+            FilterTab(tr("SteamWorkshop"), steamSource, Modifier.weight(1f)) { steamSource = true }
         }
         SearchField(
             query, { query = it }, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp),
