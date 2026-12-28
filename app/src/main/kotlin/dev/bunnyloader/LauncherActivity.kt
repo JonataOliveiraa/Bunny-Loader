@@ -72,13 +72,13 @@ import dev.bunnyloader.ui.ImportDialogs
 import dev.bunnyloader.ui.ImportOverlay
 import dev.bunnyloader.ui.InicioTab
 import dev.bunnyloader.ui.LanguageConfirmDialog
-import dev.bunnyloader.ui.ModBackdrop
-import dev.bunnyloader.ui.ModDetail
 import dev.bunnyloader.ui.ModUpdatesDialog
 import dev.bunnyloader.ui.PacotesTab
 import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.components.LocalRemoteFiles
 import dev.bunnyloader.ui.components.LocalRemoteMedia
+import dev.bunnyloader.ui.modpage.ModBackdrop
+import dev.bunnyloader.ui.modpage.ModDetail
 import dev.bunnyloader.ui.pixel.LocalTabVisible
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelCorner
