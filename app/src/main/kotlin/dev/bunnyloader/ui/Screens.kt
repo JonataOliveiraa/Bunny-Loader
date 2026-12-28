@@ -409,7 +409,10 @@ private fun SteamExplore(
             ) {
                 PixelText(tr("Failed", message), size = Ts.Small, color = Bl.Bad,
                     modifier = Modifier.weight(1f))
-                PixelButton(tr("TryAgain"), { shell.loadSteam(query, reset = true) }, fontSize = Ts.Small)
+                PixelButton(tr("TryAgain"), {
+                    // keeps the pages already loaded
+                    shell.loadSteam(query, reset = shell.steamItems.isEmpty(), retry = true)
+                }, fontSize = Ts.Small)
             }
         }
         Box(Modifier.weight(1f)) {

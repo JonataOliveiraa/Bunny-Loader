@@ -544,11 +544,13 @@ class Shell(context: Context) {
         }
     }
 
-    fun loadSteam(query: String, reset: Boolean = false): Boolean {
+    fun loadSteam(query: String, reset: Boolean = false, retry: Boolean = false): Boolean {
         val search = dev.bunnyloader.mods.SteamWorkshop.Search(query.trim().take(80), steamTags, steamSort)
         val changed = steamSearch != search
         // new search wins over a running one (generation drops the old reply)
         if (steamLoading && !(reset && changed)) return false
+        // after an error only the button retries; the scroll would loop
+        if (!reset && !retry && steamError != null) return false
         // Sem guarda de "já tem itens": ela impedia a página 2; sem reset = paginação.
         if (!reset && steamSearch != null && changed) return false
         // Mesma busca ao voltar não recarrega; reset é busca nova ou TryAgain vazio/erro.
