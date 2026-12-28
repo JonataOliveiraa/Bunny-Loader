@@ -15,7 +15,7 @@ CMake consumes it with `find_package(shadowhook REQUIRED CONFIG)`.
 ## MojoShader (compiled Direct3D effects)
 
 `mojoshader/` holds the files of [MojoShader](https://github.com/icculus/mojoshader)
-that the GLSL ES conversion of `.fxc` effects needs, copied unchanged from commit
+that the GLSL ES conversion of `.fxc` effects needs, copied from commit
 `ad5dff84830c2863c841f4b1f4e3df78c705b383` (2026-09-03): `mojoshader.c`, `mojoshader.h`,
 `mojoshader_internal.h`, `mojoshader_common.c`, `mojoshader_effects.c`, `LICENSE.txt` and,
 in `profiles/`, `mojoshader_profile.h`, `mojoshader_profile_common.c` and
@@ -24,4 +24,6 @@ in `profiles/`, `mojoshader_profile.h`, `mojoshader_profile_common.c` and
 CMake builds it as the static `mojoshader` library with only the GLSL profiles
 (`SUPPORT_PROFILE_*=0` for the others), `MOJOSHADER_EFFECT_SUPPORT` and
 `MOJOSHADER_NO_VERSION_INCLUDE`. To update, copy the same files from a newer commit and
-record the commit here.
+record the commit here. One change, marked `BL:`; apply it again after an update:
+
+- `mojoshader_effects.c`: a shader parameter that is not in the effect is an error, not a crash.
