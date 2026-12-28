@@ -35,8 +35,9 @@ target_compile_options(mojoshader PRIVATE -O2 -w)
 
 add_subdirectory(third_party/vkd3d-fxc)
 
-add_library(blcompile SHARED compile/CompilerHost.cpp)
-target_link_libraries(blcompile log dl)
+add_library(blcompile SHARED compile/CompilerHost.cpp graphics/FxCompiler.cpp)
+target_include_directories(blcompile PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(blcompile vkd3d-shader log dl)
 
 file(GLOB_RECURSE BL_ASM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.S)
 
