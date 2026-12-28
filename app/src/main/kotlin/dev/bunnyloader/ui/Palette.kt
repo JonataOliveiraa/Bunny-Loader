@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import dev.bunnyloader.R
+import dev.bunnyloader.localization.UiLocalization
 
 object Bl {
     val BackdropTop = Color(0xFF12152B)

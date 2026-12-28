@@ -1,5 +1,6 @@
 package dev.bunnyloader.ui
 
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.PackType
 import java.text.Collator

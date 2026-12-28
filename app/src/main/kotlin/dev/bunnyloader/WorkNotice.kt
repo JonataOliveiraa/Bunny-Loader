@@ -15,9 +15,9 @@ import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.WorkBatch
-import dev.bunnyloader.ui.tr
 
 /** Notification of one kind of work, and the service behind it. Main thread only. */
 internal abstract class WorkNotice(

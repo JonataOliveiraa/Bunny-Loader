@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.localization
 
 import bunny.TranslationCatalog
 import dev.bunnyloader.game.Eligibility

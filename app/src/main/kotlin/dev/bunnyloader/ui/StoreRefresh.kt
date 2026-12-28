@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
+import dev.bunnyloader.localization.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

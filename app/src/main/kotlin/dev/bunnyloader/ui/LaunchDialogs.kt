@@ -12,16 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.game.Eligibility
-
-val LanguageNames = listOf(
-    "pt-BR" to "Português (Brasil)",
-    "en" to "English",
-    "ru" to "Русский",
-    "es" to "Español",
-    "zh" to "简体中文",
-    "vi" to "Tiếng Việt",
-    "th" to "ไทย",
-)
+import dev.bunnyloader.localization.LanguageNames
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 
 @Composable
 fun GameBlockedDialog(status: Eligibility.Status, onDismiss: () -> Unit) {

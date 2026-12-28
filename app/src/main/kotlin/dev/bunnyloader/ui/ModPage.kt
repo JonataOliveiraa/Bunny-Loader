@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Author
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest

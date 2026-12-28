@@ -29,6 +29,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import dev.bunnyloader.R
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
 
 @Composable

@@ -36,6 +36,8 @@ import dev.bunnyloader.GameActivity
 import dev.bunnyloader.RestartActivity
 import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.DotnetRuntime
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.EffectBuild
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.SourceBuild
@@ -44,8 +46,6 @@ import dev.bunnyloader.ui.PixelButton
 import dev.bunnyloader.ui.PixelDialog
 import dev.bunnyloader.ui.PixelText
 import dev.bunnyloader.ui.Ts
-import dev.bunnyloader.ui.UiLocalization
-import dev.bunnyloader.ui.tr
 import java.io.File
 
 object CompilerNative {

@@ -61,6 +61,8 @@ import androidx.lifecycle.ViewModelProvider
 import dev.bunnyloader.compile.CompileActivity
 import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.game.Eligibility
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.AppSplash
 import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.ConfigTab
@@ -85,11 +87,9 @@ import dev.bunnyloader.ui.Scenery
 import dev.bunnyloader.ui.Shell
 import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.Ts
-import dev.bunnyloader.ui.UiLocalization
 import dev.bunnyloader.ui.mix
 import dev.bunnyloader.ui.pixelDisk
 import dev.bunnyloader.ui.pixelPanel
-import dev.bunnyloader.ui.tr
 import dev.bunnyloader.util.Prefs
 
 class LauncherActivity : ComponentActivity() {

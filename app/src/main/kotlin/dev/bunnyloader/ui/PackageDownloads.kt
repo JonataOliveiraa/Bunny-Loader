@@ -1,6 +1,7 @@
 package dev.bunnyloader.ui
 
 import androidx.compose.runtime.mutableStateMapOf
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.util.networkMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

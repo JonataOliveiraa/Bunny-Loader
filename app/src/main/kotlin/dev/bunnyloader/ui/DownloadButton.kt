@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
+import dev.bunnyloader.localization.tr
 
 internal fun PackageDownload.label(): String = when {
     this is PackageDownload.Finished -> message

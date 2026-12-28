@@ -6,14 +6,27 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -24,6 +37,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.bunnyloader.R
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
+import dev.bunnyloader.mods.ModSources
 
 @Composable
 fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
@@ -194,8 +210,8 @@ fun SourceLocationsSettings(shell: Shell) {
 }
 
 internal fun filterSourceProjects(
-    projects: List<dev.bunnyloader.mods.ModSources.Project>, query: String, language: String,
-): List<dev.bunnyloader.mods.ModSources.Project> {
+    projects: List<ModSources.Project>, query: String, language: String,
+): List<ModSources.Project> {
     val term = query.trim()
     if (term.isEmpty()) return projects
     return projects.filter { entry ->

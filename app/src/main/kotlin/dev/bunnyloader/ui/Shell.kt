@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import dev.bunnyloader.DownloadNotice
 import dev.bunnyloader.ImportNotice
 import dev.bunnyloader.game.AotImages
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.CatalogProgress
 import dev.bunnyloader.mods.CatalogSnapshot

@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.localization
 
 import android.content.Context
 import android.widget.Toast
