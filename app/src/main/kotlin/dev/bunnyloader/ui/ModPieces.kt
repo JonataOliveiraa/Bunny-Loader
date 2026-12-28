@@ -40,6 +40,8 @@ import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatSize
 import kotlinx.coroutines.flow.first

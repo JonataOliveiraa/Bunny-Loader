@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 import dev.bunnyloader.LauncherActivity
 import dev.bunnyloader.R
 import dev.bunnyloader.localization.tr
-import dev.bunnyloader.ui.Bl
+import dev.bunnyloader.ui.theme.Bl
 
 /** Notification of one kind of work, and the service behind it. Main thread only. */
 internal abstract class WorkNotice(

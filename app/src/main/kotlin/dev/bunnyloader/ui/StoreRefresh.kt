@@ -24,6 +24,8 @@ import dev.bunnyloader.R
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.store.RemoteStatus
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

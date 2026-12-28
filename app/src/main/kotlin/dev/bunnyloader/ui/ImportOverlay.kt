@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 
 // Pergunta pendente sempre volta ao diálogo, mesmo minimizado.
 @Composable

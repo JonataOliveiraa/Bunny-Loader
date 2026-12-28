@@ -33,6 +33,8 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.work.PackageDownload
 import dev.bunnyloader.work.running
 

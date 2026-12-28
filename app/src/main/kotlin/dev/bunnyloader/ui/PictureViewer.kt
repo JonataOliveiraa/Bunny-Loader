@@ -49,6 +49,8 @@ import dev.bunnyloader.R
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch

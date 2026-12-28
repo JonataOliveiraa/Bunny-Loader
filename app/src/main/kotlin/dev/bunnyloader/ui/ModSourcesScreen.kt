@@ -41,6 +41,9 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.sources.ModSources
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.EdgePad
+import dev.bunnyloader.ui.theme.Ts
 
 @Composable
 fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {

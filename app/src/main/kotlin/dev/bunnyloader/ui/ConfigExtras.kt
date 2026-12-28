@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.game.SaveFiles
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.util.displayName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

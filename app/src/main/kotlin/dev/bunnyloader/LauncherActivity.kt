@@ -65,7 +65,6 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.AppSplash
-import dev.bunnyloader.ui.Bl
 import dev.bunnyloader.ui.ConfigTab
 import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.GameBlockedDialog
@@ -86,10 +85,11 @@ import dev.bunnyloader.ui.PixelIcon
 import dev.bunnyloader.ui.PixelText
 import dev.bunnyloader.ui.Scenery
 import dev.bunnyloader.ui.SteamDetail
-import dev.bunnyloader.ui.Ts
-import dev.bunnyloader.ui.mix
 import dev.bunnyloader.ui.pixelDisk
 import dev.bunnyloader.ui.pixelPanel
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
+import dev.bunnyloader.ui.theme.mix
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.work.WorkNotice
 

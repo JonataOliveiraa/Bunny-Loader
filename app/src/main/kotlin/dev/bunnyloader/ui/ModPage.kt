@@ -75,6 +75,11 @@ import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.PackTheme
 import dev.bunnyloader.mods.readModChangelog
 import dev.bunnyloader.mods.readModDescription
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.EdgePad
+import dev.bunnyloader.ui.theme.Ts
+import dev.bunnyloader.ui.theme.mix
+import dev.bunnyloader.ui.theme.parseHexColor
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatDate
 import dev.bunnyloader.util.formatSize

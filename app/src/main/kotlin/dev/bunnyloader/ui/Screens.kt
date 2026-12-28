@@ -84,6 +84,11 @@ import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.store.RemoteCatalog
 import dev.bunnyloader.store.RemoteStatus
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.EdgePad
+import dev.bunnyloader.ui.theme.PixelFont
+import dev.bunnyloader.ui.theme.Ts
+import dev.bunnyloader.ui.theme.mix
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatSize
@@ -93,8 +98,6 @@ import dev.bunnyloader.work.running
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-
-internal val EdgePad = 14.dp
 
 @Composable
 fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {

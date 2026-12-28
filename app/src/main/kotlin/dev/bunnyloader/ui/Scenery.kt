@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
+import dev.bunnyloader.ui.theme.mix
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos

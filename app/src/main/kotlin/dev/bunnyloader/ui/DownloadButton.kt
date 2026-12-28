@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.work.PackageDownload
 import dev.bunnyloader.work.label
 import dev.bunnyloader.work.running

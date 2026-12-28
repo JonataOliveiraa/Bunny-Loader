@@ -1,10 +1,6 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import dev.bunnyloader.R
-import dev.bunnyloader.localization.UiLocalization
 
 object Bl {
     val BackdropTop = Color(0xFF12152B)
@@ -47,18 +43,4 @@ object Bl {
 
     val NewPanel = Color(0xFF5A4A2B)
     val NewTitleFill = Color(0xFFA9822C)
-}
-
-private val BunnyFont = FontFamily(Font(R.font.bunny))
-
-val PixelFont: FontFamily
-    get() = if (UiLocalization.language == "vi") FontFamily.Default else BunnyFont
-
-object Ts {
-    val Tiny = 12
-    val Small = 14
-    val Body = 16
-    val Item = 18
-    val Head = 22
-    val Big = 26
 }

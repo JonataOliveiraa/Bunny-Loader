@@ -62,6 +62,10 @@ import androidx.compose.ui.unit.sp
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.PixelFont
+import dev.bunnyloader.ui.theme.Ts
+import dev.bunnyloader.ui.theme.mix
 import kotlin.math.floor
 import kotlinx.coroutines.withContext
 
@@ -480,20 +484,6 @@ object MdInlineParser {
             }
         }
         return -1
-    }
-}
-
-fun parseHexColor(s: String?): Color? {
-    val hex = s?.trim()?.removePrefix("#") ?: return null
-    val v = hex.toLongOrNull(16) ?: return null
-    return when (hex.length) {
-        3 -> {
-            val r = (v shr 8) and 0xF; val g = (v shr 4) and 0xF; val b = v and 0xF
-            Color(0xFF000000 or (r * 17 shl 16) or (g * 17 shl 8) or (b * 17))
-        }
-        6 -> Color(0xFF000000 or v)
-        8 -> Color(v)
-        else -> null
     }
 }
 

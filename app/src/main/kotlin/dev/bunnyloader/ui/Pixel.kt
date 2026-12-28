@@ -66,6 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.bunnyloader.R
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.PixelFont
+import dev.bunnyloader.ui.theme.Ts
+import dev.bunnyloader.ui.theme.mix
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -296,13 +300,6 @@ fun pixelDisk(diameter: Int, outline: Color, fill: Color, light: Color, dark: Co
     }
     return bitmap.asImageBitmap()
 }
-
-fun Color.mix(other: Color, t: Float) = Color(
-    red + (other.red - red) * t,
-    green + (other.green - green) * t,
-    blue + (other.blue - blue) * t,
-    alpha,
-)
 
 @Composable
 fun PixelCard(
