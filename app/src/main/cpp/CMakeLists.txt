@@ -33,6 +33,8 @@ set_target_properties(mojoshader PROPERTIES C_STANDARD 99 C_VISIBILITY_PRESET hi
 target_compile_definitions(mojoshader PRIVATE NDEBUG)
 target_compile_options(mojoshader PRIVATE -O2 -w)
 
+add_subdirectory(third_party/vkd3d-fxc)
+
 add_library(blcompile SHARED compile/CompilerHost.cpp)
 target_link_libraries(blcompile log dl)
 

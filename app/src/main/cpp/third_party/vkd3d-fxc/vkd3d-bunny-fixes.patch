@@ -1,0 +1,643 @@
+--- a/libs/vkd3d-shader/fx.c
++++ b/libs/vkd3d-shader/fx.c
+@@ -1860,11 +1860,16 @@
+     uint32_t offset = buffer->size;
+     unsigned int comp_count;
+ 
+-    if (!value)
+-        return 0;
+-
+     comp_count = hlsl_type_component_count(type);
+ 
++    /* Offset 0 would make readers take whatever follows as the default value. */
++    if (!value)
++    {
++        for (i = 0; i < elements_count * comp_count; ++i)
++            put_u32(buffer, 0);
++        return offset;
++    }
++
+     for (i = 0; i < elements_count; ++i)
+     {
+         switch (type->class)
+@@ -2261,6 +2266,9 @@
+     {
+         if (!is_type_supported_fx_2(ctx, var->data_type, &var->loc))
+             continue;
++        /* BL: "static const" globals are not parameters. */
++        if (var->storage_modifiers & HLSL_STORAGE_STATIC)
++            continue;
+ 
+         desc_offset = write_fx_2_parameter(var, fx);
+         value_offset = write_fx_2_initial_value(var, fx);
+@@ -2381,6 +2389,44 @@
+     return offset;
+ }
+ 
++/* BL: "Texture = <uTexture>;", an object that names a texture parameter. */
++static uint32_t write_fx_2_texture_state_value(const struct hlsl_ir_var *var,
++        const struct hlsl_ir_var *texture, struct fx_write_context *fx, uint32_t *type)
++{
++    struct vkd3d_bytecode_buffer *large = &fx->large_objects;
++    size_t size = strlen(texture->name) + 1;
++    static const uint32_t pad;
++    uint32_t offset;
++
++    *type = put_u32(&fx->unstructured, D3DXPT_TEXTURE);
++    put_u32(&fx->unstructured, D3DXPC_OBJECT);
++    put_u32(&fx->unstructured, 0); /* Name */
++    put_u32(&fx->unstructured, 0); /* Semantic */
++    put_u32(&fx->unstructured, 0); /* Element count */
++    offset = put_u32(&fx->unstructured, fx->object_variable_count++);
++
++    if (var->data_type->class == HLSL_CLASS_PASS)
++    {
++        put_u32(large, fx->technique_count);
++        put_u32(large, fx->current_pass_index);
++    }
++    else
++    {
++        put_u32(large, ~0u);
++        put_u32(large, fx->parameter_count);
++    }
++    put_u32(large, fx->current_element);
++    put_u32(large, fx->current_state_index);
++    put_u32(large, FX_2_ASSIGNMENT_PARAMETER);
++    put_u32(large, size);
++    bytecode_put_bytes(large, texture->name, size);
++    if (size % 4)
++        bytecode_put_bytes_unaligned(large, &pad, 4 - (size % 4));
++    ++fx->large_object_count;
++
++    return offset;
++}
++
+ static void fx_2_write_state_value(const struct hlsl_ir_var *var, struct hlsl_state_block_entry *entry,
+         struct fx_write_context *fx, uint32_t *type_offset, uint32_t *value_offset)
+ {
+@@ -2390,10 +2436,18 @@
+     struct hlsl_ir_constant *c;
+     uint32_t value = 0, type = 0;
+ 
++    *type_offset = *value_offset = 0;
+     switch (value_node->type)
+     {
+         case HLSL_IR_CONSTANT:
+         {
++            /* BL: an invalid value, already reported or not, has no fx_2_0 type. */
++            if (!hlsl_is_numeric_type(value_node->data_type))
++            {
++                hlsl_error(ctx, &var->loc, VKD3D_SHADER_ERROR_HLSL_INVALID_SYNTAX,
++                        "Invalid value for the state %s.", entry->name);
++                return;
++            }
+             type = write_fx_2_state_type(entry, fx);
+             value = unstructured->size;
+ 
+@@ -2412,6 +2466,17 @@
+             value = write_fx_2_shader_state_value(var, compile, fx);
+             break;
+         }
++        case HLSL_IR_LOAD:
++        {
++            const struct hlsl_ir_load *load = hlsl_ir_load(value_node);
++
++            if (load->src.var->data_type->class == HLSL_CLASS_TEXTURE)
++            {
++                value = write_fx_2_texture_state_value(var, load->src.var, fx, &type);
++                break;
++            }
++        }
++        /* fall through */
+         default:
+             hlsl_fixme(ctx, &var->loc, "Unsupported assignment type for state %s.", entry->name);
+     }
+@@ -2969,13 +3034,19 @@
+     struct hlsl_ir_node *c;
+     unsigned int value;
+ 
+-    if (!replace_context->values)
+-        return false;
+     if (instr->type != HLSL_IR_STATEBLOCK_CONSTANT)
+         return false;
+ 
+     state_constant = hlsl_ir_stateblock_constant(instr);
+-    if (!get_fx_4_state_enum_value(replace_context->values, state_constant->name, &value))
++    /* BL: "AlphaBlendEnable = TRUE", states without a table of names. */
++    if (!replace_context->values && ctx->profile->major_version == 2 && !ascii_strcasecmp(state_constant->name, "true"))
++        value = 1;
++    else if (!replace_context->values && ctx->profile->major_version == 2
++            && !ascii_strcasecmp(state_constant->name, "false"))
++        value = 0;
++    else if (!replace_context->values)
++        return false;
++    else if (!get_fx_4_state_enum_value(replace_context->values, state_constant->name, &value))
+     {
+         hlsl_error(ctx, &replace_context->var->loc, VKD3D_SHADER_ERROR_HLSL_INVALID_SYNTAX,
+                 "Unrecognized state constant %s.", state_constant->name);
+--- a/libs/vkd3d-shader/hlsl.l
++++ b/libs/vkd3d-shader/hlsl.l
+@@ -35,6 +35,8 @@
+ 
+ static void apply_escape_sequences(char *str);
+ 
++static void set_source_line(struct hlsl_ctx *ctx, char *name, unsigned int line);
++
+ static int resolve_identifier(struct hlsl_ctx *ctx, const char *text, struct hlsl_identifier *identifier);
+ 
+ #define YY_USER_ACTION update_location(yyget_extra(yyscanner), yyget_lloc(yyscanner));
+@@ -321,17 +323,18 @@
+ <pp>[0-9]+              {
+                             BEGIN(pp_line);
+                             yylval->intval = (atoi(yytext));
+-                            return PRE_LINE;
+                         }
+ <pp_line>{STRING}       {
+                             struct hlsl_ctx *ctx = yyget_extra(yyscanner);
+                             char *string = hlsl_strdup(ctx, yytext + 1);
+ 
+                             BEGIN(pp_ignore);
+-                            string[strlen(string) - 1] = 0;
+-                            apply_escape_sequences(string);
+-                            yylval->name = string;
+-                            return STRING;
++                            if (string)
++                            {
++                                string[strlen(string) - 1] = 0;
++                                apply_escape_sequences(string);
++                                set_source_line(ctx, string, yylval->intval);
++                            }
+                         }
+ <pp_line>{WS}+          {}
+ <pp_line>{ANY}          {
+@@ -364,6 +367,30 @@
+     ctx->location.column += yyget_leng(ctx->scanner);
+ }
+ 
++/* BL: "# line" is handled here and not in the grammar, so it can be inside a function. */
++static void set_source_line(struct hlsl_ctx *ctx, char *name, unsigned int line)
++{
++    size_t i;
++
++    for (i = 0; i < ctx->source_files->count; ++i)
++    {
++        if (!strcmp(ctx->source_files->sources[i], name))
++            break;
++    }
++    if (i == ctx->source_files->count && !vkd3d_shader_source_list_append(ctx->source_files, name))
++    {
++        ctx->result = VKD3D_ERROR_OUT_OF_MEMORY;
++    }
++    else
++    {
++        ctx->location.source_name = ctx->source_files->sources[i];
++        ctx->location.line = line;
++        /* The end of this line is still to come. */
++        ctx->location.column = 0;
++    }
++    vkd3d_free(name);
++}
++
+ int hlsl_lexer_compile(struct hlsl_ctx *ctx, const struct vkd3d_shader_code *hlsl)
+ {
+     YY_BUFFER_STATE buffer;
+--- a/libs/vkd3d-shader/hlsl.y
++++ b/libs/vkd3d-shader/hlsl.y
+@@ -9864,7 +9864,7 @@
+                 }
+             }
+ 
+-            if (flatten_type == HLSL_IF_FORCE_BRANCH && hlsl_version_lt(ctx, 2, 1))
++            if (flatten_type == HLSL_IF_FORCE_BRANCH && ctx->profile->type != VKD3D_SHADER_TYPE_EFFECT && hlsl_version_lt(ctx, 2, 1))
+             {
+                 hlsl_error(ctx, &@1, VKD3D_SHADER_ERROR_HLSL_INCOMPATIBLE_PROFILE,
+                         "The 'branch' attribute requires shader model 2.1 or higher.");
+--- a/libs/vkd3d-shader/hlsl_codegen.c
++++ b/libs/vkd3d-shader/hlsl_codegen.c
+@@ -1122,6 +1122,28 @@
+     return false;
+ }
+ 
++static void zero_return_var(struct hlsl_ctx *ctx, struct hlsl_ir_function_decl *func, struct hlsl_block *body)
++{
++    unsigned int i, count = hlsl_type_component_count(func->return_var->data_type);
++    const struct vkd3d_shader_location *loc = &func->loc;
++    struct hlsl_ir_node *zero;
++    struct hlsl_deref deref;
++    struct hlsl_block block;
++
++    hlsl_block_init(&block);
++    memset(&deref, 0, sizeof(deref));
++    deref.var = func->return_var;
++    zero = hlsl_block_add_float_constant(ctx, &block, 0.0f, loc);
++    for (i = 0; i < count; ++i)
++    {
++        struct hlsl_type *type = hlsl_type_get_component_type(ctx, func->return_var->data_type, i);
++
++        if (hlsl_is_numeric_type(type))
++            hlsl_block_add_store_component(ctx, &block, &deref, i, hlsl_block_add_cast(ctx, &block, zero, type, loc));
++    }
++    list_move_head(&body->instrs, &block.instrs);
++}
++
+ static void insert_early_return_break(struct hlsl_ctx *ctx,
+         struct hlsl_ir_function_decl *func, struct hlsl_ir_node *cf_instr)
+ {
+@@ -11685,12 +11707,25 @@
+ 
+     if (jump->type == HLSL_IR_JUMP_DISCARD_NEG)
+     {
++        uint32_t temp = ctx->temp_count++;
++
+         VKD3D_ASSERT(condition->data_type->e.numeric.dimx == 4);
+ 
+-        if (!(ins = generate_vsir_add_program_instruction(ctx, program, &instr->loc, VSIR_OP_TEXKILL, 0, 1)))
++        /* BL: texkill only takes a temp; a constant or uniform condition, as in clip(-1), was forwarded into it. */
++        if (!(ins = generate_vsir_add_program_instruction(ctx, program, &instr->loc, VSIR_OP_MOV, 1, 1)))
+             return;
+-
++        vsir_dst_operand_init(&ins->dst[0], VSIR_REGISTER_TEMP, VSIR_DATA_F32, 1);
++        ins->dst[0].reg.idx[0].offset = temp;
++        ins->dst[0].reg.dimension = VSIR_DIMENSION_VEC4;
++        ins->dst[0].write_mask = VKD3DSP_WRITEMASK_ALL;
+         vsir_src_from_hlsl_node(&ins->src[0], ctx, condition, VKD3DSP_WRITEMASK_ALL);
++
++        if (!(ins = generate_vsir_add_program_instruction(ctx, program, &instr->loc, VSIR_OP_TEXKILL, 0, 1)))
++            return;
++        vsir_src_operand_init(&ins->src[0], VSIR_REGISTER_TEMP, VSIR_DATA_F32, 1);
++        ins->src[0].reg.idx[0].offset = temp;
++        ins->src[0].reg.dimension = VSIR_DIMENSION_VEC4;
++        ins->src[0].swizzle = VKD3D_SHADER_NO_SWIZZLE;
+     }
+     else if (jump->type == HLSL_IR_JUMP_BREAK)
+     {
+@@ -11747,11 +11782,7 @@
+     struct vsir_instruction *ins;
+     struct vsir_src_operand *src;
+ 
+-    if (loop->limiter)
+-    {
+-        hlsl_fixme(ctx, &instr->loc, "Loops with user-defined limiter int uniform.");
+-        return;
+-    }
++    /* BL: limiter ignored; the body keeps its "i < n" break, n stays in a c# register. */
+ 
+     if (!(ins = generate_vsir_add_program_instruction(ctx, program, &instr->loc, VSIR_OP_REP, 0, 1)))
+         return;
+@@ -16294,6 +16325,57 @@
+     }
+ }
+ 
++static bool has_unresolved_continue(const struct hlsl_block *block)
++{
++    const struct hlsl_ir_node *node;
++
++    LIST_FOR_EACH_ENTRY(node, &block->instrs, struct hlsl_ir_node, entry)
++    {
++        if (node->type == HLSL_IR_JUMP && hlsl_ir_jump(node)->type == HLSL_IR_JUMP_UNRESOLVED_CONTINUE)
++            return true;
++        if (node->type == HLSL_IR_IF && (has_unresolved_continue(&hlsl_ir_if(node)->then_block)
++                || has_unresolved_continue(&hlsl_ir_if(node)->else_block)))
++            return true;
++    }
++
++    return false;
++}
++
++/* BL: SM1-3 has no "continue": guard the rest of the body with flags, as unrolling does,
++ * and turn the "broken" flag back into one break at its end. */
++static bool lower_sm1_continues(struct hlsl_ctx *ctx, struct hlsl_ir_node *node, void *context)
++{
++    struct hlsl_ir_var *broken, *continued;
++    struct hlsl_block init, then_block;
++    struct hlsl_ir_loop *loop;
++    struct hlsl_ir_node *load;
++
++    if (node->type != HLSL_IR_LOOP)
++        return false;
++    loop = hlsl_ir_loop(node);
++    if (!has_unresolved_continue(&loop->body))
++        return false;
++
++    if (!(broken = hlsl_new_synthetic_var(ctx, "broken", hlsl_get_scalar_type(ctx, HLSL_TYPE_BOOL), &node->loc))
++            || !(continued = hlsl_new_synthetic_var(ctx, "continued",
++            hlsl_get_scalar_type(ctx, HLSL_TYPE_BOOL), &node->loc)))
++        return false;
++
++    loop_unrolling_remove_jumps(ctx, &loop->body, broken, continued);
++
++    hlsl_block_init(&init);
++    loop_unrolling_generate_const_bool_store(ctx, broken, false, &init, &node->loc);
++    loop_unrolling_generate_const_bool_store(ctx, continued, false, &init, &node->loc);
++    list_move_head(&loop->body.instrs, &init.instrs);
++
++    hlsl_block_init(&then_block);
++    hlsl_block_add_jump(ctx, &then_block, HLSL_IR_JUMP_BREAK, NULL, &node->loc);
++    load = hlsl_block_add_simple_load(ctx, &loop->body, broken, &node->loc);
++    hlsl_block_add_if(ctx, &loop->body, load, &then_block, NULL, HLSL_IF_FLATTEN_DEFAULT, false, &node->loc);
++
++    return true;
++}
++
+ static void loop_unrolling_execute(struct hlsl_ctx *ctx, struct hlsl_block *block)
+ {
+     /* These are required by copy propagation, which in turn is required for
+@@ -16306,7 +16388,10 @@
+             break;
+     }
+     if (hlsl_version_has_sm1_loop_support(ctx))
++    {
+         hlsl_transform_ir(ctx, identify_loop_limiters, block, block);
++        hlsl_transform_ir(ctx, lower_sm1_continues, block, NULL);
++    }
+     resolve_continues(ctx, block, NULL);
+     hlsl_transform_ir(ctx, resolve_loops, block, NULL);
+ }
+@@ -16830,7 +16915,9 @@
+     replace_ir(ctx, lower_isinf, body);
+     replace_ir(ctx, lower_isnan, body);
+ 
+-    lower_return(ctx, entry_func, body, false);
++    /* BL: as for called functions, an early return leaves the output unwritten on some paths. */
++    if (lower_return(ctx, entry_func, body, false) && ctx->profile->major_version < 4 && entry_func->return_var)
++        zero_return_var(ctx, entry_func, body);
+ 
+     while (hlsl_transform_ir(ctx, lower_calls, body, NULL));
+ 
+--- a/libs/vkd3d-shader/preproc.h
++++ b/libs/vkd3d-shader/preproc.h
+@@ -76,6 +76,8 @@
+     size_t arg_count;
+ 
+     struct preproc_text body;
++
++    struct preproc_macro *next_removed;
+ };
+ 
+ struct preproc_ctx
+@@ -90,9 +92,10 @@
+     size_t file_count, file_stack_size;
+ 
+     struct preproc_expansion *expansion_stack;
+-    size_t expansion_count, expansion_stack_size;
++    size_t expansion_count, expansion_stack_size, expansion_total;
+ 
+     struct rb_tree macros;
++    struct preproc_macro *removed_macros;
+ 
+     /* It's possible to parse as many as two function-like macros at once: one
+      * in the main text, and another inside of #if directives. E.g.
+@@ -128,6 +131,11 @@
+     bool last_was_newline;
+     bool last_was_defined;
+ 
++    /* BL: where the output is, as the HLSL lexer will count it. */
++    char *output_file;
++    unsigned int output_line;
++    size_t output_line_start, output_scanned, output_token_end;
++
+     bool error;
+ };
+ 
+--- a/libs/vkd3d-shader/preproc.l
++++ b/libs/vkd3d-shader/preproc.l
+@@ -245,6 +245,10 @@
+ 
+     *yyget_lloc(ctx->scanner) = buffer->location;
+ 
++    /* BL: the text of a macro does not move the position in the file. */
++    if (ctx->expansion_count)
++        return;
++
+     for (i = 0; i < leng; ++i)
+     {
+         ++buffer->location.column;
+@@ -370,6 +374,23 @@
+     return NULL;
+ }
+ 
++/* BL: a macro without arguments is not expanded inside itself, or "#define A A" never ends. With
++ * arguments the call may come from an argument, as in F(F(x)), so only the limits stop it. */
++static bool preproc_can_expand(struct preproc_ctx *ctx, const struct preproc_macro *macro)
++{
++    size_t i;
++
++    if (ctx->expansion_count >= 256 || ctx->expansion_total >= 65536)
++        return false;
++    for (i = 0; !macro->arg_count && i < ctx->expansion_count; ++i)
++    {
++        if (ctx->expansion_stack[i].macro == macro)
++            return false;
++    }
++    ++ctx->expansion_total;
++    return true;
++}
++
+ static void preproc_text_add(struct preproc_text *text, const char *string)
+ {
+     vkd3d_string_buffer_printf(&text->text, "%s", string);
+@@ -431,6 +452,70 @@
+     vkd3d_string_buffer_printf(buffer, "\"");
+ }
+ 
++/* BL: keeps what is printed at its line and column in the source, so messages point at the right place.
++ * A "# line" goes first where the output is elsewhere: after an #include, a skipped #if or a long comment.
++ * loc is NULL for text that is not in the source as is (macros). */
++static void preproc_print_token(struct preproc_ctx *ctx, const struct vkd3d_shader_location *loc, const char *text)
++{
++    struct vkd3d_string_buffer *out = &ctx->buffer;
++    const struct vkd3d_shader_location *at = loc;
++    size_t column;
++    const char *p;
++
++    if (!at && ctx->file_count)
++        at = &preproc_get_top_file(ctx)->buffer.location;
++
++    if (ctx->output_scanned > out->content_size)
++    {
++        /* A concatenation removed what was there. */
++        ctx->output_scanned = ctx->output_line_start = out->content_size;
++        while (ctx->output_line_start && out->buffer[ctx->output_line_start - 1] != '\n')
++            --ctx->output_line_start;
++        ctx->output_line = 0;
++    }
++    for (; ctx->output_scanned < out->content_size; ++ctx->output_scanned)
++    {
++        if (out->buffer[ctx->output_scanned] != '\n')
++            continue;
++        /* The HLSL lexer does not count the line of a directive. */
++        if (out->buffer[ctx->output_line_start] != '#')
++            ++ctx->output_line;
++        ctx->output_line_start = ctx->output_scanned + 1;
++    }
++
++    if (at && (ctx->output_line != at->line || !ctx->output_file || strcmp(ctx->output_file, at->source_name)))
++    {
++        if (ctx->output_line_start != out->content_size)
++            vkd3d_string_buffer_printf(out, "\n");
++        vkd3d_string_buffer_printf(out, "# %u \"", at->line);
++        for (p = at->source_name; *p; ++p)
++            vkd3d_string_buffer_printf(out, *p == '\\' ? "\\%c" : "%c", *p == '"' ? '\'' : *p);
++        vkd3d_string_buffer_printf(out, "\"\n");
++        vkd3d_free(ctx->output_file);
++        ctx->output_file = vkd3d_strdup(at->source_name);
++        ctx->output_line = at->line;
++        ctx->output_scanned = ctx->output_line_start = out->content_size;
++    }
++
++    column = out->content_size - ctx->output_line_start + 1;
++    if (loc)
++    {
++        /* Tokens that touch in the source may touch here too. */
++        if (column < loc->column)
++            vkd3d_string_buffer_printf(out, "%*s", (int)(loc->column - column), "");
++        else if (column > loc->column && ctx->output_token_end != out->content_size)
++            vkd3d_string_buffer_printf(out, " ");
++        vkd3d_string_buffer_printf(out, "%s", text);
++        ctx->output_token_end = out->content_size;
++    }
++    else
++    {
++        if (column > 1 && ctx->output_token_end == out->content_size)
++            vkd3d_string_buffer_printf(out, " ");
++        vkd3d_string_buffer_printf(out, "%s ", text);
++    }
++}
++
+ int yylex(YYSTYPE *lval, YYLTYPE *lloc, yyscan_t scanner)
+ {
+     struct preproc_ctx *ctx = yyget_extra(scanner);
+@@ -554,7 +639,7 @@
+ 
+                     vkd3d_string_buffer_init(&buffer);
+                     preproc_stringify(ctx, &buffer, text);
+-                    vkd3d_string_buffer_printf(&ctx->buffer, "%s", buffer.buffer);
++                    preproc_print_token(ctx, NULL, buffer.buffer);
+                     vkd3d_string_buffer_cleanup(&buffer);
+                     break;
+                 }
+@@ -593,7 +678,7 @@
+                         continue;
+                     }
+ 
+-                    if ((macro = preproc_find_macro(ctx, text)))
++                    if ((macro = preproc_find_macro(ctx, text)) && preproc_can_expand(ctx, macro))
+                     {
+                         if (!macro->arg_count)
+                         {
+@@ -626,7 +711,10 @@
+                         }
+ 
+                         if (preproc_is_writing(ctx))
++                        {
++                            preproc_print_token(ctx, NULL, "");
+                             vkd3d_string_buffer_printf(&ctx->buffer, "\"%s\" ", file->filename);
++                        }
+                         continue;
+                     }
+ 
+@@ -646,7 +734,10 @@
+                         }
+ 
+                         if (preproc_is_writing(ctx))
++                        {
++                            preproc_print_token(ctx, NULL, "");
+                             vkd3d_string_buffer_printf(&ctx->buffer, "%d ", file->buffer.location.line);
++                        }
+                         continue;
+                     }
+                 }
+@@ -657,7 +748,7 @@
+                 if (isspace(text[0]))
+                     vkd3d_string_buffer_printf(&ctx->buffer, "%s", text);
+                 else
+-                    vkd3d_string_buffer_printf(&ctx->buffer, "%s ", text);
++                    preproc_print_token(ctx, ctx->expansion_count ? NULL : lloc, text);
+                 break;
+ 
+             case STATE_IDENTIFIER:
+@@ -687,7 +778,7 @@
+                     if (ctx->current_directive)
+                         return return_token(T_IDENTIFIER, lval, name);
+ 
+-                    vkd3d_string_buffer_printf(&ctx->buffer, "%s ", name);
++                    preproc_print_token(ctx, NULL, name);
+                 }
+                 break;
+ 
+@@ -772,9 +863,11 @@
+                                     return return_token(T_IDENTIFIER, lval, macro->name);
+                                 }
+ 
+-                                vkd3d_string_buffer_printf(&ctx->buffer, "%s ", macro->name);
++                                preproc_print_token(ctx, NULL, macro->name);
+                             }
+                             preproc_func_state_cleanup(func_state);
++                            /* BL: gone with the call. */
++                            current_arg = NULL;
+                         }
+                         else
+                         {
+@@ -920,7 +1013,7 @@
+         /* fall through */
+         case STATE_IDENTIFIER:
+             if (preproc_is_writing(&ctx))
+-                vkd3d_string_buffer_printf(&ctx.buffer, "%s ", ctx.text_func.macro->name);
++                preproc_print_token(&ctx, NULL, ctx.text_func.macro->name);
+             break;
+     }
+ 
+@@ -931,8 +1024,16 @@
+     yylex_destroy(ctx.scanner);
+ 
+     rb_destroy(&ctx.macros, preproc_macro_rb_free, NULL);
++    while (ctx.removed_macros)
++    {
++        struct preproc_macro *macro = ctx.removed_macros;
++
++        ctx.removed_macros = macro->next_removed;
++        preproc_free_macro(macro);
++    }
+     vkd3d_free(ctx.file_stack);
+     vkd3d_free(ctx.expansion_stack);
++    vkd3d_free(ctx.output_file);
+ 
+     if (ctx.error)
+     {
+--- a/libs/vkd3d-shader/preproc.y
++++ b/libs/vkd3d-shader/preproc.y
+@@ -85,6 +85,14 @@
+     return NULL;
+ }
+ 
++/* BL: kept until the end, because a call to it may still be open. */
++static void preproc_remove_macro(struct preproc_ctx *ctx, struct preproc_macro *macro)
++{
++    rb_remove(&ctx->macros, &macro->entry);
++    macro->next_removed = ctx->removed_macros;
++    ctx->removed_macros = macro;
++}
++
+ bool preproc_add_macro(struct preproc_ctx *ctx, const struct vkd3d_shader_location *loc, char *name, char **arg_names,
+         size_t arg_count, const struct vkd3d_shader_location *body_loc, struct vkd3d_string_buffer *body)
+ {
+@@ -94,8 +102,7 @@
+     if ((macro = preproc_find_macro(ctx, name)))
+     {
+         preproc_warning(ctx, loc, VKD3D_SHADER_WARNING_PP_ALREADY_DEFINED, "Redefinition of %s.", name);
+-        rb_remove(&ctx->macros, &macro->entry);
+-        preproc_free_macro(macro);
++        preproc_remove_macro(ctx, macro);
+     }
+ 
+     TRACE("Defining new macro %s with %zu arguments.\n", debugstr_a(name), arg_count);
+@@ -462,8 +469,7 @@
+             if ((macro = preproc_find_macro(ctx, $2)))
+             {
+                 TRACE("Removing macro definition %s.\n", debugstr_a($2));
+-                rb_remove(&ctx->macros, &macro->entry);
+-                preproc_free_macro(macro);
++                preproc_remove_macro(ctx, macro);
+             }
+             vkd3d_free($2);
+         }
