@@ -13,6 +13,7 @@ import dev.bunnyloader.sources.SourceBuild
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.decodeFromString
@@ -168,7 +169,7 @@ class ModRepository(private val context: Context) {
             "o pacote passa de ${PackageZip.MAX_COMPRESSED_BYTES / (1024 * 1024)} MB"
         }
         // own folder: another package may be waiting for an answer
-        val temp = File(stagingDir(), java.util.UUID.randomUUID().toString()).apply { mkdirs() }
+        val temp = File(stagingDir(), UUID.randomUUID().toString()).apply { mkdirs() }
         try {
             onProgress(0f)
             val entries = open()

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,18 +48,6 @@ import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import java.io.File
-
-object CompilerNative {
-    init {
-        System.loadLibrary("blcompile")
-    }
-
-    external fun start(dotnetDir: String, libDir: String): String
-
-    external fun build(entry: String, runtimeDir: String, references: String): ByteArray
-
-    external fun effects(folder: String, strict: Boolean): ByteArray
-}
 
 class CompileActivity : ComponentActivity() {
 
@@ -137,7 +126,7 @@ class CompileActivity : ComponentActivity() {
         finish()
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun Screen() {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

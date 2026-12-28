@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.launcher
 
 import android.app.Activity
 import android.os.SystemClock
@@ -42,6 +42,7 @@ private val SplashFrames = intArrayOf(
     R.drawable.splash_bunny_6,
     R.drawable.splash_bunny_7,
 )
+
 private const val FRAME_MILLIS = 100L
 private const val FADE_MILLIS = 110
 private const val MAX_WAIT_MILLIS = 1_150L

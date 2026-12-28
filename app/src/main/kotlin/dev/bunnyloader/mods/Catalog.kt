@@ -3,6 +3,7 @@ package dev.bunnyloader.mods
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -13,7 +14,9 @@ import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaCache
 import dev.bunnyloader.store.RemoteMod
 import dev.bunnyloader.util.Prefs
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.Json
 
 class Catalog(private val context: Context) {
@@ -196,7 +199,7 @@ class Catalog(private val context: Context) {
             }.getOrNull()
         } as? Still)?.image
 
-    private val lastKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val lastKeys = ConcurrentHashMap<String, String>()
 
     private fun loadBitmap(path: String, maxSide: Int): ImageBitmap? =
         (media.get("bitmap:$maxSide:${cacheKey(path)}".also { lastKeys["$maxSide:$path"] = it }) {
@@ -231,7 +234,7 @@ class Catalog(private val context: Context) {
         (media.get("gif:$maxSide:${cacheKey(path)}") {
             val bytes = runCatching {
                 openImage(path).use { input ->
-                    val out = java.io.ByteArrayOutputStream()
+                    val out = ByteArrayOutputStream()
                     val buffer = ByteArray(16 * 1024)
                     var total = 0
                     while (true) {
@@ -265,7 +268,7 @@ class Catalog(private val context: Context) {
 
     // the system plays these from the file; frames kept here would be thrown away
     private fun tooBigForFrames(path: String): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 28 || !path.startsWith("/")) return false
+        if (Build.VERSION.SDK_INT < 28 || !path.startsWith("/")) return false
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         return bounds.outWidth.toLong() * bounds.outHeight * 16 > PAGE_GIF_PIXELS
