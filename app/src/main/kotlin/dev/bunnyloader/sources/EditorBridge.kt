@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.PackageInstaller
 import dev.bunnyloader.util.Prefs
 import java.io.File
 import java.util.UUID
@@ -21,7 +22,7 @@ object EditorBridge {
         try {
             val manifest = sources(context).buildFolder(location, project, output)
             val repo = ModRepository(context)
-            repo.import(output).getOrThrow()
+            PackageInstaller(context, repo).import(output).getOrThrow()
             repo.setEnabled(manifest.uid, true)
             Log.i(TAG, "Editor: installed ${manifest.id} ${manifest.version}")
             manifest

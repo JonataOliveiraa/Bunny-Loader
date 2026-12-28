@@ -18,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.localization.tr
-import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.StagedPackage
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelDialog
 import dev.bunnyloader.ui.pixel.PixelText
@@ -29,7 +29,7 @@ import dev.bunnyloader.ui.theme.Ts
 
 @Composable
 internal fun SubpackDialog(
-    staged: ModRepository.StagedPackage,
+    staged: StagedPackage,
     title: String?,
     onAnswer: (Set<String>?) -> Unit,
 ) {

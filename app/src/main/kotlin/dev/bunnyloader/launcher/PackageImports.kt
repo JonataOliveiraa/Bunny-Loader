@@ -71,7 +71,7 @@ class PackageImports(private val core: LauncherCore, private val questions: Impo
             val results = try {
                 val files = withContext(Dispatchers.IO) {
                     uris.take(MAX_KEPT_FILES).forEach { keepAccess(it, true) }
-                    uris.map { PickedFile(it, displayName(core.context, it), core.repo.sizeOf(it)) }
+                    uris.map { PickedFile(it, displayName(core.context, it), core.installer.sizeOf(it)) }
                 }
                 for (file in files) note(file, WorkBatch.State.WAITING)
                 // a question doesn't hold the other files
@@ -91,7 +91,7 @@ class PackageImports(private val core: LauncherCore, private val questions: Impo
         progress = 0f
         note(file, WorkBatch.State.IMPORTING)
         val staged = core.exclusive {
-            core.repo.stage(file.uri, progressReporter { p ->
+            core.installer.stage(file.uri, progressReporter { p ->
                 progress = p
                 note(file, WorkBatch.State.IMPORTING, p)
             }).also { keepAccess(file.uri, false) }

@@ -59,7 +59,7 @@ class PackageLibrary(private val core: LauncherCore, private val onScanned: () -
         core.scope.launch {
             try {
                 bundled = core.exclusive {
-                    core.repo.clearStaging()
+                    core.installer.clearStaging()
                     cleanUp()
                     catalog.seedOnFirstRun()
                     catalog.refreshInstalledOnUpdate()

@@ -1,6 +1,6 @@
 package dev.bunnyloader.resourcepacks
 
-import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.StagedPackage
 import java.io.File
 
 internal object ResourcePackTexts {
@@ -20,7 +20,7 @@ internal object ResourcePackTexts {
 }
 
 /** Read before commit: it moves the folders. */
-internal fun ModRepository.StagedPackage.uidsWithTexts(): Set<String> =
+internal fun StagedPackage.uidsWithTexts(): Set<String> =
     if (choices.isEmpty()) {
         if (ResourcePackTexts.present(root)) setOf(manifest.uid) else emptySet()
     } else {

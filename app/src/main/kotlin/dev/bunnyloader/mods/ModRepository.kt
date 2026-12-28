@@ -2,18 +2,10 @@ package dev.bunnyloader.mods
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
-import dev.bunnyloader.resourcepacks.ResourcePackConvert
-import dev.bunnyloader.resourcepacks.ResourcePackIcon
 import dev.bunnyloader.resourcepacks.ResourcePackLayout
-import dev.bunnyloader.resourcepacks.ResourcePackSubpacks
 import dev.bunnyloader.sources.EffectBuild
-import dev.bunnyloader.sources.ModSources
 import dev.bunnyloader.sources.SourceBuild
 import java.io.File
-import java.io.FilterInputStream
-import java.io.InputStream
-import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.decodeFromString
@@ -47,24 +39,6 @@ class ModRepository(private val context: Context) {
         orderPrefs.edit().putString("uids", json.encodeToString(order)).apply()
     }
 
-    fun move(uid: String, direction: Int) {
-        val packages = list()
-        val current = packages.map { it.uid }
-        val changed = ModOrder.move(current, uid, direction, enabledUids(packages))
-        if (changed != current) {
-            orderPrefs.edit().putString("uids", json.encodeToString(changed)).apply()
-        }
-    }
-
-    fun moveTo(uid: String, targetUid: String) {
-        val packages = list()
-        val current = packages.map { it.uid }
-        val changed = ModOrder.moveTo(current, uid, targetUid, enabledUids(packages))
-        if (changed != current) {
-            orderPrefs.edit().putString("uids", json.encodeToString(changed)).apply()
-        }
-    }
-
     private fun enabledUids(packages: List<ModManifest>): Set<String> =
         packages.filter { !it.isOutdated && isEnabled(it.uid) }.map { it.uid }.toSet()
 
@@ -75,7 +49,7 @@ class ModRepository(private val context: Context) {
         return dir.renameTo(target)
     }
 
-    /** Reclassifica pack antigo pelas pastas reais, sem reimportar; mod com código não mexe. */
+    /** Gives an old pack the type its folders show, without importing it again; code mods stay as they are. */
     private fun reclassify(dir: File, manifest: ModManifest): ModManifest {
         if (manifest.packType == PackType.MOD) return manifest
         val kinds = ResourcePackLayout.kinds(
@@ -98,307 +72,6 @@ class ModRepository(private val context: Context) {
             }
         }
         return fixed
-    }
-
-    data class SubpackChoice(
-        val relPath: String,
-        val name: String,
-        val author: String,
-        val version: String,
-        val installed: Boolean,
-        val error: String?,
-    )
-
-    class StagedPackage internal constructor(
-        val manifest: ModManifest,
-        val installed: ModManifest?,
-        internal val root: File,
-        internal val temp: File,
-        val choices: List<SubpackChoice> = emptyList(),
-        internal val subpackManifests: Map<String, ModManifest> = emptyMap(),
-        internal val subpackDirs: Map<String, File> = emptyMap(),
-    )
-
-    fun import(uri: Uri): Result<ModManifest> = stage(uri).mapCatching { commitStaged(it) }
-
-    fun import(file: File, validate: (ModManifest) -> Unit = {}): Result<ModManifest> =
-        stage(file, validate).mapCatching { commitStaged(it) }
-
-    /** Sem UI para escolher, subpacks válidos entram todos; a UI usa stage(). */
-    private fun commitStaged(staged: StagedPackage): ModManifest =
-        if (staged.choices.isEmpty()) {
-            commit(staged).getOrThrow()
-        } else {
-            commitSubpacks(
-                staged,
-                staged.choices.filter { it.error == null }.map { it.relPath }.toSet(),
-            ).getOrThrow().first()
-        }
-
-    fun stage(uri: Uri, onProgress: (Float) -> Unit = {}): Result<StagedPackage> =
-        stageFrom(sizeOf(uri), onProgress = onProgress) { context.contentResolver.openInputStream(uri) }
-
-    fun stage(
-        file: File,
-        validate: (ModManifest) -> Unit = {},
-        onProgress: (Float) -> Unit = {},
-        steamId: String? = null,
-        resourcePackOnly: Boolean = false,
-        steamPreview: ByteArray? = null,
-    ): Result<StagedPackage> =
-        stageFrom(file.length(), validate, onProgress, steamId, resourcePackOnly, steamPreview) {
-            file.inputStream()
-        }
-
-    fun sizeOf(uri: Uri): Long = runCatching {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L
-        } ?: -1L
-    }.getOrDefault(-1L)
-
-    private fun stageFrom(
-        size: Long,
-        validate: (ModManifest) -> Unit = {},
-        onProgress: (Float) -> Unit = {},
-        steamId: String? = null,
-        resourcePackOnly: Boolean = false,
-        steamPreview: ByteArray? = null,
-        open: () -> InputStream?,
-    ): Result<StagedPackage> = runCatching {
-        require(size <= PackageZip.MAX_COMPRESSED_BYTES) {
-            "o pacote passa de ${PackageZip.MAX_COMPRESSED_BYTES / (1024 * 1024)} MB"
-        }
-        // own folder: another package may be waiting for an answer
-        val temp = File(stagingDir(), UUID.randomUUID().toString()).apply { mkdirs() }
-        try {
-            onProgress(0f)
-            val entries = open()
-                ?.let { raw -> CountingInputStream(raw) { read -> if (size > 0) onProgress(UNZIP_SHARE * read / size) } }
-                ?.use { PackageZip.extract(it, temp) }
-                ?: error("não consegui abrir o arquivo")
-            require(entries > 0) {
-                "isto não é um pacote: o arquivo precisa ser um zip (.bl, .bmod ou .zip) com " +
-                    "manifest.json e o mod na raiz"
-            }
-            onProgress(UNZIP_SHARE)
-
-            val root = ResourcePackLayout.importRoot(temp)
-            // Sem manifest: vários pack.json = subpacks; um só = pack comum, mesmo em subpasta.
-            val subpacks = if (Catalog.MANIFESTS.any { File(root, it).isFile }) {
-                emptyList()
-            } else {
-                ResourcePackSubpacks.discover(root)
-            }
-            if (subpacks.size > 1) {
-                return@runCatching stageSubpacks(
-                    root, temp, subpacks, validate, steamId, resourcePackOnly, steamPreview,
-                )
-            }
-            val packRoot = subpacks.singleOrNull()?.dir ?: root
-            ResourcePackConvert.convertPcPack(packRoot, steamId = steamId)
-            if (steamId != null) ResourcePackIcon.installSteamIcon(packRoot, steamPreview)
-
-            val manifest = readManifest(packRoot)
-                ?: error("pacote sem ${Catalog.MANIFESTS.first()}")
-            checkManifest(packRoot, manifest, resourcePackOnly)
-
-            validate(manifest)
-            val installedDir = dirOf(manifest.uid)
-            val installed = installedDir?.let { readManifest(it) }
-            // Backfill já no reimport: cancelar a atualização não perde o ícone.
-            if (steamId != null && installedDir != null) {
-                ResourcePackIcon.installSteamIcon(installedDir, steamPreview)
-            }
-            StagedPackage(manifest, installed, packRoot, temp)
-        } catch (e: Throwable) {
-            temp.deleteRecursively()
-            throw e
-        }
-    }
-
-    private fun checkManifest(root: File, manifest: ModManifest, resourcePackOnly: Boolean) {
-        require(manifest.hasValidUid) {
-            if (manifest.uid.isBlank()) {
-                "pacote sem uid. Todo mod precisa de um uid emitido pelo site " +
-                    "do Bunny Loader — sem ele não dá para saber se isto é uma " +
-                    "atualização do seu mod ou o mod de outra pessoa."
-            } else {
-                "uid inválido: \"${manifest.uid}\". O formato é um UUID " +
-                    "minúsculo, como dfac5a5e-dd9a-4e57-a306-4147d34693cd."
-            }
-        }
-        require(manifest.id.isNotBlank()) { "manifesto sem id" }
-        require(manifest.blVersion <= BL_VERSION) {
-            "o pacote pede o Bunny Loader ${manifest.blVersion}; este é o $BL_VERSION"
-        }
-        require(!manifest.isOutdated) {
-            "pacote do formato antigo (blVersion ${manifest.blVersion}). O Bunny Loader $BL_VERSION " +
-                "pede a classe Mod em <id>.cs (ou <id>.dll) e Assets/, Common/, Content/ na raiz: " +
-                "peça ao autor uma versão nova."
-        }
-        if (resourcePackOnly) {
-            require(manifest.packType != PackType.MOD) {
-                "isto não é um resource pack de textura/fonte/som; download da Steam " +
-                    "não instala mod com código"
-            }
-        }
-        if (manifest.packType == PackType.TEXTURE) {
-            require(ResourcePackLayout.hasImages(root)) { "pacote de textura sem PNGs em Images/" }
-        } else if (manifest.packType == PackType.FONT) {
-            require(ResourcePackLayout.hasFonts(root)) { "pacote de fonte sem .json em Fonts/" }
-        } else if (manifest.packType == PackType.SOUND) {
-            require(ResourcePackLayout.hasSounds(root)) {
-                "pacote de som sem .wav/.ogg/.mp3 em Sounds/ ou Music/"
-            }
-        } else {
-            require(ModSources.ID.matches(manifest.id)) { "o id do mod deve ser um nome de classe C# (${manifest.id})" }
-            require(entryOf(root) != null) { "pacote sem ${manifest.id}.cs ou ${manifest.id}.dll na raiz" }
-        }
-    }
-
-    /** Subpack inválido entra com o motivo e não derruba os outros; só falha se nenhum prestar. */
-    private fun stageSubpacks(
-        root: File,
-        temp: File,
-        subpacks: List<ResourcePackSubpacks.Subpack>,
-        validate: (ModManifest) -> Unit,
-        steamId: String?,
-        resourcePackOnly: Boolean,
-        steamPreview: ByteArray?,
-    ): StagedPackage {
-        val manifests = mutableMapOf<String, ModManifest>()
-        val errors = mutableMapOf<String, String>()
-        // Do mais fundo para a raiz: converter o pai não pode mexer no filho já convertido.
-        for (sub in subpacks.sortedByDescending { it.relPath.count { c -> c == '/' } }) {
-            runCatching {
-                val manifest = ResourcePackConvert.convertPcPack(
-                    sub.dir, identitySuffix = sub.relPath, steamId = steamId,
-                ) ?: error("subpack sem pack.json válido")
-                if (steamId != null) ResourcePackIcon.installSteamIcon(sub.dir, steamPreview)
-                checkManifest(sub.dir, manifest, resourcePackOnly = true)
-                validate(manifest)
-                manifest
-            }.onSuccess { manifests[sub.relPath] = it }
-                .onFailure { errors[sub.relPath] = it.message ?: "subpack inválido" }
-        }
-        val choices = subpacks.map { sub ->
-            val manifest = manifests[sub.relPath]
-            SubpackChoice(
-                relPath = sub.relPath,
-                name = manifest?.name ?: sub.name,
-                author = manifest?.author ?: sub.author,
-                version = manifest?.version ?: sub.version,
-                installed = manifest != null && dirOf(manifest.uid) != null,
-                error = errors[sub.relPath],
-            )
-        }
-        if (steamId != null) {
-            for (manifest in manifests.values) {
-                dirOf(manifest.uid)?.let { ResourcePackIcon.installSteamIcon(it, steamPreview) }
-            }
-        }
-        val first = subpacks.firstNotNullOfOrNull { manifests[it.relPath] }
-            ?: error(
-                "nenhum subpack válido neste pacote: " +
-                    choices.joinToString("; ") { "${it.name}: ${it.error}" },
-            )
-        return StagedPackage(
-            manifest = first,
-            installed = null,
-            root = root,
-            temp = temp,
-            choices = choices,
-            subpackManifests = manifests,
-            subpackDirs = subpacks.associate { it.relPath to it.dir },
-        )
-    }
-
-    fun commit(staged: StagedPackage): Result<ModManifest> = runCatching {
-        require(staged.choices.isEmpty()) { "pacote com subpacks pede commitSubpacks" }
-        try {
-            commitRoot(staged.root, staged.manifest, updateOrder = true)
-            staged.manifest
-        } finally {
-            staged.temp.deleteRecursively()
-        }
-    }
-
-    /** Reinstalado mantém ligado/posição; novos na frente (primeiro = maior prioridade). */
-    fun commitSubpacks(
-        staged: StagedPackage,
-        selected: Set<String>,
-    ): Result<List<ModManifest>> = runCatching {
-        try {
-            val chosen = staged.choices.filter { it.relPath in selected && it.error == null }
-            require(chosen.isNotEmpty()) { "nenhum subpack marcado para instalar" }
-            val saved = savedOrder()
-            // Mais fundo primeiro: filho sai do pai antes de mover o pai; não marcado é podado.
-            for (choice in chosen.sortedByDescending { it.relPath.count { c -> c == '/' } }) {
-                val dir = staged.subpackDirs.getValue(choice.relPath)
-                val manifest = staged.subpackManifests.getValue(choice.relPath)
-                for ((rel, other) in staged.subpackDirs) {
-                    if (rel != choice.relPath && other.exists() &&
-                        other.canonicalPath.startsWith(dir.canonicalPath + File.separator)
-                    ) {
-                        other.deleteRecursively()
-                    }
-                }
-                commitRoot(dir, manifest, updateOrder = false)
-            }
-            val newUids = chosen.map { staged.subpackManifests.getValue(it.relPath).uid }
-                .filter { it !in saved }
-            if (newUids.isNotEmpty()) saveOrder(newUids + saved)
-            chosen.map { staged.subpackManifests.getValue(it.relPath) }
-        } finally {
-            staged.temp.deleteRecursively()
-        }
-    }
-
-    private fun commitRoot(dir: File, manifest: ModManifest, updateOrder: Boolean) {
-        val target = File(modsDir, manifest.uid)
-        val isNew = !target.exists()
-        val old = File(modsDir, ".old-${manifest.uid}")
-        old.deleteRecursively()
-        if (target.exists() && !target.renameTo(old)) target.deleteRecursively()
-        target.parentFile?.mkdirs()
-        if (!dir.renameTo(target)) dir.copyRecursively(target, overwrite = true)
-        old.deleteRecursively()
-        if (updateOrder && isNew) {
-            saveOrder(listOf(manifest.uid) + savedOrder().filter { it != manifest.uid })
-        }
-    }
-
-    fun discard(staged: StagedPackage) {
-        staged.temp.deleteRecursively()
-    }
-
-    /** What a closed app left behind; the game process may be staging one right now. */
-    fun clearStaging() {
-        val old = System.currentTimeMillis() - 60 * 60 * 1000L
-        stagingDir().listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
-    }
-
-    private fun stagingDir(): File {
-        val inside = File(modsDir, ".import")
-        return if (modsDir.isDirectory && modsDir.canWrite()) inside else File(context.cacheDir, "import")
-    }
-
-    private class CountingInputStream(input: InputStream, private val onRead: (Long) -> Unit) : FilterInputStream(input) {
-        private var count = 0L
-        private var reported = 0L
-
-        override fun read(): Int = super.read().also { if (it >= 0) advance(1) }
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int =
-            super.read(b, off, len).also { if (it > 0) advance(it.toLong()) }
-
-        private fun advance(n: Long) {
-            count += n
-            if (count - reported >= 64 * 1024) {
-                reported = count
-                onRead(count)
-            }
-        }
     }
 
     fun export(uid: String, uri: Uri): Result<Unit> = runCatching {
@@ -431,11 +104,13 @@ class ModRepository(private val context: Context) {
     fun setEnabled(id: String, enabled: Boolean) {
         prefs.edit().putBoolean(id, enabled).apply()
     }
+
     fun isEnabled(id: String): Boolean = prefs.getBoolean(id, defaultEnabled)
 
     private val defaultEnabled: Boolean
         get() = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             .getBoolean("enableOnInstall", true)
+
     fun enabledSpecs(): List<String> =
         list().filter { !it.isOutdated && isEnabled(it.uid) }.mapNotNull { m -> nativeEntry(m)?.let { "${m.uid}=$it" } }
 
@@ -500,7 +175,7 @@ class ModRepository(private val context: Context) {
 
     fun hasEntry(uid: String): Boolean = dirOf(uid)?.let { entryOf(it) != null } ?: false
 
-    private fun entryOf(dir: File): File? {
+    internal fun entryOf(dir: File): File? {
         val m = readManifest(dir) ?: return null
         if (m.packType == PackType.TEXTURE) return ResourcePackLayout.images(dir)?.takeIf { ResourcePackLayout.hasImages(dir) }
         if (m.packType == PackType.FONT) return ResourcePackLayout.fonts(dir)?.takeIf { ResourcePackLayout.hasFonts(dir) }
@@ -513,7 +188,7 @@ class ModRepository(private val context: Context) {
         }
     }
 
-    private fun readManifest(dir: File): ModManifest? = Catalog.MANIFESTS
+    internal fun readManifest(dir: File): ModManifest? = Catalog.MANIFESTS
         .map { File(dir, it) }
         .firstOrNull { it.isFile }
         ?.let { f -> runCatching { json.decodeFromString<ModManifest>(f.readText()) }.getOrNull() }
@@ -524,7 +199,6 @@ class ModRepository(private val context: Context) {
 
     companion object {
         const val BL_VERSION = 3
-        private const val UNZIP_SHARE = 0.95f
         const val MIN_BL_VERSION = 3
         const val PACKS_DIR = "bunny_packs"
 

@@ -34,7 +34,7 @@ internal class SteamPackage(
 
     override suspend fun install(onAsk: () -> Unit): String? {
         val staged = core.exclusive {
-            core.repo.stage(zip, steamId = id, resourcePackOnly = true, steamPreview = picture)
+            core.installer.stage(zip, steamId = id, resourcePackOnly = true, steamPreview = picture)
         }
         discard()
         val withTexts = staged.getOrThrow().uidsWithTexts()

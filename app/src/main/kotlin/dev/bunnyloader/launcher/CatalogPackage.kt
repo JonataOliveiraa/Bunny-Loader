@@ -23,7 +23,7 @@ internal class CatalogPackage(
     override fun fetch(onProgress: (Float) -> Unit) { file = online.download(mod, onProgress) }
 
     override suspend fun install(onAsk: () -> Unit): String {
-        val manifest = core.exclusive { core.repo.import(checkNotNull(file)).getOrThrow() }
+        val manifest = core.exclusive { core.installer.import(checkNotNull(file)).getOrThrow() }
         discard()
         library.markInstalled(manifest.uid, manifest.version)
         return tr("InstalledCount", title)

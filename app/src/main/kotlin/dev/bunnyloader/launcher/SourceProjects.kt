@@ -140,7 +140,7 @@ class SourceProjects(
                 }.use { target -> output.inputStream().use { it.copyTo(target) } }
             }
             if (install) {
-                core.repo.import(output).getOrThrow()
+                core.installer.import(output).getOrThrow()
                 if (prefs.enableOnInstall) core.repo.setEnabled(manifest.uid, true)
             }
             return manifest to output.absolutePath
