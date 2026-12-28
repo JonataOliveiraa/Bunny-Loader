@@ -61,11 +61,11 @@ internal fun NavBar(current: Tab, onSelect: (Tab) -> Unit, onStart: () -> Unit) 
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TabButton(Tab.INICIO, current, onSelect)
-            TabButton(Tab.EXPLORAR, current, onSelect)
+            TabButton(Tab.HOME, current, onSelect)
+            TabButton(Tab.EXPLORE, current, onSelect)
             Spacer(Modifier.width(92.dp))
-            TabButton(Tab.PACOTES, current, onSelect)
-            TabButton(Tab.CONFIG, current, onSelect)
+            TabButton(Tab.PACKAGES, current, onSelect)
+            TabButton(Tab.SETTINGS, current, onSelect)
         }
         PlayButton(onStart, Modifier.align(Alignment.TopCenter))
     }

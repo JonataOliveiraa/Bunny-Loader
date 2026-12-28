@@ -38,13 +38,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import dev.bunnyloader.compile.CompileActivity
 import dev.bunnyloader.game.Eligibility
+import dev.bunnyloader.launcher.ImportQuestions
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.ui.components.LocalRemoteFiles
 import dev.bunnyloader.ui.components.LocalRemoteMedia
 import dev.bunnyloader.ui.explore.ExploreTab
 import dev.bunnyloader.ui.home.HomeTab
-import dev.bunnyloader.ui.imports.ImportDialogs
 import dev.bunnyloader.ui.imports.ImportOverlay
+import dev.bunnyloader.ui.imports.SubpackDialog
 import dev.bunnyloader.ui.modpage.ModBackdrop
 import dev.bunnyloader.ui.modpage.ModDetail
 import dev.bunnyloader.ui.packages.PackagesTab
@@ -61,7 +62,7 @@ import dev.bunnyloader.util.Prefs
 internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     val ctx = LocalContext.current
     val prefs = remember { Prefs(ctx) }
-    var tab by rememberSaveable { mutableStateOf(Tab.INICIO) }
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var blocked by remember { mutableStateOf<Eligibility.Status?>(null) }
     var askLanguage by remember { mutableStateOf(!prefs.launchedBefore) }
     var openMod by rememberSaveable { mutableStateOf<String?>(null) }
@@ -70,17 +71,10 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     val focus = LocalFocusManager.current
 
     LaunchedEffect(tab) {
-        if (tab == Tab.INICIO || tab == Tab.EXPLORAR) shell.online.refresh()
+        if (tab == Tab.HOME || tab == Tab.EXPLORE) shell.online.refresh()
     }
 
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(shell.noticing) {
-        // refused: it downloads all the same, just w/o the notification
-        if (shell.noticing && Build.VERSION.SDK_INT >= 33 &&
-            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
+    AskForNotifications(needed = shell.noticing)
     BackHandler(enabled = openMod != null) { openMod = null }
     BackHandler(enabled = openMod == null && shell.steam.open != null) { shell.steam.open = null }
     // else the search keyboard covers the page and eats the first back
@@ -88,19 +82,9 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
         if (openMod != null || shell.steam.open != null) focus.clearFocus()
     }
 
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        var paused = false
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) paused = true
-            if (paused && event == Lifecycle.Event.ON_RESUME) {
-                paused = false
-                shell.library.rescan()
-                shell.online.refresh()
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+    OnReturn {
+        shell.library.rescan()
+        shell.online.refresh()
     }
 
     val requestFiles = remember(shell) { shell.online::requestFiles }
@@ -151,7 +135,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                 askLanguage = false
             }
             // once here: cached tabs would each show it
-            if (showDialogs) ImportDialogs(shell)
+            if (showDialogs) ImportDialogs(shell.questions)
             if (showDialogs) ImportOverlay(
                 shell.imports, shell.questions,
                 Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 124.dp),
@@ -160,6 +144,7 @@ internal fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
     }
 }
 
+/** A tab already opened stays built while another is on screen: coming back is instant. */
 @Composable
 private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String) -> Unit) {
     Box(Modifier.layout { child, constraints ->
@@ -173,12 +158,48 @@ private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String)
         CompositionLocalProvider(LocalTabVisible provides visible) {
             PauseListAnimations({ !visible }) {
                 when (tab) {
-                    Tab.INICIO -> HomeTab(shell, onOpen)
-                    Tab.EXPLORAR -> ExploreTab(shell, onOpen)
-                    Tab.PACOTES -> PackagesTab(shell, onOpen)
-                    Tab.CONFIG -> SettingsTab(shell)
+                    Tab.HOME -> HomeTab(shell, onOpen)
+                    Tab.EXPLORE -> ExploreTab(shell, onOpen)
+                    Tab.PACKAGES -> PackagesTab(shell, onOpen)
+                    Tab.SETTINGS -> SettingsTab(shell)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ImportDialogs(questions: ImportQuestions) {
+    questions.subpacks?.let { pkg -> SubpackDialog(pkg, questions.title, questions::answerSubpacks) }
+}
+
+/** Only once something running has a notification to show. */
+@Composable
+private fun AskForNotifications(needed: Boolean) {
+    val ctx = LocalContext.current
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(needed) {
+        // refused: it downloads all the same, just w/o the notification
+        if (needed && Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
+/** Runs [action] each time the app comes back to the screen, not on the first time. */
+@Composable
+private fun OnReturn(action: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        var paused = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) paused = true
+            if (paused && event == Lifecycle.Event.ON_RESUME) {
+                paused = false
+                action()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 }
