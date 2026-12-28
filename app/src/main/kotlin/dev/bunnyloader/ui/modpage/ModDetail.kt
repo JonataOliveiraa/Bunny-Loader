@@ -1,7 +1,9 @@
 package dev.bunnyloader.ui.modpage
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -30,12 +33,14 @@ import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.ui.components.LocalRemoteMedia
 import dev.bunnyloader.ui.markdown.MarkdownView
+import dev.bunnyloader.ui.markdown.MdBlock
 import dev.bunnyloader.ui.markdown.MdContext
 import dev.bunnyloader.ui.markdown.MdStyle
 import dev.bunnyloader.ui.pictures.PictureViewer
 import dev.bunnyloader.ui.pictures.ViewerImage
 import dev.bunnyloader.ui.pixel.PixelCorner
 import dev.bunnyloader.ui.pixel.PixelScrollbar
+import dev.bunnyloader.ui.pixel.PixelTag
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.theme.Bl
@@ -149,5 +154,24 @@ private fun ModDetailContent(entry: Catalog.Entry, shell: Shell, onBack: () -> U
     }
     viewing?.let { start ->
         PictureViewer(gallery, start, catalog, mediaVersion) { viewing = null }
+    }
+}
+
+@Composable
+private fun LicenseView(name: String, blocks: List<MdBlock>, ctx: MdContext) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (name.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PixelText(tr("License"), size = Ts.Body, color = Bl.TextFaint,
+                    modifier = Modifier.padding(end = 10.dp))
+                PixelTag(name, Bl.TitleFill)
+            }
+        }
+        if (blocks.isEmpty()) {
+            PixelText(tr("PackageMissingLicense"),
+                size = Ts.Small, color = Bl.TextMuted)
+        } else {
+            MarkdownView(blocks, ctx, progressive = true)
+        }
     }
 }
