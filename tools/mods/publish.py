@@ -22,7 +22,7 @@ Cada entrada do index.json leva o manifesto inteiro do mod (`manifest`): o app
 monta a lista da aba Explorar só com o índice, numa requisição, e baixa ícone,
 capa e descrição de cada mod só quando eles aparecem na tela.
 
-O app lê tudo anonimamente (app/.../mods/RemoteCatalog.kt). Só publicar pede
+O app lê tudo anonimamente (app/.../store/RemoteCatalog.kt). Só publicar pede
 token: um fine-grained token com "Contents: Read and write" só no Bunny-Loader-Mods,
 em BL_GITHUB_TOKEN (ou GITHUB_TOKEN) ou no arquivo bunnyloadermodstoken.txt de
 ~/.bunnyloader (ou de BL_SECRETS_DIR), fora da pasta do repositório. Ele fica no PC; nunca vai para o app.

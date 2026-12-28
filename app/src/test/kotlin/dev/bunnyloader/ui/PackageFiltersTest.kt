@@ -1,11 +1,11 @@
 package dev.bunnyloader.ui
 
-import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.Author
+import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.PackType
-import dev.bunnyloader.mods.RemoteDownload
-import dev.bunnyloader.mods.RemoteMod
+import dev.bunnyloader.store.RemoteDownload
+import dev.bunnyloader.store.RemoteMod
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

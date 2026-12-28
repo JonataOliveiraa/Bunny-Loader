@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.store
 
 import dev.bunnyloader.util.formatCount
 import kotlinx.serialization.json.Json

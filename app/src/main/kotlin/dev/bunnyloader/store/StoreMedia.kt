@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.store
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf

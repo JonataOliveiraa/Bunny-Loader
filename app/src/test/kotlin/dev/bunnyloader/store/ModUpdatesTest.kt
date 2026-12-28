@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.store
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

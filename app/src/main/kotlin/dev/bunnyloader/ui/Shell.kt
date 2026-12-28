@@ -13,23 +13,25 @@ import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.mods.CatalogProgress
-import dev.bunnyloader.mods.CatalogSnapshot
 import dev.bunnyloader.mods.EditorLauncher
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModOrder
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.ModSources
-import dev.bunnyloader.mods.RemoteCatalog
-import dev.bunnyloader.mods.RemoteMod
 import dev.bunnyloader.mods.SourceLocations
-import dev.bunnyloader.mods.UpdateNotice
 import dev.bunnyloader.mods.compareVersions
-import dev.bunnyloader.mods.dueModUpdates
 import dev.bunnyloader.resourcepacks.uidsWithTexts
 import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamTextOnlyException
 import dev.bunnyloader.steam.SteamWorkshop
+import dev.bunnyloader.store.CatalogProgress
+import dev.bunnyloader.store.CatalogSnapshot
+import dev.bunnyloader.store.RemoteCatalog
+import dev.bunnyloader.store.RemoteMod
+import dev.bunnyloader.store.RemoteStatus
+import dev.bunnyloader.store.StoreMedia
+import dev.bunnyloader.store.UpdateNotice
+import dev.bunnyloader.store.dueModUpdates
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.displayName
 import dev.bunnyloader.util.networkMessage
@@ -993,13 +995,6 @@ class Shell private constructor(context: Context) {
 }
 
 class ImportCancelled : Exception("import cancelled")
-
-sealed interface RemoteStatus {
-    data object Idle : RemoteStatus
-    data object Loading : RemoteStatus
-    data object Ready : RemoteStatus
-    data class Failed(val message: String) : RemoteStatus
-}
 
 private const val SHOWN_AT = "@shownAt"
 

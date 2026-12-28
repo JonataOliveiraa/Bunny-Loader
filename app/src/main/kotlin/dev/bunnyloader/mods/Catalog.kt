@@ -11,6 +11,7 @@ import dev.bunnyloader.BuildConfig
 import dev.bunnyloader.media.GifDecoder
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaCache
+import dev.bunnyloader.store.RemoteMod
 import dev.bunnyloader.util.Prefs
 import java.io.File
 import kotlinx.serialization.json.Json

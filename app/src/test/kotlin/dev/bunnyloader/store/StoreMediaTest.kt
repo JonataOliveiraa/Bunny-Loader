@@ -1,11 +1,9 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.store
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModManifest
-import dev.bunnyloader.mods.RemoteDownload
-import dev.bunnyloader.mods.RemoteMod
 import org.junit.Assert.*
 import org.junit.Test
 

@@ -8,12 +8,12 @@ import dev.bunnyloader.GameActivity
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
-import dev.bunnyloader.mods.RemoteCatalog
+import dev.bunnyloader.store.RemoteCatalog
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 object ServerSync {
     private const val TAG = "BunnyLoader"
