@@ -23,13 +23,13 @@ import dev.bunnyloader.mods.ModSources
 import dev.bunnyloader.mods.RemoteCatalog
 import dev.bunnyloader.mods.RemoteMod
 import dev.bunnyloader.mods.SourceLocations
-import dev.bunnyloader.mods.SteamTag
-import dev.bunnyloader.mods.SteamTextOnlyException
-import dev.bunnyloader.mods.SteamWorkshop
 import dev.bunnyloader.mods.UpdateNotice
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.dueModUpdates
 import dev.bunnyloader.resourcepacks.uidsWithTexts
+import dev.bunnyloader.steam.SteamTag
+import dev.bunnyloader.steam.SteamTextOnlyException
+import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.displayName
 import dev.bunnyloader.util.networkMessage

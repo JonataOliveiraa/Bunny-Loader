@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
 internal enum class SteamTag(val steamName: String, val label: String) {
     MODS("From Terraria Mods", "SteamTagMods"),

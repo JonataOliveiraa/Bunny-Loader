@@ -1,5 +1,6 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -113,7 +114,7 @@ class SteamWorkshopTest {
             $extra,
             {"state":{"data":$data},"queryKey":["workshop_browse",{"appid":105600},1]}
         ]}"""
-        val root = """{"renderContext":{"queryData":${kotlinx.serialization.json.JsonPrimitive(queries)}}}"""
+        val root = """{"renderContext":{"queryData":${JsonPrimitive(queries)}}}"""
         return """<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=999">cited</a>
             <script type="application/json" id="valve-ssr-data" nonce="x">$root</script><script>1</script>"""
     }

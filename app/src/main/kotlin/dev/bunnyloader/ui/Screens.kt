@@ -78,9 +78,9 @@ import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
 import dev.bunnyloader.mods.RemoteCatalog
-import dev.bunnyloader.mods.SteamTag
-import dev.bunnyloader.mods.SteamWorkshop
 import dev.bunnyloader.mods.compareVersions
+import dev.bunnyloader.steam.SteamTag
+import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatSize

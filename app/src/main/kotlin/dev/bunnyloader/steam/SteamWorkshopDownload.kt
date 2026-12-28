@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
 import java.io.File
 import java.net.HttpURLConnection

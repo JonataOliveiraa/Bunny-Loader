@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap

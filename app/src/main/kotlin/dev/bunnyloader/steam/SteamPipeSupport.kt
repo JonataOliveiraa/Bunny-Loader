@@ -1,10 +1,10 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
+import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.Socket
 import javax.net.ssl.SSLSocketFactory
-
 
 internal object SteamPipeSupport {
     const val CM_LIST_URL =
@@ -31,7 +31,7 @@ internal object SteamPipeSupport {
     fun unsigned(value: Long): String = java.lang.Long.toUnsignedString(value)
 
     fun log(message: String) {
-        runCatching { android.util.Log.i("BunnyLoader", "steampipe: $message") }
+        runCatching { Log.i("BunnyLoader", "steampipe: $message") }
     }
 
     fun readCapped(input: InputStream, cap: Long): ByteArray? {

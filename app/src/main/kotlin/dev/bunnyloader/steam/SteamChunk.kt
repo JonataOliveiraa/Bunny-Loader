@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
 import com.qyntrax.unzstd.ZstdDecompressor
 import java.io.ByteArrayInputStream

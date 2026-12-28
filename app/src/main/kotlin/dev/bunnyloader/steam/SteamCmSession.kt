@@ -1,7 +1,8 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.net.SocketTimeoutException
 import java.security.SecureRandom
 import java.util.zip.GZIPInputStream
 import kotlinx.serialization.json.JsonArray
@@ -158,7 +159,7 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
         while (System.currentTimeMillis() < deadline) {
             val packet = try {
                 ws.recv()
-            } catch (e: java.net.SocketTimeoutException) {
+            } catch (e: SocketTimeoutException) {
                 send(EMSG_HEARTBEAT, ByteArray(0))
                 continue
             }
@@ -203,7 +204,7 @@ internal class SteamCmSession private constructor(private val ws: SteamWebSocket
     }
 }
 
-private fun java.io.ByteArrayOutputStream.writeInt32Le(value: Int) {
+private fun ByteArrayOutputStream.writeInt32Le(value: Int) {
     write(value and 0xFF)
     write((value ushr 8) and 0xFF)
     write((value ushr 16) and 0xFF)

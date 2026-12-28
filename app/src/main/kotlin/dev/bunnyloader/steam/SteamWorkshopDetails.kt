@@ -1,5 +1,6 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 internal object SteamWorkshopDetails {
@@ -16,7 +17,7 @@ internal object SteamWorkshopDetails {
         if (SteamWorkshopSupport.longOf(response["result"]) != 1L) {
             throw SteamWorkshop.SteamException("a Steam não encontrou o item $requestedId")
         }
-        val detail = (response["publishedfiledetails"] as? kotlinx.serialization.json.JsonArray)
+        val detail = (response["publishedfiledetails"] as? JsonArray)
             ?.firstOrNull() as? JsonObject
             ?: throw SteamWorkshop.SteamException("a Steam não devolveu os detalhes do item $requestedId")
         val id = SteamWorkshopSupport.stringOf(detail["publishedfileid"])

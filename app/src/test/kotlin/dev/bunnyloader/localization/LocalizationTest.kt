@@ -2,8 +2,8 @@ package dev.bunnyloader.localization
 
 import bunny.TranslationCatalog
 import dev.bunnyloader.game.Eligibility
-import dev.bunnyloader.mods.SteamTag
-import dev.bunnyloader.mods.SteamWorkshop
+import dev.bunnyloader.steam.SteamTag
+import dev.bunnyloader.steam.SteamWorkshop
 import java.io.File
 import java.util.Locale
 import kotlinx.serialization.json.Json

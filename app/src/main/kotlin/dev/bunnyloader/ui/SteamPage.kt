@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.media.MediaDispatcher
-import dev.bunnyloader.mods.SteamBbCode
-import dev.bunnyloader.mods.SteamPictures
-import dev.bunnyloader.mods.SteamTag
-import dev.bunnyloader.mods.SteamWorkshop
+import dev.bunnyloader.steam.SteamBbCode
+import dev.bunnyloader.steam.SteamPictures
+import dev.bunnyloader.steam.SteamTag
+import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatDate
 import dev.bunnyloader.util.formatSize

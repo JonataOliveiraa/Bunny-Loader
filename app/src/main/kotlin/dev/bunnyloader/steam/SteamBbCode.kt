@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
 /** Workshop descriptions use Steam's BBCode; the app's pages render Markdown. */
 internal object SteamBbCode {

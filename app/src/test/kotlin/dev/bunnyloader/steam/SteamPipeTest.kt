@@ -1,8 +1,8 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.steam
 
-import java.util.Base64
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -14,8 +14,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.tukaani.xz.LZMAOutputStream
 import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.LZMAOutputStream
 
 class SteamPipeTest {
     private fun le32(out: ByteArrayOutputStream, value: Int) {
