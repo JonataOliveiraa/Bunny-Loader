@@ -65,7 +65,6 @@ import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.AppSplash
-import dev.bunnyloader.ui.ConfigTab
 import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.GameBlockedDialog
 import dev.bunnyloader.ui.InicioTab
@@ -87,6 +86,7 @@ import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.pixelDisk
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.scenery.Scenery
+import dev.bunnyloader.ui.settings.SettingsTab
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.ui.theme.mix
@@ -271,7 +271,7 @@ private fun CachedTab(tab: Tab, visible: Boolean, shell: Shell, onOpen: (String)
                     Tab.INICIO -> InicioTab(shell, onOpen)
                     Tab.EXPLORAR -> ExplorarTab(shell, onOpen)
                     Tab.PACOTES -> PackagesTab(shell, onOpen)
-                    Tab.CONFIG -> ConfigTab(shell)
+                    Tab.CONFIG -> SettingsTab(shell)
                 }
             }
         }

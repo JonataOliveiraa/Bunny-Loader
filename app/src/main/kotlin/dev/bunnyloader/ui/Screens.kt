@@ -1,7 +1,6 @@
 package dev.bunnyloader.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,22 +38,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import dev.bunnyloader.BuildConfig
 import dev.bunnyloader.R
-import dev.bunnyloader.game.BootLog
-import dev.bunnyloader.game.BundledRuntime
-import dev.bunnyloader.game.SaveFiles
 import dev.bunnyloader.launcher.Shell
-import dev.bunnyloader.localization.LanguageNames
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
@@ -74,17 +64,14 @@ import dev.bunnyloader.ui.components.ModRow
 import dev.bunnyloader.ui.components.categoryColor
 import dev.bunnyloader.ui.pixel.EmptyMessage
 import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
-import dev.bunnyloader.ui.pixel.LocalTabVisible
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCard
 import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelScrollbar
-import dev.bunnyloader.ui.pixel.PixelSelect
 import dev.bunnyloader.ui.pixel.PixelTag
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.SectionTitle
-import dev.bunnyloader.ui.pixel.SwitchSprite
 import dev.bunnyloader.ui.pixel.pixelClickable
 import dev.bunnyloader.ui.pixel.pixelImage
 import dev.bunnyloader.ui.pixel.pixelPanel
@@ -99,16 +86,12 @@ import dev.bunnyloader.ui.search.sortExplore
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.Ts
-import dev.bunnyloader.ui.theme.mix
 import dev.bunnyloader.util.Prefs
-import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatSize
 import dev.bunnyloader.work.PackageDownload
 import dev.bunnyloader.work.label
 import dev.bunnyloader.work.running
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 @Composable
 fun InicioTab(shell: Shell, onOpen: (String) -> Unit) {
@@ -622,347 +605,5 @@ private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
         )
         PixelButton(tr("TryAgain"), { shell.refreshRemote(force = true) },
             fontSize = Ts.Small)
-    }
-}
-
-@Composable
-fun ConfigTab(shell: Shell) {
-    val ctx = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val scroll = rememberScrollState()
-    var log by remember { mutableStateOf("") }
-    val prefs = remember { Prefs(ctx) }
-    var enableNewMods by remember { mutableStateOf(prefs.enableOnInstall) }
-    var devChannel by remember { mutableStateOf(prefs.devChannel) }
-    var errorPanel by remember { mutableStateOf(prefs.errorPanel) }
-    var verboseLog by remember { mutableStateOf(prefs.verboseLog) }
-    var modMenu by remember { mutableStateOf(prefs.devModMenu) }
-    var editor by remember { mutableStateOf(prefs.devEditor) }
-    var restart by remember { mutableStateOf(prefs.devRestart) }
-    var discordPresence by remember { mutableStateOf(prefs.discordPresence) }
-    var sourcesOpen by rememberSaveable { mutableStateOf(false) }
-    if (sourcesOpen) {
-        ModSourcesScreen(shell) { sourcesOpen = false }
-        return
-    }
-
-    Box {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EdgePad)) {
-            PixelText(tr("SettingsTitle"), size = Ts.Big, modifier = Modifier.padding(top = 12.dp))
-            SectionTitle(tr("Community"))
-            SettingsGroup(
-                { CommunityLinks() },
-                {
-                    Setting(
-                        tr("DiscordPresence"),
-                        tr("DiscordPresenceDescription"),
-                        discordPresence,
-                    ) { discordPresence = it; prefs.discordPresence = it }
-                },
-            )
-
-            SectionTitle(tr("Collection"))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("${shell.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
-                Stat("${shell.enabled.size}", tr("StatEnabled"), Modifier.weight(1f))
-                Stat("${shell.catalogEntries.size}", tr("StatInCatalog"), Modifier.weight(1f))
-            }
-
-            SectionTitle(tr("WorldsAndCharacters"))
-            SavesCard()
-
-            SectionTitle(tr("Appearance"))
-            LanguagePicker()
-
-            SectionTitle(tr("Mods"))
-            SettingsGroup(
-                {
-                    Setting(
-                        tr("EnableOnInstall"),
-                        tr("EnableOnInstallDescription"),
-                        enableNewMods,
-                    ) { enableNewMods = it; prefs.enableOnInstall = it }
-                },
-                {
-                    Setting(
-                        tr("ShowErrorsInGame"),
-                        tr("ShowErrorsInGameDescription"),
-                        errorPanel,
-                    ) { errorPanel = it; prefs.errorPanel = it }
-                },
-                {
-                    Setting(
-                        tr("DetailedLog"),
-                        tr("DetailedLogDescription"),
-                        verboseLog,
-                    ) { verboseLog = it; prefs.verboseLog = it }
-                },
-                {
-                    Setting(
-                        tr("FileCommandChannel"),
-                        tr("FileCommandChannelDescription"),
-                        devChannel,
-                    ) { devChannel = it; prefs.devChannel = it }
-                },
-            )
-
-            SectionTitle(tr("Developer"))
-            PixelButton(tr("ModSources"), { sourcesOpen = true },
-                Modifier.fillMaxWidth().padding(bottom = 10.dp), icon = R.drawable.ic_folder)
-            SettingsGroup(
-                { QuickStartSetting(prefs) },
-                {
-                    Setting(
-                        tr("ModMenu"),
-                        tr("ModMenuDescription"),
-                        modMenu,
-                    ) { modMenu = it; prefs.devModMenu = it }
-                },
-                {
-                    Setting(
-                        tr("CSharpEditor"),
-                        tr("CSharpEditorDescription"),
-                        editor,
-                    ) { editor = it; prefs.devEditor = it }
-                },
-                {
-                    Setting(
-                        tr("Restart"),
-                        tr("RestartDescription"),
-                        restart,
-                    ) { restart = it; prefs.devRestart = it }
-                },
-            )
-
-            SectionTitle(tr("Diagnostics"))
-            PixelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    PixelText(
-                        tr("DiagnosticsDescription"),
-                        size = Ts.Small, color = Bl.TextDim,
-                    )
-                    Row(
-                        Modifier.padding(top = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PixelButton(tr("ViewReport"), { log = BootLog.read(ctx) },
-                            fontSize = Ts.Small)
-                        if (log.isNotEmpty()) {
-                            PixelButton(tr("Copy"), {
-                                clipboard.setText(AnnotatedString(log))
-                            }, fontSize = Ts.Small)
-                        }
-                    }
-                    if (log.isNotEmpty()) {
-                        Box(
-                            Modifier.fillMaxWidth().padding(top = 10.dp)
-                                .pixelPanel(fill = Bl.FrameFill, raised = false).padding(8.dp)
-                        ) {
-                            Text(log, fontSize = Ts.Tiny.sp, color = Bl.TextDim)
-                        }
-                    }
-                }
-            }
-
-            SectionTitle(tr("About"))
-            PixelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Field("Bunny Loader", "v${BuildConfig.VERSION_NAME}")
-                        Spacer(Modifier.height(8.dp))
-                        Field(
-                            tr("BundledTerraria"),
-                            "${BundledRuntime.VERSION_NAME} (${BundledRuntime.VERSION_CODE})",
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        SceneryCredit()
-                    }
-                    SettingsDivider()
-                    CatalogNumbers(shell, Modifier.padding(vertical = 10.dp))
-                }
-            }
-            LicensesCard(Modifier.padding(top = 8.dp))
-            Spacer(Modifier.height(16.dp))
-        }
-        PixelScrollbar(scroll, Modifier.fillMaxSize())
-    }
-}
-
-@Composable
-private fun LanguagePicker() {
-    val context = LocalContext.current
-    val options = listOf("") + LanguageNames.map { it.first }
-    val names = listOf(tr("Automatic")) + LanguageNames.map { it.second }
-    val index = options.indexOf(UiLocalization.choice).coerceAtLeast(0)
-    PixelCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Column(Modifier.padding(12.dp).fillMaxWidth()) {
-            PixelText(tr("Language"), size = Ts.Item)
-            PixelText(
-                tr("LanguageDescription"),
-                size = Ts.Small, color = Bl.TextFaint,
-            )
-            PixelSelect(
-                names[index],
-                label = tr("Language"),
-                onPrev = { UiLocalization.select(context, options[(index - 1).mod(options.size)]) },
-                onNext = { UiLocalization.select(context, options[(index + 1).mod(options.size)]) },
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickStartSetting(prefs: Prefs) {
-    val ctx = LocalContext.current
-    val visible = LocalTabVisible.current
-    val saves by produceState<Pair<List<SaveFiles.Save>, List<SaveFiles.Save>>?>(null, ctx, visible) {
-        if (visible) value = withContext(Dispatchers.IO) { SaveFiles.players(ctx) to SaveFiles.worlds(ctx) }
-    }
-    val players = saves?.first.orEmpty()
-    val worlds = saves?.second.orEmpty()
-    var on by remember { mutableStateOf(prefs.quickStart) }
-    var playerFile by remember { mutableStateOf(prefs.quickPlayer) }
-    var worldFile by remember { mutableStateOf(prefs.quickWorld) }
-
-    val player = players.firstOrNull { it.file == playerFile } ?: players.firstOrNull()
-    val fitting = worlds.filter { player == null || it.journey == player.journey }
-    val worldOptions: List<SaveFiles.Save?> = if (player == null) listOf(null) else fitting + null
-    val world = when (worldFile) {
-        Prefs.TITLE_ONLY -> null
-        else -> fitting.firstOrNull { it.file == worldFile } ?: fitting.firstOrNull()
-    }
-
-    androidx.compose.runtime.LaunchedEffect(on, saves, player?.file, world?.file) {
-        if (!on || saves == null) return@LaunchedEffect
-        prefs.quickPlayer = player?.file ?: ""
-        prefs.quickWorld = world?.file ?: Prefs.TITLE_ONLY
-    }
-
-    Column(Modifier.padding(12.dp).fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                PixelText(tr("QuickStart"), size = Ts.Item)
-                PixelText(
-                    tr("QuickStartDescription"),
-                    size = Ts.Small, color = Bl.TextFaint,
-                )
-            }
-            SwitchSprite(on) { on = !on; prefs.quickStart = on }
-        }
-        if (on) {
-            if (saves == null) {
-                PixelText(tr("LoadingCharactersAndWorlds"), size = Ts.Small,
-                    modifier = Modifier.padding(top = 10.dp))
-            } else if (player == null) {
-                PixelText(
-                    tr("NoSavedCharacters"),
-                    size = Ts.Small, color = Bl.TextDim, modifier = Modifier.padding(top = 10.dp),
-                )
-            } else {
-                PixelText(tr("Character"), size = Ts.Small, color = Bl.TextFaint,
-                    modifier = Modifier.padding(top = 10.dp))
-                val pi = players.indexOf(player)
-                PixelSelect(
-                    saveLabel(player),
-                    onPrev = { playerFile = players[(pi - 1).mod(players.size)].file },
-                    onNext = { playerFile = players[(pi + 1).mod(players.size)].file },
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                PixelText(tr("World"), size = Ts.Small, color = Bl.TextFaint,
-                    modifier = Modifier.padding(top = 8.dp))
-                val wi = worldOptions.indexOf(world)
-                val pickWorld = { i: Int ->
-                    worldFile = worldOptions[i.mod(worldOptions.size)]?.file ?: Prefs.TITLE_ONLY
-                }
-                PixelSelect(
-                    world?.let { saveLabel(it) } ?: tr("QuickStartNone"),
-                    onPrev = { pickWorld(wi - 1) },
-                    onNext = { pickWorld(wi + 1) },
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                if (fitting.isEmpty()) {
-                    PixelText(
-                        if (player.journey) tr("NoSavedJourneyWorlds") else tr("NoSavedWorlds"),
-                        size = Ts.Small, color = Bl.TextDim, modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun saveLabel(save: SaveFiles.Save) = if (save.journey) tr("JourneyWorldLabel", save.name) else save.name
-
-@Composable
-private fun Setting(title: String, help: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.padding(12.dp).fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            PixelText(title, size = Ts.Item)
-            PixelText(help, size = Ts.Small, color = Bl.TextFaint)
-        }
-        SwitchSprite(on, { onChange(!on) })
-    }
-}
-
-@Composable
-private fun SettingsGroup(vararg rows: @Composable () -> Unit) {
-    PixelCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Column(Modifier.fillMaxWidth()) {
-            rows.forEachIndexed { i, row ->
-                if (i > 0) SettingsDivider()
-                row()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsDivider() {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Bl.Panel.mix(Bl.Night, 0.45f)))
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Bl.Panel.mix(Color.White, 0.08f)))
-    }
-}
-
-@Composable
-private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
-    PixelCard(modifier) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            PixelText(value, size = Ts.Big, color = Bl.PressedText)
-            PixelText(label, size = Ts.Small, color = Bl.TextFaint)
-        }
-    }
-}
-
-@Composable
-private fun CatalogNumbers(shell: Shell, modifier: Modifier = Modifier) {
-    val total = remember(shell.downloadCounts) { shell.downloadCounts.values.sum() }
-    Row(modifier.fillMaxWidth()) {
-        NumberCell("${shell.catalogEntries.size}", tr("StatInCatalog"), Modifier.weight(1f))
-        if (total > 0) NumberCell(formatCount(total), tr("StatDownloads"), Modifier.weight(1f))
-        NumberCell("${shell.installed.size}", tr("StatInstalled"), Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun NumberCell(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        PixelText(value, size = Ts.Head, color = Bl.PressedText)
-        PixelText(label, size = Ts.Small, color = Bl.TextFaint)
-    }
-}
-
-@Composable
-private fun Field(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        PixelText(label, size = Ts.Small, color = Bl.TextFaint)
-        PixelText(value, size = Ts.Body, color = Bl.Text)
     }
 }

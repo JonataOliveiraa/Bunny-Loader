@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
