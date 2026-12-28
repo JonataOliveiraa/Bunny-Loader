@@ -14,8 +14,10 @@ import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModOrder
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.RemoteCatalog
+import dev.bunnyloader.mods.SteamTextOnlyException
 import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.networkMessage
+import dev.bunnyloader.mods.uidsWithTexts
 import dev.bunnyloader.mods.UpdateNotice
 import dev.bunnyloader.mods.dueModUpdates
 import kotlinx.coroutines.Dispatchers
@@ -648,15 +650,15 @@ class Shell(context: Context) {
         steamMessage = null
         importTitle = item.title
         importIcon = null
-        importSteam(item.id) { result ->
+        importSteam(item.id) { result, unusedTexts ->
             steamMessage = result.fold(
-                onSuccess = { tr("SteamImported", item.title) },
+                onSuccess = { tr(if (unusedTexts) "SteamImportedNoTexts" else "SteamImported", item.title) },
                 onFailure = { if (it is ImportCancelled) null else tr("Failed", it.message) },
             )
         }
     }
 
-    private fun importSteam(id: String, onResult: (Result<List<ModManifest>>) -> Unit) {
+    private fun importSteam(id: String, onResult: (Result<List<ModManifest>>, Boolean) -> Unit) {
         if (importBusy) return
         importProgress = 0f
         val previous = steamJob
@@ -678,7 +680,11 @@ class Shell(context: Context) {
                         val preview = dev.bunnyloader.mods.SteamWorkshop
                             .downloadPreview(item.previewUrl)
                         Triple(id, zip, preview)
-                    }.recoverCatching { throw Exception(networkMessage(it), it) }
+                    }.recoverCatching {
+                        throw Exception(
+                            if (it is SteamTextOnlyException) tr("SteamTextOnly") else networkMessage(it), it,
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 zip.delete()
@@ -702,14 +708,17 @@ class Shell(context: Context) {
                     zip.delete()
                 }
             }
-            handleStaged(staged, onResult)
+            val withTexts = staged.getOrNull()?.uidsWithTexts().orEmpty()
+            handleStaged(staged) { result ->
+                onResult(result, result.getOrNull().orEmpty().any { it.uid in withTexts })
+            }
         }
         steamJob = job
         importCancel = {
             importCancel = null
             job.cancel()
             importProgress = null
-            onResult(Result.failure(ImportCancelled()))
+            onResult(Result.failure(ImportCancelled()), false)
         }
     }
 

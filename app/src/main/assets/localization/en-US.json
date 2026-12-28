@@ -468,5 +468,7 @@
   "SteamTagOther": "Other Packs",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "SteamImportedNoTexts": "%1$s imported from Steam. Its translated texts are not used.",
+  "SteamTextOnly": "this pack only has translated texts, and the app does not use texts from packs"
 }

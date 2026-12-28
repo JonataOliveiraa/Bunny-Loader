@@ -12,6 +12,9 @@ internal enum class SteamTag(val steamName: String, val label: String) {
     OTHER("Other Packs", "SteamTagOther");
 
     companion object {
+        // pack texts are not used; the label stays for mixed packs
+        val FILTERS = entries - LANGUAGE
+
         fun of(steamName: String): SteamTag? =
             entries.firstOrNull { it.steamName.equals(steamName, ignoreCase = true) }
     }

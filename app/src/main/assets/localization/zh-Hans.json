@@ -468,5 +468,7 @@
   "SteamTagOther": "其他",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "SteamImportedNoTexts": "已从 Steam 导入 %1$s。其中的翻译文本不会被使用。",
+  "SteamTextOnly": "此资源包只有翻译文本，而应用不使用资源包中的文本"
 }

@@ -47,6 +47,9 @@ internal object SteamPipe {
         if (expectedSize > 0 && manifest.totalOriginal != expectedSize) {
             SteamPipeSupport.fail("o tamanho do pack no manifest não confere com o da Steam")
         }
+        if (ResourcePackTexts.isTextOnly(manifest.files.filter { !it.isDirectory }.map { it.name })) {
+            throw SteamTextOnlyException()
+        }
         val chunks = manifest.files.flatMap { it.chunks }
             .distinctBy { it.shaHex }
         if (chunks.size > SteamPipeSupport.MAX_CHUNKS) SteamPipeSupport.fail("o pack tem chunks demais")

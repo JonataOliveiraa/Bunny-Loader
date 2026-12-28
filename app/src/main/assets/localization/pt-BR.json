@@ -468,5 +468,7 @@
   "SteamTagOther": "Outros",
   "SteamLoading": "Carregando Oficina Steam...",
   "SteamNoResults": "Nenhum pack público encontrado.",
-  "SteamImported": "%1$s importado da Steam."
+  "SteamImported": "%1$s importado da Steam.",
+  "SteamImportedNoTexts": "%1$s importado da Steam. Os textos traduzidos dele não são usados.",
+  "SteamTextOnly": "este pack só tem textos traduzidos, e o app não usa textos de packs"
 }

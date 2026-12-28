@@ -359,7 +359,7 @@ private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Uni
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SourceTab(tr("FilterAll"), selected.isEmpty(), Modifier) { onToggle(null) }
-        for (tag in SteamTag.entries) {
+        for (tag in SteamTag.FILTERS) {
             SourceTab(tr(tag.label), tag in selected, Modifier) { onToggle(tag) }
         }
     }

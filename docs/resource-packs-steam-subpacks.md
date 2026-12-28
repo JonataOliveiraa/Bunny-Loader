@@ -44,6 +44,9 @@ login anônimo, chave do depot, manifest e chunks da CDN Steam, com
 SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário. São 4
 chunks por vez, e dá para cancelar enquanto baixa.
 
+Textos de `Localization` não são usados: pack só de tradução é recusado
+ao ler o manifest, antes de baixar; pack misto instala o resto e avisa.
+
 A fonte **Oficina Steam** do Explorar tem busca por nome, filtro pelas
 tags oficiais da Steam para resource packs (várias marcadas = o pack tem
 todas), ordenação, total de resultados e paginação. A busca, as tags e a

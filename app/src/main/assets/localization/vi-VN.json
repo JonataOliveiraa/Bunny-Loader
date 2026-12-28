@@ -468,5 +468,7 @@
   "SteamTagOther": "Khác",
   "SteamLoading": "Loading Steam Workshop...",
   "SteamNoResults": "No public packs found.",
-  "SteamImported": "%1$s imported from Steam."
+  "SteamImported": "%1$s imported from Steam.",
+  "SteamImportedNoTexts": "Đã nhập %1$s từ Steam. Văn bản dịch trong gói không được dùng.",
+  "SteamTextOnly": "gói này chỉ có văn bản dịch, và ứng dụng không dùng văn bản từ gói"
 }
