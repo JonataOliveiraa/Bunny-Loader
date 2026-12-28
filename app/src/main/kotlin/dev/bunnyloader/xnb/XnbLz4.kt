@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.xnb
 
 internal object XnbLz4 {
         fun decompress(input: ByteArray, expected: Int): ByteArray {

@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.xnb
 
 internal class LzxBits(val data: ByteArray, var pos: Int, val end: Int) {
     private var buffer = 0

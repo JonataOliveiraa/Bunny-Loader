@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.xnb
 
 import java.io.File
 import java.nio.ByteBuffer

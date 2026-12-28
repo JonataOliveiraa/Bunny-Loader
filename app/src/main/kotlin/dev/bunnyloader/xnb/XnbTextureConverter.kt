@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.xnb
 
 import android.graphics.Bitmap
 import java.io.File

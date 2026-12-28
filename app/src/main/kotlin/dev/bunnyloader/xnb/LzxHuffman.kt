@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.xnb
 
 internal class LzxHuffman {
     private val pretreeTable = IntArray((1 shl 6) + 20 * 2)

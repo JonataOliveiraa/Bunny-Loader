@@ -1,4 +1,4 @@
-package dev.bunnyloader.mods
+package dev.bunnyloader.xnb
 
 internal class XnbTexture(val width: Int, val height: Int, private val rgba: ByteArray) {
     // XNB is premultiplied, PNG is not

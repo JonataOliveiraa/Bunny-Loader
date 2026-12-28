@@ -1,11 +1,12 @@
 package dev.bunnyloader.mods
 
+import dev.bunnyloader.xnb.XnbTextureConverter
 import java.io.File
 import java.nio.file.Files
+import java.util.Base64
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
-import java.util.Base64
 
 class TexturePackFilesTest {
     private fun temporary(test: (File) -> Unit) {
