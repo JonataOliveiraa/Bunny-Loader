@@ -1,5 +1,6 @@
 package dev.bunnyloader.ui.steam
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -19,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.ui.pixel.EmptyMessage
 import dev.bunnyloader.ui.pixel.PauseListAnimations
@@ -26,6 +29,7 @@ import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelScrollbar
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.search.FilterResultLine
+import dev.bunnyloader.ui.search.FilterTab
 import dev.bunnyloader.ui.search.SortButton
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
@@ -103,6 +107,19 @@ internal fun SteamExplore(
                 }
             }
             PixelScrollbar(state, Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun SteamTagFilter(selected: Set<SteamTag>, onToggle: (SteamTag?) -> Unit, modifier: Modifier) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = EdgePad),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FilterTab(tr("FilterAll"), selected.isEmpty(), Modifier) { onToggle(null) }
+        for (tag in SteamTag.FILTERS) {
+            FilterTab(tr(tag.label), tag in selected, Modifier) { onToggle(tag) }
         }
     }
 }

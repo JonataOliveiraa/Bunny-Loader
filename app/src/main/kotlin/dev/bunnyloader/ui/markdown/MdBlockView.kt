@@ -1,6 +1,7 @@
 package dev.bunnyloader.ui.markdown
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -10,11 +11,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.framePanel
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.theme.Bl
@@ -71,3 +79,37 @@ fun MdBlockView(block: MdBlock, ctx: MdContext) {
 }
 
 private fun MdContext.copyStyle(style: MdStyle) = MdContext(style, image, sprite, openUrl)
+
+@Composable
+private fun MdCodeBlock(block: MdBlock.Code) {
+    Box(Modifier.fillMaxWidth().pixelPanel(fill = Bl.FrameFill, raised = false)) {
+        Text(
+            block.text,
+            fontFamily = FontFamily.Monospace, fontSize = Ts.Small.sp, color = Bl.TextDim,
+            softWrap = false,
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(10.dp),
+        )
+        if (block.lang.isNotEmpty()) {
+            PixelText(block.lang, size = Ts.Tiny, color = Bl.TextMuted,
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun MdCallout(block: MdBlock.Callout, ctx: MdContext) {
+    val (label, tint) = when (block.kind) {
+        "tip", "dica" -> tr("Tip") to Color(0xFF5FB86A)
+        "important", "importante" -> tr("Important") to Color(0xFFA77BE0)
+        "warning", "aviso" -> tr("Warning") to Color(0xFFE8B23F)
+        "caution", "cuidado", "danger", "perigo" -> tr("Caution") to Bl.Bad
+        else -> tr("Note") to Color(0xFF6FA3E8)
+    }
+    Column(
+        Modifier.fillMaxWidth().pixelPanel(fill = tint.mix(ctx.style.panel, 0.78f)).padding(10.dp),
+    ) {
+        PixelText(block.title.ifEmpty { label }, size = Ts.Item, color = tint.mix(Color.White, 0.35f),
+            modifier = Modifier.padding(bottom = if (block.children.isEmpty()) 0.dp else 6.dp))
+        MarkdownView(block.children, ctx)
+    }
+}
