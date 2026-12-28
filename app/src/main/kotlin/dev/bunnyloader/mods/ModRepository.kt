@@ -160,7 +160,8 @@ class ModRepository(private val context: Context) {
         require(size <= PackageZip.MAX_COMPRESSED_BYTES) {
             "o pacote passa de ${PackageZip.MAX_COMPRESSED_BYTES / (1024 * 1024)} MB"
         }
-        val temp = stagingDir().apply { deleteRecursively(); mkdirs() }
+        // own folder: another package may be waiting for an answer
+        val temp = File(stagingDir(), java.util.UUID.randomUUID().toString()).apply { mkdirs() }
         try {
             onProgress(0f)
             val entries = open()
@@ -361,6 +362,12 @@ class ModRepository(private val context: Context) {
 
     fun discard(staged: StagedPackage) {
         staged.temp.deleteRecursively()
+    }
+
+    /** What a closed app left behind; the game process may be staging one right now. */
+    fun clearStaging() {
+        val old = System.currentTimeMillis() - 60 * 60 * 1000L
+        stagingDir().listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
     }
 
     private fun stagingDir(): File {

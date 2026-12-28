@@ -244,6 +244,7 @@ class Shell(context: Context) {
             try {
                 entries = installLock.withLock {
                     withContext(Dispatchers.IO) {
+                        repo.clearStaging()
                         catalog.seedOnFirstRun()
                         catalog.refreshInstalledOnUpdate()
                         catalog.seedBench()
