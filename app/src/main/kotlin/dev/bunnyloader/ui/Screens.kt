@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,9 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -54,26 +47,17 @@ import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.store.RemoteCatalog
 import dev.bunnyloader.store.RemoteStatus
-import dev.bunnyloader.ui.components.AuthorStrip
 import dev.bunnyloader.ui.components.DownloadCount
 import dev.bunnyloader.ui.components.DownloadResult
-import dev.bunnyloader.ui.components.DownloadSlot
-import dev.bunnyloader.ui.components.ModBanner
-import dev.bunnyloader.ui.components.ModIcon
-import dev.bunnyloader.ui.components.ModRow
-import dev.bunnyloader.ui.components.categoryColor
 import dev.bunnyloader.ui.pixel.EmptyMessage
 import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
 import dev.bunnyloader.ui.pixel.PauseListAnimations
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCard
-import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelScrollbar
-import dev.bunnyloader.ui.pixel.PixelTag
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.SectionTitle
 import dev.bunnyloader.ui.pixel.pixelClickable
-import dev.bunnyloader.ui.pixel.pixelImage
 import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.search.ExploreSort
 import dev.bunnyloader.ui.search.FilterResultLine
@@ -83,14 +67,15 @@ import dev.bunnyloader.ui.search.SortButton
 import dev.bunnyloader.ui.search.rememberPackageSearchIndex
 import dev.bunnyloader.ui.search.searchPackages
 import dev.bunnyloader.ui.search.sortExplore
+import dev.bunnyloader.ui.store.FeaturedCard
+import dev.bunnyloader.ui.store.RemoteStatusLine
+import dev.bunnyloader.ui.store.StorePullToRefresh
+import dev.bunnyloader.ui.store.StoreRow
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.formatSize
-import dev.bunnyloader.work.PackageDownload
-import dev.bunnyloader.work.label
-import dev.bunnyloader.work.running
 import kotlinx.coroutines.delay
 
 @Composable
@@ -194,64 +179,6 @@ private fun FeaturedCarousel(entries: List<Catalog.Entry>, shell: Shell, onOpen:
 }
 
 private const val FEATURED_TURN_MS = 7_000L
-private const val FEATURED_SUMMARY_LINES = 3
-
-@Composable
-private fun FeaturedCard(
-    entry: Catalog.Entry,
-    shell: Shell,
-    onOpen: (String) -> Unit,
-    fill: Color = Bl.Panel,
-    isNew: Boolean = false,
-) {
-    PixelCard(Modifier.fillMaxWidth(), fill = fill, onClick = { onOpen(entry.uid) }) {
-        Column(Modifier.padding(8.dp)) {
-            Box(Modifier.fillMaxWidth()) {
-                ModBanner(entry, shell.catalog,
-                    Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 146.dp).aspectRatio(3.6f))
-                if (isNew) NewBadge(entry.uid, Modifier.align(Alignment.TopEnd).padding(8.dp))
-
-                Box(Modifier.align(Alignment.BottomStart).offset(x = 12.dp, y = 28.dp)) {
-                    ModIcon(entry, shell.catalog, 64.dp)
-                }
-            }
-
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                    .padding(start = 88.dp, top = 10.dp, end = 8.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                PixelText(
-                    entry.manifest.nameFor(UiLocalization.language), size = Ts.Head, color = Bl.Text,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                AuthorStrip(entry, shell.catalog, Modifier.height(22.dp), maxLines = 1)
-            }
-
-            PixelText(
-                entry.manifest.summaryFor(UiLocalization.language),
-                size = Ts.Body, color = Bl.TextDim,
-                maxLines = FEATURED_SUMMARY_LINES, minLines = FEATURED_SUMMARY_LINES,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PixelTag(entry.manifest.category, categoryColor(entry.manifest.category))
-                StoreStatusTag(entry, shell)
-                shell.downloadCounts[entry.uid]?.let { DownloadCount(it) }
-                Spacer(Modifier.weight(1f))
-                PixelText(tr("ViewDetails"), size = Ts.Small, color = Bl.PressedText)
-                PixelIcon(R.drawable.ic_seta_esq, 16.dp, Modifier.rotate(180f))
-            }
-        }
-    }
-}
-
 private const val NEW_SPOTLIGHT = 3
 
 @Composable
@@ -491,119 +418,11 @@ private fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
 }
 
 @Composable
-private fun StoreRow(
-    entry: Catalog.Entry,
-    shell: Shell,
-    onOpen: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    isNew: Boolean = false,
-    fill: Color = Bl.Panel,
-) {
-    ModRow(entry, shell.catalog, { onOpen(entry.uid) }, modifier, fill = fill, downloads = shell.downloadCounts[entry.uid],
-        footer = {
-            DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Small) {}
-            DownloadResult(entry.uid, shell, onlyFailure = true)
-        },
-    ) {
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (isNew) NewBadge(entry.uid)
-            if (!shell.download(entry.uid).running) StoreDownloadButton(entry, shell)
-        }
-    }
-}
-
-/** Small, so the row keeps its height; the progress goes under it. */
-@Composable
-private fun StoreDownloadButton(entry: Catalog.Entry, shell: Shell) {
-    val update = shell.updateFor(entry.uid)
-    val description = tr("DownloadMod")
-    when {
-        update != null -> PixelButton(tr("Update"), { shell.downloadPackage(update) },
-            fill = Bl.Good, fontSize = Ts.Small, padX = 10.dp)
-        entry.uid in shell.installed -> PixelTag(tr("Installed"))
-        else -> Box(
-            Modifier.size(44.dp).pixelPanel(fill = Bl.Button)
-                .semantics { contentDescription = description }
-                .pixelClickable { shell.downloadPackage(entry) },
-            contentAlignment = Alignment.Center,
-        ) { PixelIcon(R.drawable.ic_download, 20.dp) }
-    }
-}
-
-@Composable
-private fun StoreStatusTag(entry: Catalog.Entry, shell: Shell) {
-    val download = shell.download(entry.uid)
-    when {
-        download is PackageDownload.Downloading && download.progress < 1f ->
-            PixelTag("${(download.progress * 100).toInt()}%")
-        download != null && download.running -> PixelTag(download.label())
-        shell.updateFor(entry.uid) != null -> PixelTag(tr("Update"), Bl.Good)
-        entry.uid in shell.installed -> PixelTag(tr("Installed"))
-    }
-}
-
-@Composable
 private fun NewModsTitle() {
     Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
         Box(Modifier.pixelPanel(fill = Bl.NewTitleFill)
             .padding(horizontal = 12.dp, vertical = 5.dp)) {
             PixelText(tr("NewInCatalog"), size = Ts.Head, color = Bl.Text)
         }
-    }
-}
-
-@Composable
-private fun NewBadge(uid: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var visible by remember(uid) { mutableStateOf(NewBadgeClock.remainingMs(context, uid) > 0) }
-    if (visible) {
-        LaunchedEffect(uid) {
-            delay(NewBadgeClock.remainingMs(context, uid))
-            visible = false
-        }
-    }
-    androidx.compose.animation.AnimatedVisibility(
-        visible,
-        modifier = modifier,
-        enter = androidx.compose.animation.EnterTransition.None,
-        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(NEW_BADGE_FADE_MS)),
-    ) {
-        Image(
-            bitmap = pixelImage(R.drawable.ic_new),
-            contentDescription = tr("New"),
-            filterQuality = FilterQuality.None,
-            modifier = Modifier.size(NEW_BADGE_WIDTH, NEW_BADGE_WIDTH * 10f / 21f),
-        )
-    }
-}
-
-private val NEW_BADGE_WIDTH = 30.dp
-private const val NEW_BADGE_FADE_MS = 220
-
-internal object NewBadgeClock {
-    private const val SHOW_MS = 10L * 60 * 1000
-    private var prefs: android.content.SharedPreferences? = null
-
-    fun remainingMs(context: android.content.Context, uid: String): Long {
-        val store = prefs ?: context.applicationContext
-            .getSharedPreferences("new_badges", android.content.Context.MODE_PRIVATE).also { prefs = it }
-        val now = System.currentTimeMillis()
-        val seen = store.getLong(uid, 0L).takeIf { it > 0 } ?: now.also { store.edit().putLong(uid, it).apply() }
-        return (seen + SHOW_MS - now).coerceAtLeast(0)
-    }
-}
-
-@Composable
-private fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
-    val status = shell.remoteStatus
-    if (status !is RemoteStatus.Failed) return
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PixelText(
-            tr("OnlineCatalog", status.message) +
-                if (shell.remote.isEmpty()) "" else tr("ShowingCachedList"),
-            size = Ts.Small, color = Bl.Bad, modifier = Modifier.weight(1f),
-        )
-        PixelButton(tr("TryAgain"), { shell.refreshRemote(force = true) },
-            fontSize = Ts.Small)
     }
 }
