@@ -106,10 +106,10 @@ fun ExploreTab(shell: Shell, onOpen: (String) -> Unit) {
             { query = "" }, Modifier.padding(horizontal = EdgePad, vertical = 6.dp)) {
             SortButton(sort, ExploreSort.entries, { it.label }) { sort = it; prefs.exploreSort = it.name }
         }
-        RemoteStatusLine(shell, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
+        RemoteStatusLine(shell.online, Modifier.padding(start = EdgePad, end = EdgePad, bottom = 8.dp))
 
         PauseListAnimations({ state.isScrollInProgress }) {
-            StorePullToRefresh(shell, Modifier.weight(1f)) {
+            StorePullToRefresh(shell.online, Modifier.weight(1f)) {
                 LazyColumn(
                     state = state,
                     modifier = Modifier.fillMaxSize(),

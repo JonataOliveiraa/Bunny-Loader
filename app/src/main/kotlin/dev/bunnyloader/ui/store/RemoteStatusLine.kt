@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import dev.bunnyloader.launcher.Shell
+import dev.bunnyloader.launcher.OnlineCatalog
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.store.RemoteStatus
 import dev.bunnyloader.ui.pixel.PixelButton
@@ -14,16 +14,16 @@ import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 
 @Composable
-internal fun RemoteStatusLine(shell: Shell, modifier: Modifier = Modifier) {
-    val status = shell.online.status
+internal fun RemoteStatusLine(online: OnlineCatalog, modifier: Modifier = Modifier) {
+    val status = online.status
     if (status !is RemoteStatus.Failed) return
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PixelText(
             tr("OnlineCatalog", status.message) +
-                if (shell.online.entries.isEmpty()) "" else tr("ShowingCachedList"),
+                if (online.entries.isEmpty()) "" else tr("ShowingCachedList"),
             size = Ts.Small, color = Bl.Bad, modifier = Modifier.weight(1f),
         )
-        PixelButton(tr("TryAgain"), { shell.online.refresh(force = true) },
+        PixelButton(tr("TryAgain"), { online.refresh(force = true) },
             fontSize = Ts.Small)
     }
 }

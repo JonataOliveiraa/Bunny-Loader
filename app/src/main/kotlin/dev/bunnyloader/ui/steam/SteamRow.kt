@@ -76,7 +76,7 @@ internal fun SteamRow(item: SteamWorkshop.Listing, shell: Shell) {
                 Spacer(Modifier.weight(1f))
                 SteamDownloadButton(item, shell, wide = false)
             }
-            DownloadResult(item.id, shell)
+            DownloadResult(item.id, shell.downloads)
         }
     }
 }

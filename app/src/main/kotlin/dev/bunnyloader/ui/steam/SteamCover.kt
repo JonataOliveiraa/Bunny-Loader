@@ -24,9 +24,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
-import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.media.MediaDispatcher
+import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.ui.components.RoundIcon
 import dev.bunnyloader.ui.pictures.PictureFit
@@ -45,13 +45,13 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun SteamCover(
-    item: SteamWorkshop.Listing, preview: ImageBitmap?, bannerOf: () -> String?, shell: Shell, onBack: () -> Unit,
+    item: SteamWorkshop.Listing, preview: ImageBitmap?, bannerOf: () -> String?, catalog: Catalog, onBack: () -> Unit,
     onOpenPicture: () -> Unit, onOpenBanner: (String) -> Unit,
 ) {
     val bannerPath = bannerOf()
-    val banner = rememberPackagePicture(shell.catalog, bannerPath)
+    val banner = rememberPackagePicture(catalog, bannerPath)
     val blurred by produceState<ImageBitmap?>(null, preview) {
-        value = preview?.let { withContext(MediaDispatcher) { shell.catalog.loadBlurredIcon("steam:${item.id}", it) } }
+        value = preview?.let { withContext(MediaDispatcher) { catalog.loadBlurredIcon("steam:${item.id}", it) } }
     }
     val open = if (preview != null) Modifier.pixelClickable(onOpenPicture) else Modifier
     Box(Modifier.fillMaxWidth()) {

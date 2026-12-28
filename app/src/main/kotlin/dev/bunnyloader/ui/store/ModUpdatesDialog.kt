@@ -95,7 +95,7 @@ private fun UpdateNoticeRow(entry: Catalog.Entry, shell: Shell) {
             download.running -> {
                 PixelText(tr("VersionChange", shell.library.versions[entry.uid], entry.manifest.version),
                     size = Ts.Small, color = Bl.TextDim)
-                DownloadSlot(entry.uid, shell, size = Ts.Body) {}
+                DownloadSlot(entry.uid, shell.downloads, size = Ts.Body) {}
             }
             else -> {
                 PixelText(tr("InstalledAndNewVersion", shell.library.versions[entry.uid], entry.manifest.version),
@@ -104,6 +104,6 @@ private fun UpdateNoticeRow(entry: Catalog.Entry, shell: Shell) {
                     { shell.downloads.start(entry) }, Modifier.fillMaxWidth(), fontSize = Ts.Body)
             }
         }
-        if (!done) DownloadResult(entry.uid, shell, onlyFailure = true)
+        if (!done) DownloadResult(entry.uid, shell.downloads, onlyFailure = true)
     }
 }

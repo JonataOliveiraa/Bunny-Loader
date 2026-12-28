@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
-import dev.bunnyloader.launcher.Shell
+import dev.bunnyloader.launcher.LauncherDownloads
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelText
@@ -33,10 +33,10 @@ import dev.bunnyloader.work.running
 /** [idle] until this package starts, then how its own download is going. */
 @Composable
 internal fun DownloadSlot(
-    id: String, shell: Shell, modifier: Modifier = Modifier, wide: Boolean = true, size: Int = Ts.Item,
+    id: String, downloads: LauncherDownloads, modifier: Modifier = Modifier, wide: Boolean = true, size: Int = Ts.Item,
     idle: @Composable () -> Unit,
 ) {
-    val state = shell.downloads[id]
+    val state = downloads[id]
     if (state == null || !state.running) {
         idle()
         return
@@ -61,7 +61,7 @@ internal fun DownloadSlot(
             Box(
                 Modifier.fillMaxHeight().width(40.dp).pixelPanel(fill = Bl.Button)
                     .semantics { contentDescription = tr("Cancel") }
-                    .pixelClickable { shell.downloads.cancel(id) },
+                    .pixelClickable { downloads.cancel(id) },
                 contentAlignment = Alignment.Center,
             ) { PixelIcon(R.drawable.ic_fechar, 16.dp) }
         }

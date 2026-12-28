@@ -123,7 +123,7 @@ private fun SteamDetailContent(item: SteamWorkshop.Listing, shell: Shell, onBack
                 Modifier.padding(horizontal = EdgePad).padding(top = 10.dp, bottom = 12.dp)
                     .pixelPanel(fill = Bl.Panel, corner = PixelCorner.LARGE).padding(6.dp),
             ) {
-                SteamCover(item, preview, { banner }, shell, onBack, openPicture, openExtra)
+                SteamCover(item, preview, { banner }, shell.catalog, onBack, openPicture, openExtra)
                 Column(Modifier.fillMaxWidth().padding(start = 86.dp, top = 6.dp, end = 4.dp).heightIn(min = 26.dp)) {
                     PixelText(item.title, size = Ts.Big, color = Bl.Text)
                     if (item.author.isNotEmpty()) SteamAuthor(item.author)
@@ -153,14 +153,14 @@ private fun SteamDetailContent(item: SteamWorkshop.Listing, shell: Shell, onBack
                     }
                     Spacer(Modifier.height(12.dp))
                     SteamDownloadButton(item, shell, wide = true)
-                    DownloadResult(item.id, shell)
+                    DownloadResult(item.id, shell.downloads)
                     Row(Modifier.padding(top = 10.dp)) {
                         PixelButton(tr("SteamWorkshop"), { ctx.openUrl(url) }, fill = Bl.Select,
                             textColor = Bl.PressedText, fontSize = Ts.Small)
                     }
                 }
             }
-            SteamDescription(description, ctx, { listed }, shell, openExtra)
+            SteamDescription(description, ctx, { listed }, shell.catalog, openExtra)
             Spacer(Modifier.height(20.dp))
         }
         PixelScrollbar(scroll, Modifier.fillMaxSize())

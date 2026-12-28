@@ -22,7 +22,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import dev.bunnyloader.launcher.Shell
+import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.ui.markdown.MarkdownView
 import dev.bunnyloader.ui.markdown.MdBlock
 import dev.bunnyloader.ui.markdown.MdContext
@@ -38,7 +38,7 @@ import dev.bunnyloader.ui.theme.EdgePad
 
 @Composable
 internal fun SteamDescription(
-    description: List<MdBlock>, ctx: MdContext, listed: () -> List<SteamExtra?>, shell: Shell, onOpen: (String) -> Unit,
+    description: List<MdBlock>, ctx: MdContext, listed: () -> List<SteamExtra?>, catalog: Catalog, onOpen: (String) -> Unit,
 ) {
     val hasPictures by remember { derivedStateOf { listed().isNotEmpty() } }
     if (description.isEmpty() && !hasPictures) return
@@ -50,29 +50,29 @@ internal fun SteamDescription(
         if (description.isNotEmpty()) {
             Column(Modifier.fillMaxWidth()) { MarkdownView(description, ctx, progressive = true) }
         }
-        if (hasPictures) SteamPictureList(listed, shell, onOpen)
+        if (hasPictures) SteamPictureList(listed, catalog, onOpen)
     }
 }
 
 // in order and only growing at the end, so what is being read never jumps
 @Composable
-private fun SteamPictureList(listed: () -> List<SteamExtra?>, shell: Shell, onOpen: (String) -> Unit) {
+private fun SteamPictureList(listed: () -> List<SteamExtra?>, catalog: Catalog, onOpen: (String) -> Unit) {
     val all = listed()
     val ready = all.takeWhile { it != null }.filterNotNull()
     Column(
         Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        for (extra in ready) key(extra.path) { SteamPicture(extra, shell, onOpen) }
+        for (extra in ready) key(extra.path) { SteamPicture(extra, catalog, onOpen) }
         if (ready.size < all.size) Spacer(Modifier.fillMaxWidth().height(150.dp).framePanel())
     }
 }
 
 @Composable
-private fun SteamPicture(extra: SteamExtra, shell: Shell, onOpen: (String) -> Unit) {
+private fun SteamPicture(extra: SteamExtra, catalog: Catalog, onOpen: (String) -> Unit) {
     val screen = LocalView.current
     var near by remember { mutableStateOf(false) } // decode only what is about to show
-    val picture = rememberPackagePicture(shell.catalog, extra.path.takeIf { near })
+    val picture = rememberPackagePicture(catalog, extra.path.takeIf { near })
     val box = Modifier.widthIn(max = (extra.width * 3).dp).fillMaxWidth()
         .aspectRatio((extra.width.toFloat() / extra.height).coerceIn(0.75f, 4f))
         .onGloballyPositioned { if (!near && it.positionInWindow().y < screen.height * 1.5f) near = true }

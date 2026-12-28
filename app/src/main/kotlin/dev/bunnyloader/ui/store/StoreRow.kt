@@ -39,8 +39,8 @@ internal fun StoreRow(
 ) {
     ModRow(entry, shell.catalog, { onOpen(entry.uid) }, modifier, fill = fill, downloads = shell.online.downloadCounts[entry.uid],
         footer = {
-            DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Small) {}
-            DownloadResult(entry.uid, shell, onlyFailure = true)
+            DownloadSlot(entry.uid, shell.downloads, Modifier.padding(top = 8.dp), size = Ts.Small) {}
+            DownloadResult(entry.uid, shell.downloads, onlyFailure = true)
         },
     ) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {

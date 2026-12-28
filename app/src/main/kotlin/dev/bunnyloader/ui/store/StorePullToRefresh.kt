@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
-import dev.bunnyloader.launcher.Shell
+import dev.bunnyloader.launcher.OnlineCatalog
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.store.RemoteStatus
 import dev.bunnyloader.ui.pixel.PixelIcon
@@ -33,13 +33,13 @@ import dev.bunnyloader.ui.theme.Ts
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StorePullToRefresh(
-    shell: Shell,
+    online: OnlineCatalog,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberPullToRefreshState()
-    val loading = shell.online.status == RemoteStatus.Loading
-    val refresh = { shell.online.refresh(force = true) }
+    val loading = online.status == RemoteStatus.Loading
+    val refresh = { online.refresh(force = true) }
 
     Box(
         modifier.clipToBounds()
@@ -82,7 +82,7 @@ internal fun StorePullToRefresh(
                         Modifier.rotate(distance.coerceIn(0f, 1f) * 180f))
                 }
 
-                val progress = shell.online.progress
+                val progress = online.progress
 
                 PixelText(
                     when {

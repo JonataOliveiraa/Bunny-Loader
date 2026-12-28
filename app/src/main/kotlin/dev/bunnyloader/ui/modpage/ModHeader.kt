@@ -99,7 +99,7 @@ internal fun ModHeader(
         Spacer(Modifier.height(12.dp))
         val update = shell.updates.available(entry.uid)
         if (!installed) {
-            DownloadSlot(entry.uid, shell) {
+            DownloadSlot(entry.uid, shell.downloads) {
                 PixelButton(
                     tr("DownloadMod"), { shell.downloads.start(entry) },
                     Modifier.fillMaxWidth(), icon = R.drawable.ic_start,
@@ -125,7 +125,7 @@ internal fun ModHeader(
                     fill = buttons.fill, textColor = buttons.text, pressedFill = buttons.pressed)
             }
             if (update != null) {
-                DownloadSlot(entry.uid, shell, Modifier.padding(top = 8.dp), size = Ts.Body) {
+                DownloadSlot(entry.uid, shell.downloads, Modifier.padding(top = 8.dp), size = Ts.Body) {
                     PixelButton(
                         tr("UpdateToVersion", update.manifest.version), { shell.downloads.start(update) },
                         Modifier.fillMaxWidth().padding(top = 8.dp), icon = R.drawable.ic_start,
@@ -144,7 +144,7 @@ internal fun ModHeader(
                     modifier = Modifier.padding(top = 6.dp))
             }
         }
-        DownloadResult(entry.uid, shell, onlyFailure = true)
+        DownloadResult(entry.uid, shell.downloads, onlyFailure = true)
 
         val links = m.links.filter { it.title.isNotBlank() && isWebUrl(it.url) }
         if (links.isNotEmpty()) {

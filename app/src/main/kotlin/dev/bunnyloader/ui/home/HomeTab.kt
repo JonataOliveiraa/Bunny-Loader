@@ -54,7 +54,7 @@ fun HomeTab(shell: Shell, onOpen: (String) -> Unit) {
     }
 
     PauseListAnimations({ scroll.isScrollInProgress }) {
-        StorePullToRefresh(shell, Modifier.fillMaxSize()) {
+        StorePullToRefresh(shell.online, Modifier.fillMaxSize()) {
             LazyColumn(
                 state = scroll,
                 modifier = Modifier.fillMaxSize(),
@@ -93,6 +93,6 @@ fun HomeTab(shell: Shell, onOpen: (String) -> Unit) {
 private fun HomeHeader(shell: Shell, sway: LogoSway) {
     Column {
         TitleLogo(sway)
-        RemoteStatusLine(shell, Modifier.padding(horizontal = EdgePad).padding(top = 6.dp))
+        RemoteStatusLine(shell.online, Modifier.padding(horizontal = EdgePad).padding(top = 6.dp))
     }
 }
