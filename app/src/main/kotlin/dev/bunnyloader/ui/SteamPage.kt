@@ -56,6 +56,11 @@ import dev.bunnyloader.ui.components.DownloadResult
 import dev.bunnyloader.ui.components.DownloadSlot
 import dev.bunnyloader.ui.components.InfoCell
 import dev.bunnyloader.ui.components.RoundIcon
+import dev.bunnyloader.ui.pictures.PictureFit
+import dev.bunnyloader.ui.pictures.PictureFrames
+import dev.bunnyloader.ui.pictures.PictureViewer
+import dev.bunnyloader.ui.pictures.ViewerImage
+import dev.bunnyloader.ui.pictures.rememberPackagePicture
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCorner
 import dev.bunnyloader.ui.pixel.PixelScrollbar

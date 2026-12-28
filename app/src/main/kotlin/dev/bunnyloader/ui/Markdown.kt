@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
+import dev.bunnyloader.ui.pictures.PictureFrames
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.framePanel
 import dev.bunnyloader.ui.pixel.pixelClickable

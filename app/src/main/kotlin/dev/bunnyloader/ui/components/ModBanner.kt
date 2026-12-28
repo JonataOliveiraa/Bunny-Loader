@@ -17,12 +17,12 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
-import dev.bunnyloader.ui.PictureFit
-import dev.bunnyloader.ui.PictureFrames
+import dev.bunnyloader.ui.pictures.PictureFit
+import dev.bunnyloader.ui.pictures.PictureFrames
+import dev.bunnyloader.ui.pictures.rememberPackagePicture
 import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
 import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.framePanel
-import dev.bunnyloader.ui.rememberPackagePicture
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
