@@ -12,12 +12,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fcntl.h>
 #include <map>
 #include <mutex>
 #include <string>
-#include <vector>
-#include <fcntl.h>
 #include <unistd.h>
+#include <vector>
 
 namespace bl::runtime {
 
@@ -566,9 +566,11 @@ Il2CppObject* activeOfType(int type) {
 Il2CppObject* restoreNpc(const SavedNpc& s, int type, bool* restored = nullptr, bool allowRepeat = false) {
     if (restored) *restored = false;
     const Refs& r = g_refs;
-    if (!allowRepeat) if (Il2CppObject* existing = activeOfType(type)) {
-        BL_WARN("mod NPC save: %s already active in the world; companion copy skipped", s.key.c_str());
-        return existing;
+    if (!allowRepeat) {
+        if (Il2CppObject* existing = activeOfType(type)) {
+            BL_WARN("mod NPC save: %s already active in the world; companion copy skipped", s.key.c_str());
+            return existing;
+        }
     }
     auto& a = il2cpp::api();
     Il2CppObject* n = freeNpc();
@@ -664,18 +666,18 @@ void hkLoadNpcs(Il2CppObject* reader, const MethodInfo* m) {
         seen.push_back(id);
         if (c[0] == "gdata" || c[0] == "vnpc") {
             int vanilla = -1;
-            float gx = 0, gy = 0;
+            float gdataX = 0, gdataY = 0;
             if (!parseInt(c[1], vanilla, 1, kVanillaNpcCount - 1)) { ++invalid; kept.push_back(line); continue; }
-            if (c[0] == "gdata" && c.size() >= 5 && parseFloat(c[2], gx) && parseFloat(c[3], gy)) {
+            if (c[0] == "gdata" && c.size() >= 5 && parseFloat(c[2], gdataX) && parseFloat(c[3], gdataY)) {
                 if (!g_load) kept.push_back(line);
-                else loadData(vanillaAt(vanilla, gx, gy, used), c, 4);
+                else loadData(vanillaAt(vanilla, gdataX, gdataY, used), c, 4);
             } else if (c[0] == "vnpc" && c.size() >= 9) {
                 SavedNpc saved;
                 if (!parseSaved(c, saved)) { ++invalid; kept.push_back(line); continue; }
-                bool did = false;
-                Il2CppObject* n = restoreNpc(saved, vanilla, &did, true);
+                bool restoredNew = false;
+                Il2CppObject* n = restoreNpc(saved, vanilla, &restoredNew, true);
                 if (!n) kept.push_back(line);
-                else if (did) { loadData(n, c, 9); ++restored; }
+                else if (restoredNew) { loadData(n, c, 9); ++restored; }
             } else { ++invalid; kept.push_back(line); }
             continue;
         }
@@ -687,10 +689,10 @@ void hkLoadNpcs(Il2CppObject* reader, const MethodInfo* m) {
         if (c[0] == "npc" && c.size() >= 9) {
             SavedNpc saved;
             if (!parseSaved(c, saved)) { ++invalid; kept.push_back(line); continue; }
-            bool did = false;
-            Il2CppObject* n = restoreNpc(saved, type, &did, c.size() >= 11 && c[10] == "0");
+            bool restoredNew = false;
+            Il2CppObject* n = restoreNpc(saved, type, &restoredNew, c.size() >= 11 && c[10] == "0");
             if (!n) kept.push_back(line);
-            else if (did) { loadData(n, c, 9); ++restored; }
+            else if (restoredNew) { loadData(n, c, 9); ++restored; }
         } else if (c[0] == "shimmer" && shimmer && static_cast<uintptr_t>(type) < shimmer->length) {
             static_cast<uint8_t*>(arrayData(shimmer))[type] = 1;
         } else if (c[0] == "room") {
