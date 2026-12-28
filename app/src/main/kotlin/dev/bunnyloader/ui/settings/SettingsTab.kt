@@ -30,13 +30,13 @@ import dev.bunnyloader.game.BootLog
 import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
-import dev.bunnyloader.ui.ModSourcesScreen
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCard
 import dev.bunnyloader.ui.pixel.PixelScrollbar
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.SectionTitle
 import dev.bunnyloader.ui.pixel.pixelPanel
+import dev.bunnyloader.ui.sources.ModSourcesScreen
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.Ts

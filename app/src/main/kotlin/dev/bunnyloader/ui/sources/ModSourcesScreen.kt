@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.sources
 
 import android.content.ClipData
 import android.content.Intent
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,13 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.bunnyloader.R
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.UiLocalization
@@ -48,7 +44,6 @@ import dev.bunnyloader.ui.pixel.PixelDialog
 import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.pixelClickable
-import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.Ts
@@ -196,31 +191,6 @@ fun ModSourcesScreen(shell: Shell, onBack: () -> Unit) {
     }
 }
 
-@Composable
-fun SourceLocationsSettings(shell: Shell) {
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) shell.addSourceFolder(uri)
-    }
-    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelText(tr("SourceLocationsDescription"), size = Ts.Small, color = Bl.TextDim)
-        for (folder in shell.sourceFolders) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    if (folder.id.isEmpty()) PixelText(tr("DefaultFolder"), size = Ts.Small)
-                    PixelText(folder.label, size = Ts.Tiny, color = Bl.TextFaint)
-                }
-                if (folder.id.isNotEmpty()) PixelButton(tr("RemoveSourceLocation"), {
-                    if (!shell.sourceBusy) shell.removeSourceFolder(folder.id)
-                }, fontSize = Ts.Tiny)
-            }
-        }
-        PixelButton(tr("AddFolder"), { if (!shell.sourceBusy) picker.launch(null) },
-            Modifier.fillMaxWidth(), fontSize = Ts.Small)
-        shell.sourceMessage?.takeIf { it.isNotBlank() }?.let { PixelText(it, size = Ts.Tiny, color = Bl.TextDim) }
-    }
-}
-
 internal fun filterSourceProjects(
     projects: List<ModSources.Project>, query: String, language: String,
 ): List<ModSources.Project> {
@@ -230,28 +200,4 @@ internal fun filterSourceProjects(
         listOf(entry.manifest?.nameFor(language) ?: entry.name, entry.name, entry.manifest?.id.orEmpty(),
             entry.manifest?.author.orEmpty()).any { it.contains(term, ignoreCase = true) }
     }
-}
-
-@Composable
-private fun SourceSearchField(value: String, onChange: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().pixelPanel(fill = Bl.Select, raised = false).padding(9.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        PixelIcon(R.drawable.ic_lupa, 18.dp, Modifier.padding(end = 6.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) PixelText(tr("SearchProjects"), size = Ts.Tiny, color = Bl.TextMuted)
-            BasicTextField(value, onChange, singleLine = true,
-                textStyle = TextStyle(color = Bl.Text, fontSize = Ts.Small.sp), cursorBrush = SolidColor(Bl.PressedText),
-                modifier = Modifier.fillMaxWidth())
-        }
-        if (value.isNotEmpty()) PixelText("×", size = Ts.Body,
-            modifier = Modifier.semantics { contentDescription = tr("ClearSearch") }.pixelClickable { onChange("") }.padding(5.dp))
-    }
-}
-
-@Composable
-private fun SourceField(label: String, value: String, onChange: (String) -> Unit) {
-    PixelText(label, size = Ts.Small, color = Bl.TextFaint)
-    BasicTextField(value, onChange, singleLine = true,
-        textStyle = TextStyle(color = Bl.Text, fontSize = Ts.Body.sp), cursorBrush = SolidColor(Bl.PressedText),
-        modifier = Modifier.fillMaxWidth().pixelPanel(fill = Bl.FrameFill, raised = false).padding(10.dp))
 }

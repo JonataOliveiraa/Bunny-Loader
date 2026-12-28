@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.sources
 
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.sources.ModSources
