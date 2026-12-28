@@ -46,6 +46,7 @@ constexpr auto kSplashBudget = std::chrono::milliseconds(40);
 FieldInfo* g_asyncLoaded = nullptr;
 FieldInfo* g_showSplash = nullptr;
 std::map<std::string, std::vector<Candidate>> g_named;
+std::map<std::string, std::vector<Candidate>> g_frames;
 std::map<Il2CppObject*, NamedSaved> g_namedSaved;
 thread_local bool g_bypass = false;
 void (*g_load)(Il2CppObject*, const MethodInfo*) = nullptr;
@@ -157,11 +158,11 @@ bool applyNamed(Il2CppObject* original, bool loadOriginal = true) {
     return false;
 }
 
-Il2CppObject* loadUiReplacement(const std::string& key, const Candidate& candidate, int width, int height, int* w, int* h) {
+Il2CppObject* loadUiReplacement(bool frame, const Candidate& candidate, int width, int height, int* w, int* h) {
     std::vector<uint8_t> pixels;
     std::string error;
-    if (key.find("/minimapframe") != std::string::npos && content::decodePngFile(candidate.path, false, w, h, pixels, &error) &&
-        textures::fitMinimapFrame(key, pixels, *w, *h, width, height)) {
+    if (frame && content::decodePngFile(candidate.path, false, w, h, pixels, &error) &&
+        textures::fitMinimapFrame(pixels, *w, *h, width, height)) {
         std::vector<uint8_t> flipped;
         flipped.reserve(pixels.size());
         const auto line = static_cast<std::ptrdiff_t>(*w) * 4;
@@ -180,15 +181,16 @@ void applyUi(Il2CppObject* texture) {
         if (known == g_uiTextures.end() || known->second.replacement) return;
         key = known->second.key;
     }
-    auto candidates = g_named.find(key);
-    if (candidates == g_named.end()) candidates = g_named.find(textures::minimapFrameFallback(key));
-    if (candidates == g_named.end()) return;
+    const bool frame = g_frames.count(key) != 0;
+    auto& named = frame ? g_frames : g_named;
+    const auto candidates = named.find(key);
+    if (candidates == named.end()) return;
     int ow = 0, oh = 0;
     if (!content::gameTextureSize(texture, &ow, &oh) || (ow <= 1 && oh <= 1)) return;
     for (auto& candidate : candidates->second) {
         if (candidate.failed) continue;
         int w = 0, h = 0;
-        auto* replacement = loadUiReplacement(key, candidate, ow, oh, &w, &h);
+        auto* replacement = loadUiReplacement(frame, candidate, ow, oh, &w, &h);
         const uint32_t handle = replacement ? a.gchandle_new(replacement, false) : 0;
         if (!handle || !content::swapGameTextures(texture, replacement)) {
             if (replacement) content::destroyGameTexture(replacement);
@@ -358,8 +360,21 @@ void shareHudTwins(const std::string& uid) {
     }
 }
 
+// Most minimap packs bring one border style: use it in the styles they lack. Runs per pack, as above.
+void shareMinimapFrames(const std::string& uid) {
+    for (const auto& key : textures::minimapFrameKeys()) {
+        for (const auto& source : textures::minimapFrameSources(key)) {
+            const auto own = g_named.find(source);
+            if (own == g_named.end() || own->second.back().uid != uid) continue;
+            g_frames[key].push_back(own->second.back());
+            break;
+        }
+    }
+}
+
 void index(const std::vector<Pack>& packs) {
     g_named.clear();
+    g_frames.clear();
     for (const auto& pack : packs) {
         size_t count = 0;
         for (const auto& file : pngs(pack.images)) {
@@ -367,6 +382,7 @@ void index(const std::vector<Pack>& packs) {
             ++count;
         }
         shareHudTwins(pack.uid);
+        shareMinimapFrames(pack.uid);
         BL_INFO("Texture pack %s: %zu texture(s)", pack.uid.c_str(), count);
     }
 }
@@ -460,6 +476,7 @@ void tickTexturePacks() {
         g_queueAt = 0;
         g_finished = false;
         g_named.clear();
+        g_frames.clear();
         if (!restoreUi() || !restore()) return;
         g_active = packs;
         if (packs.empty()) return;
