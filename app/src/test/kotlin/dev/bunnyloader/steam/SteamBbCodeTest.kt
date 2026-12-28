@@ -1,9 +1,9 @@
 package dev.bunnyloader.steam
 
-import dev.bunnyloader.ui.Markdown
-import dev.bunnyloader.ui.MdBlock
-import dev.bunnyloader.ui.MdInline
-import dev.bunnyloader.ui.MdInlineParser
+import dev.bunnyloader.ui.markdown.Markdown
+import dev.bunnyloader.ui.markdown.MdBlock
+import dev.bunnyloader.ui.markdown.MdInline
+import dev.bunnyloader.ui.markdown.MdInlineParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

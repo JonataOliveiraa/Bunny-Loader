@@ -27,6 +27,11 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.game.SaveFiles
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.markdown.Markdown
+import dev.bunnyloader.ui.markdown.MarkdownView
+import dev.bunnyloader.ui.markdown.MdBlock
+import dev.bunnyloader.ui.markdown.MdContext
+import dev.bunnyloader.ui.markdown.MdStyle
 import dev.bunnyloader.ui.pixel.LocalTabVisible
 import dev.bunnyloader.ui.pixel.PixelButton
 import dev.bunnyloader.ui.pixel.PixelCard
