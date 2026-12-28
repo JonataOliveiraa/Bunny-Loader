@@ -33,6 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -418,14 +421,14 @@ private fun SteamExplore(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item(key = "steam-about", contentType = "about") {
-                        PixelText(tr("SteamAbout"), size = Ts.Small, color = Bl.TextFaint)
+                        PixelText(tr("SteamAbout"), size = Ts.Small, color = Bl.TextDim)
                     }
                     items(shell.steamItems, key = { "steam:" + it.id }, contentType = { "steam" }) { item ->
                         SteamRow(item, shell)
                     }
                     if (shell.steamLoading) {
                         item(key = "steam-loading", contentType = "loading") {
-                            PixelText(tr("SteamLoading"), size = Ts.Small, color = Bl.TextFaint,
+                            PixelText(tr("SteamLoading"), size = Ts.Small, color = Bl.TextDim,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                 align = TextAlign.Center)
                         }
@@ -715,7 +718,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             PixelText(tr("Packages"), size = Ts.Big, modifier = Modifier.weight(1f))
             PixelText(if (selecting) tr("SelectedCount", selected.size)
                       else tr("EnabledOfTotal", shell.enabled.size, shell.installed.size),
-                size = Ts.Body, color = Bl.TextFaint)
+                size = Ts.Body, color = Bl.TextDim)
             PixelButton(
                 if (selecting) tr("Cancel") else tr("SelectPackages"),
                 { selecting = !selecting; if (!selecting) selected = emptySet() },
@@ -789,7 +792,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             }
         }
         PixelText(if (manualOrder) tr("ReorderHint")
-                  else tr("ClearSearchToReorder"), size = Ts.Small, color = Bl.TextFaint,
+                  else tr("ClearSearchToReorder"), size = Ts.Small, color = Bl.TextDim,
             modifier = Modifier.padding(start = EdgePad, end = EdgePad, top = 8.dp))
 
         DraggablePackageList(
@@ -807,6 +810,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
         ) { index, modifier, preview ->
             val e = packages[index]
             val fill = if (preview) Bl.PressedBorder else if (e.uid in shell.enabled) Bl.EnabledPanel else Bl.DisabledPanel
+            val dust = if (e.uid in shell.removing) rememberDust(e.uid) else null
             Box(modifier) {
             ModRow(e, shell.catalog, {
                 if (!preview) {
@@ -814,7 +818,8 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                         selected = if (e.uid in selected) selected - e.uid else selected + e.uid
                     } else onOpen(e.uid)
                 }
-            }, if (preview || selecting && e.uid in selected) Modifier.selectedBorder() else Modifier,
+            }, (if (preview || selecting && e.uid in selected) Modifier.selectedBorder() else Modifier)
+                .then(if (dust != null) Modifier.erasedBy(dust) else Modifier),
                 fill = fill, faint = if (preview) Bl.Text else Bl.TextFaint, besideIcon = if (selecting) ({
                 SelectCheckbox(e.uid in selected)
             }) else if (manualOrder) ({
@@ -834,14 +839,14 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
                     }
                 }
             }
-            if (e.uid in shell.removing) DustOverlay(e.uid)
+            if (dust != null) DustOverlay(e.uid, dust)
             }
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String) {
+private fun rememberDust(seed: String): () -> Float {
     var progress by remember(seed) { mutableStateOf(0f) }
     LaunchedEffect(seed) {
         val start = withFrameMillis { it }
@@ -851,6 +856,20 @@ private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String
             }
         }
     }
+    return { progress }
+}
+
+/** Cuts the card open from the middle, so the scenery shows instead of a flat color. */
+private fun Modifier.erasedBy(progress: () -> Float) =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        drawRect(Color.Black, alpha = progress() * 0.92f, blendMode = BlendMode.DstOut)
+        val half = size.width / 2f * progress()
+        drawRect(Color.Black, Offset(size.width / 2f - half, 0f), Size(half * 2f, size.height), blendMode = BlendMode.Clear)
+    }
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String, dust: () -> Float) {
     val particles = remember(seed) {
         val random = kotlin.random.Random(seed.hashCode())
         val colors = listOf(Bl.TextFaint, Bl.TextDim, Bl.PressedText, Bl.TitleFill)
@@ -860,9 +879,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DustOverlay(seed: String
         }
     }
     Canvas(Modifier.matchParentSize()) {
-        drawRect(Bl.BackdropBottom.copy(alpha = progress * 0.92f), Offset.Zero, size)
-        val half = size.width / 2f * progress
-        drawRect(Bl.BackdropBottom, Offset(size.width / 2f - half, 0f), Size(half * 2f, size.height))
+        val progress = dust()
         for ((values, color) in particles) {
             val x = values[0] * size.width
             val y = values[1] * size.height
@@ -892,7 +909,7 @@ private fun FilterResultLine(
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PixelText(count?.let { tr(if (it == 1) "PackageCountOne" else "PackageCountOther", it) }.orEmpty(),
-            size = Ts.Small, color = Bl.TextFaint, modifier = Modifier.weight(1f))
+            size = Ts.Small, color = Bl.TextDim, modifier = Modifier.weight(1f))
         if (active) {
             Box(Modifier.pixelClickable(onReset).padding(horizontal = 8.dp, vertical = 4.dp)) {
                 PixelText(tr("ClearSearch"), size = Ts.Small, color = Bl.PressedText)
@@ -1299,7 +1316,7 @@ private fun Field(label: String, value: String, modifier: Modifier = Modifier) {
 @Composable
 private fun Empty(text: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
-        PixelText(text, size = Ts.Body, color = Bl.TextFaint)
+        PixelText(text, size = Ts.Body, color = Bl.TextDim)
     }
 }
 
