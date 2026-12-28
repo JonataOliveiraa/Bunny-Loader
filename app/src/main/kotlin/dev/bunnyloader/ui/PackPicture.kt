@@ -38,6 +38,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.max

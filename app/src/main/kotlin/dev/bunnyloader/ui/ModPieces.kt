@@ -40,6 +40,14 @@ import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
+import dev.bunnyloader.ui.pixel.PixelCard
+import dev.bunnyloader.ui.pixel.PixelIcon
+import dev.bunnyloader.ui.pixel.PixelTag
+import dev.bunnyloader.ui.pixel.PixelText
+import dev.bunnyloader.ui.pixel.framePanel
+import dev.bunnyloader.ui.pixel.pixelClickable
+import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.util.formatCount
@@ -253,20 +261,6 @@ private fun ModOrderArrow(description: String, up: Boolean, enabled: Boolean, on
     ) {
         PixelIcon(R.drawable.ic_seta_esq, 18.dp,
             Modifier.rotate(if (up) 90f else 270f), alpha = if (enabled) 1f else 0.3f)
-    }
-}
-
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, icon: Int? = null) {
-    Box(modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)) {
-        Row(
-            Modifier.pixelPanel(fill = Bl.TitleFill)
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) PixelIcon(icon, 20.dp, Modifier.padding(end = 8.dp))
-            PixelText(text, size = Ts.Head, color = Bl.Text)
-        }
     }
 }
 

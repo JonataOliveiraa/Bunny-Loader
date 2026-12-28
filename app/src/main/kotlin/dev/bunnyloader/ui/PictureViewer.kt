@@ -49,6 +49,10 @@ import dev.bunnyloader.R
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.pixel.PixelIcon
+import dev.bunnyloader.ui.pixel.PixelText
+import dev.bunnyloader.ui.pixel.framePanel
+import dev.bunnyloader.ui.pixel.pixelClickable
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import kotlin.math.max

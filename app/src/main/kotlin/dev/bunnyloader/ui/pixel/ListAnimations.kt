@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.pixel
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider

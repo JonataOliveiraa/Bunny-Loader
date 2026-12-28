@@ -23,8 +23,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
-import kotlinx.coroutines.delay
+import dev.bunnyloader.ui.pixel.LocalTabVisible
+import dev.bunnyloader.ui.pixel.pixelImage
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private class CommunityLink(val name: String, val icon: Int, val url: String)
 

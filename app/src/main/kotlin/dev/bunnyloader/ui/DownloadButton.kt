@@ -20,6 +20,10 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.launcher.Shell
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.pixel.PixelIcon
+import dev.bunnyloader.ui.pixel.PixelText
+import dev.bunnyloader.ui.pixel.pixelClickable
+import dev.bunnyloader.ui.pixel.pixelPanel
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.work.PackageDownload

@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import dev.bunnyloader.ui.pixel.PauseListAnimations
+import dev.bunnyloader.ui.pixel.PixelScrollbar
 import dev.bunnyloader.ui.theme.EdgePad
 import kotlin.math.roundToInt
 import kotlin.math.sign

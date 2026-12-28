@@ -15,6 +15,9 @@ import dev.bunnyloader.game.Eligibility
 import dev.bunnyloader.localization.LanguageNames
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.pixel.PixelButton
+import dev.bunnyloader.ui.pixel.PixelDialog
+import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 

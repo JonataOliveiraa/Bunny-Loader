@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.pixel
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
@@ -32,9 +31,4 @@ fun SelectCheckbox(checked: Boolean) {
             }
         }
     }
-}
-
-fun Modifier.selectedBorder(): Modifier = drawWithContent {
-    drawContent()
-    drawPressBorder(PixelCorner.LARGE)
 }

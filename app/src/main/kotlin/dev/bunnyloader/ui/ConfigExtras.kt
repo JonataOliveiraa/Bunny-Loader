@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -28,6 +27,11 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.game.SaveFiles
 import dev.bunnyloader.localization.tr
+import dev.bunnyloader.ui.pixel.LocalTabVisible
+import dev.bunnyloader.ui.pixel.PixelButton
+import dev.bunnyloader.ui.pixel.PixelCard
+import dev.bunnyloader.ui.pixel.PixelDialog
+import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.util.displayName
@@ -121,19 +125,6 @@ private fun ImportWarning(kind: SaveFiles.Kind, onCancel: () -> Unit, onContinue
             PixelButton(tr("Cancel"), onCancel, Modifier.weight(1f), fontSize = Ts.Body)
             PixelButton(tr("ChooseFiles"), onContinue, Modifier.weight(1f), fill = Bl.TitleFill,
                 fontSize = Ts.Body)
-        }
-    }
-}
-
-@Composable
-fun PixelDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().pixelPanel(corner = PixelCorner.LARGE).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PixelText(title, size = Ts.Head)
-            content()
         }
     }
 }

@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
+import dev.bunnyloader.ui.pixel.LocalTabVisible
+import dev.bunnyloader.ui.pixel.pixelImage
 
 // same numbers as the PC menu (Main.DrawMenu, 1.4.6.2), one step per 1/60 s
 internal class LogoSway {

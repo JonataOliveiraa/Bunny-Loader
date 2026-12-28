@@ -84,6 +84,26 @@ import dev.bunnyloader.steam.SteamTag
 import dev.bunnyloader.steam.SteamWorkshop
 import dev.bunnyloader.store.RemoteCatalog
 import dev.bunnyloader.store.RemoteStatus
+import dev.bunnyloader.ui.pixel.EmptyMessage
+import dev.bunnyloader.ui.pixel.LocalAnimationsPaused
+import dev.bunnyloader.ui.pixel.LocalTabVisible
+import dev.bunnyloader.ui.pixel.PauseListAnimations
+import dev.bunnyloader.ui.pixel.PixelButton
+import dev.bunnyloader.ui.pixel.PixelCard
+import dev.bunnyloader.ui.pixel.PixelCorner
+import dev.bunnyloader.ui.pixel.PixelDialog
+import dev.bunnyloader.ui.pixel.PixelIcon
+import dev.bunnyloader.ui.pixel.PixelScrollbar
+import dev.bunnyloader.ui.pixel.PixelSelect
+import dev.bunnyloader.ui.pixel.PixelTag
+import dev.bunnyloader.ui.pixel.PixelText
+import dev.bunnyloader.ui.pixel.SectionTitle
+import dev.bunnyloader.ui.pixel.SelectCheckbox
+import dev.bunnyloader.ui.pixel.SwitchSprite
+import dev.bunnyloader.ui.pixel.pixelClickable
+import dev.bunnyloader.ui.pixel.pixelImage
+import dev.bunnyloader.ui.pixel.pixelPanel
+import dev.bunnyloader.ui.pixel.selectedBorder
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.PixelFont
@@ -339,7 +359,7 @@ fun ExplorarTab(shell: Shell, onOpen: (String) -> Unit) {
                         StoreRow(e, shell, onOpen, isNew = e.uid in newIds)
                     }
                     if (list.isEmpty() && shell.remoteStatus != RemoteStatus.Loading) {
-                        item { Empty(tr("NoPackagesMatchFilters")) }
+                        item { EmptyMessage(tr("NoPackagesMatchFilters")) }
                     }
                 }
                 PixelScrollbar(state, Modifier.fillMaxSize())
@@ -443,7 +463,7 @@ private fun SteamExplore(
                         }
                     } else if (shell.steamItems.isEmpty() && shell.steamError == null) {
                         item(key = "steam-empty", contentType = "empty") {
-                            Empty(tr("SteamNoResults"))
+                            EmptyMessage(tr("SteamNoResults"))
                         }
                     }
                 }
@@ -813,7 +833,7 @@ fun PacotesTab(shell: Shell, onOpen: (String) -> Unit) {
             animateMoves = animateMoves && shell.removing.isEmpty(),
             raisedUid = movedUid,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            empty = { Empty(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
+            empty = { EmptyMessage(if (shell.refreshingPackages && shell.packages.isEmpty()) tr("ReadingPackages")
                            else if (shell.installed.isEmpty()) tr("PackagesEmpty")
                            else tr("NoPackagesInThisFilter")) },
         ) { index, modifier, preview ->
@@ -971,14 +991,6 @@ private fun <T> SortButton(sort: T, options: List<T>, label: @Composable (T) -> 
                 }
             }
         }
-    }
-}
-
-@Composable
-fun SwitchSprite(on: Boolean, onToggle: () -> Unit) {
-    val sheet = pixelImage(R.drawable.ic_switch)
-    Box(Modifier.pixelClickable(onToggle).padding(4.dp)) {
-        SpriteFrame(R.drawable.ic_switch, sheet.width, sheet.height / 2, if (on) 1 else 0, 52.dp)
     }
 }
 
@@ -1321,13 +1333,6 @@ private fun Field(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         PixelText(label, size = Ts.Small, color = Bl.TextFaint)
         PixelText(value, size = Ts.Body, color = Bl.Text)
-    }
-}
-
-@Composable
-private fun Empty(text: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
-        PixelText(text, size = Ts.Body, color = Bl.TextDim)
     }
 }
 

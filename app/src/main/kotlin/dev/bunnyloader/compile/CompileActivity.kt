@@ -41,9 +41,9 @@ import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.sources.EffectBuild
 import dev.bunnyloader.sources.SourceBuild
-import dev.bunnyloader.ui.PixelButton
-import dev.bunnyloader.ui.PixelDialog
-import dev.bunnyloader.ui.PixelText
+import dev.bunnyloader.ui.pixel.PixelButton
+import dev.bunnyloader.ui.pixel.PixelDialog
+import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import java.io.File
