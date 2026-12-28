@@ -13,8 +13,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +26,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,9 +57,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -67,9 +67,15 @@ import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.mods.Author
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.PackTheme
-import dev.bunnyloader.mods.formatDate
-import dev.bunnyloader.mods.formatSize
+import dev.bunnyloader.mods.readModChangelog
+import dev.bunnyloader.mods.readModDescription
+import dev.bunnyloader.util.formatCount
+import dev.bunnyloader.util.formatDate
+import dev.bunnyloader.util.formatSize
+import dev.bunnyloader.util.hostOf
+import dev.bunnyloader.util.isWebUrl
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -275,15 +281,15 @@ private fun readPageTexts(entry: Catalog.Entry, catalog: Catalog, language: Stri
     val m = entry.manifest
     val read = { rel: String -> catalog.readText(entry, rel) }
     return PageTexts(
-        description = dev.bunnyloader.mods.readModDescription(m, language, read),
-        changelog = dev.bunnyloader.mods.readModChangelog(language, read),
+        description = readModDescription(m, language, read),
+        changelog = readModChangelog(language, read),
         license = read(Catalog.LICENSE),
         custom = m.pages.filter { it.title.isNotBlank() }.mapNotNull { p -> read(p.file)?.let { p.title to it } },
         waiting = entry.remote?.files.orEmpty().any { it.endsWith(".md", ignoreCase = true) && !catalog.exists(entry, it) },
     )
 }
 
-private fun parsePages(texts: PageTexts, m: dev.bunnyloader.mods.ModManifest): List<Page> = buildList {
+private fun parsePages(texts: PageTexts, m: ModManifest): List<Page> = buildList {
     add(Page.Description(Markdown.parse(texts.description)))
     texts.changelog?.let { add(Page.Changelog(Markdown.parse(it))) }
     if (texts.license != null || m.license.isNotBlank()) {
@@ -408,7 +414,7 @@ private fun Header(
             if (m.updated.isNotBlank()) InfoCell(tr("Updated"), formatDate(m.updated), Modifier.weight(1.4f))
             InfoCell(tr("Size"), formatSize(entry.sizeBytes), Modifier.weight(1f))
             shell.downloadCounts[entry.uid]?.let {
-                InfoCell(tr("Downloads"), dev.bunnyloader.mods.formatCount(it), Modifier.weight(1f))
+                InfoCell(tr("Downloads"), formatCount(it), Modifier.weight(1f))
             }
             if (m.license.isNotBlank()) InfoCell(tr("License"), m.license, Modifier.weight(1f))
         }
@@ -718,13 +724,6 @@ private fun findAvatar(author: Author, entry: Catalog.Entry, catalog: Catalog): 
 }
 
 private val AVATAR_EXTENSIONS = listOf("png", "jpg", "jpeg", "webp", "gif")
-
-private fun isWebUrl(url: String) = url.startsWith("https://") || url.startsWith("http://")
-
-private fun hostOf(url: String): String {
-    val host = url.substringAfter("://").substringBefore('/').removePrefix("www.").ifBlank { url }
-    return if (host.equals("steamcommunity.com", ignoreCase = true)) "steam.com" else host
-}
 
 @Composable
 internal fun RoundIcon(res: Int, onClick: () -> Unit) {

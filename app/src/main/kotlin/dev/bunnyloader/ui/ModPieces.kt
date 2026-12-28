@@ -17,28 +17,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.IconAnimation
-import dev.bunnyloader.mods.formatCount
-import dev.bunnyloader.mods.formatSize
+import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.util.formatCount
+import dev.bunnyloader.util.formatSize
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -279,13 +279,13 @@ fun DownloadCount(count: Long, modifier: Modifier = Modifier, color: Color = Bl.
 
 @Composable
 fun PackTypeTabs(
-    selected: dev.bunnyloader.mods.PackType,
-    counts: Map<dev.bunnyloader.mods.PackType, Int>,
-    onSelect: (dev.bunnyloader.mods.PackType) -> Unit,
+    selected: PackType,
+    counts: Map<PackType, Int>,
+    onSelect: (PackType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (type in dev.bunnyloader.mods.PackType.entries) {
+        for (type in PackType.entries) {
             val on = type == selected
             Box(
                 Modifier.weight(1f)

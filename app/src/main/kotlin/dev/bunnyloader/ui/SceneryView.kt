@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -116,6 +115,7 @@ private const val STILL_MILLIS = 60_000L
 
 // the interface over it is light text on navy; multiplied, so that white clouds don't go gray
 private val DayShade = Color(0xFF8A94B8)
+
 private val CaveShade = lerp(Color.White, DayShade, 0.35f)
 private const val DAY_MILLIS = 86_400_000L
 

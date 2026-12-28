@@ -1,7 +1,6 @@
 package dev.bunnyloader
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -16,8 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,13 +32,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,52 +47,50 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.imageResource
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import dev.bunnyloader.compile.CompileActivity
+import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.game.Eligibility
-import dev.bunnyloader.ui.PauseListAnimations
-import dev.bunnyloader.ui.Bl
-import dev.bunnyloader.ui.ExplorarTab
 import dev.bunnyloader.ui.AppSplash
+import dev.bunnyloader.ui.Bl
+import dev.bunnyloader.ui.ConfigTab
+import dev.bunnyloader.ui.ExplorarTab
+import dev.bunnyloader.ui.GameBlockedDialog
 import dev.bunnyloader.ui.ImportDialogs
 import dev.bunnyloader.ui.ImportOverlay
 import dev.bunnyloader.ui.InicioTab
-import dev.bunnyloader.ui.ModBackdrop
-import dev.bunnyloader.ui.ModDetail
-import dev.bunnyloader.ui.SteamDetail
-import dev.bunnyloader.ui.ModUpdatesDialog
-import dev.bunnyloader.ui.GameBlockedDialog
 import dev.bunnyloader.ui.LanguageConfirmDialog
-import dev.bunnyloader.ui.PacotesTab
-import dev.bunnyloader.ui.ConfigTab
-import dev.bunnyloader.ui.PixelFont
-import dev.bunnyloader.ui.PixelIcon
-import dev.bunnyloader.ui.PixelCorner
-import dev.bunnyloader.ui.pixelPanel
-import dev.bunnyloader.ui.UiLocalization
-import dev.bunnyloader.ui.tr
-import dev.bunnyloader.ui.PixelText
-import dev.bunnyloader.ui.mix
-import dev.bunnyloader.ui.Scenery
-import dev.bunnyloader.ui.Shell
-import dev.bunnyloader.ui.Ts
-import dev.bunnyloader.ui.Prefs
 import dev.bunnyloader.ui.LocalRemoteFiles
 import dev.bunnyloader.ui.LocalRemoteMedia
 import dev.bunnyloader.ui.LocalTabVisible
+import dev.bunnyloader.ui.ModBackdrop
+import dev.bunnyloader.ui.ModDetail
+import dev.bunnyloader.ui.ModUpdatesDialog
+import dev.bunnyloader.ui.PacotesTab
+import dev.bunnyloader.ui.PauseListAnimations
+import dev.bunnyloader.ui.PixelCorner
+import dev.bunnyloader.ui.PixelIcon
+import dev.bunnyloader.ui.PixelText
+import dev.bunnyloader.ui.Scenery
+import dev.bunnyloader.ui.Shell
+import dev.bunnyloader.ui.SteamDetail
+import dev.bunnyloader.ui.Ts
+import dev.bunnyloader.ui.UiLocalization
+import dev.bunnyloader.ui.mix
+import dev.bunnyloader.ui.pixelDisk
+import dev.bunnyloader.ui.pixelPanel
+import dev.bunnyloader.ui.tr
+import dev.bunnyloader.util.Prefs
 
 class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,7 +124,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        dev.bunnyloader.game.AotImages.requestSync(this)
+        AotImages.requestSync(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -237,7 +233,7 @@ private fun LauncherScreen(shell: Shell, showDialogs: Boolean) {
                     },
                     onStart = {
                         val status = Eligibility.check(ctx)
-                        if (status == Eligibility.Status.OK) ctx.startActivity(dev.bunnyloader.compile.CompileActivity.gameIntent(ctx))
+                        if (status == Eligibility.Status.OK) ctx.startActivity(CompileActivity.gameIntent(ctx))
                         else blocked = status
                     },
                 )
@@ -321,7 +317,7 @@ private fun PlayButton(onStart: () -> Unit, modifier: Modifier = Modifier) {
     val pressed by interaction.collectIsPressedAsState()
     val fill = if (pressed) Bl.ButtonPressed else Bl.TitleFill
     val disk = remember(fill, pressed) {
-        dev.bunnyloader.ui.pixelDisk(
+        pixelDisk(
             43, outline = if (pressed) Bl.PressedBorder else Bl.Outline, fill = fill,
             light = fill.mix(Color.White, 0.3f), dark = fill.mix(Bl.Night, 0.45f),
         )

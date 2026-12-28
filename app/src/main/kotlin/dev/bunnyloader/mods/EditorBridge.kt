@@ -3,7 +3,7 @@ package dev.bunnyloader.mods
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import dev.bunnyloader.ui.Prefs
+import dev.bunnyloader.util.Prefs
 import java.io.File
 import java.util.UUID
 

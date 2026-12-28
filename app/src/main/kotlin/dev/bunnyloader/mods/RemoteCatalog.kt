@@ -1,6 +1,13 @@
 package dev.bunnyloader.mods
 
 import android.content.Context
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -9,13 +16,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicInteger
 
 class RemoteCatalog(private val context: Context, private val catalog: Catalog) {
 
@@ -377,15 +377,6 @@ fun compareVersions(a: String, b: String): Int {
         if (c != 0) return c
     }
     return 0
-}
-
-fun networkMessage(error: Throwable): String = when (error) {
-    is java.net.UnknownHostException, is java.net.ConnectException ->
-        "sem conexão com a internet"
-    is java.net.SocketTimeoutException -> "a conexão demorou demais; tente de novo"
-    is javax.net.ssl.SSLException -> "conexão segura recusada (confira a data do celular)"
-    is kotlinx.serialization.SerializationException -> "o catálogo online veio num formato que este app não lê"
-    else -> error.message ?: error.javaClass.simpleName
 }
 
 private fun InputStream.readNBytesCompat(limit: Long): ByteArray {

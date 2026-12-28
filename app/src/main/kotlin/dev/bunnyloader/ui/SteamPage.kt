@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,9 +49,9 @@ import dev.bunnyloader.mods.SteamBbCode
 import dev.bunnyloader.mods.SteamPictures
 import dev.bunnyloader.mods.SteamTag
 import dev.bunnyloader.mods.SteamWorkshop
-import dev.bunnyloader.mods.formatCount
-import dev.bunnyloader.mods.formatDate
-import dev.bunnyloader.mods.formatSize
+import dev.bunnyloader.util.formatCount
+import dev.bunnyloader.util.formatDate
+import dev.bunnyloader.util.formatSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

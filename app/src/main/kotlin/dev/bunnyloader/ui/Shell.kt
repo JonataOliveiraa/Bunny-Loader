@@ -2,32 +2,40 @@ package dev.bunnyloader.ui
 
 import android.content.Context
 import android.net.Uri
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.bunnyloader.DownloadNotice
 import dev.bunnyloader.ImportNotice
+import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.CatalogProgress
 import dev.bunnyloader.mods.CatalogSnapshot
+import dev.bunnyloader.mods.EditorLauncher
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModOrder
 import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.mods.ModSources
 import dev.bunnyloader.mods.RemoteCatalog
 import dev.bunnyloader.mods.RemoteMod
+import dev.bunnyloader.mods.SourceLocations
+import dev.bunnyloader.mods.SteamTag
 import dev.bunnyloader.mods.SteamTextOnlyException
-import dev.bunnyloader.mods.compareVersions
-import dev.bunnyloader.mods.networkMessage
-import dev.bunnyloader.mods.uidsWithTexts
+import dev.bunnyloader.mods.SteamWorkshop
 import dev.bunnyloader.mods.UpdateNotice
+import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.mods.dueModUpdates
+import dev.bunnyloader.mods.uidsWithTexts
+import dev.bunnyloader.util.Prefs
+import dev.bunnyloader.util.displayName
+import dev.bunnyloader.util.networkMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -44,18 +52,18 @@ class Shell private constructor(context: Context) {
     val packagesListState = androidx.compose.foundation.lazy.LazyListState()
     val steamListState = androidx.compose.foundation.lazy.LazyListState()
     private val repo by lazy { ModRepository(context) }
-    val modSources = dev.bunnyloader.mods.ModSources(
+    val modSources = ModSources(
         java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "ModSources"),
         { context.assets.open("templates/basic-sword.png") },
     )
     private val sourceBuilds = java.io.File(context.cacheDir, "ModBuilds")
     private val sourceContext = context.applicationContext
-    val sourceLocations = dev.bunnyloader.mods.SourceLocations(sourceContext, modSources).apply {
+    val sourceLocations = SourceLocations(sourceContext, modSources).apply {
         trees = Prefs(sourceContext).sourceTrees
     }
     var sourceFolders by mutableStateOf(sourceLocations.locations)
         private set
-    var sourceProjects by mutableStateOf(emptyList<dev.bunnyloader.mods.ModSources.Project>())
+    var sourceProjects by mutableStateOf(emptyList<ModSources.Project>())
         private set
     var sourceBusy by mutableStateOf(false)
         private set
@@ -125,7 +133,7 @@ class Shell private constructor(context: Context) {
         basicSword: String = "",
         language: String = UiLocalization.language,
         location: String = "",
-        onCreated: (dev.bunnyloader.mods.ModSources.Project) -> Unit,
+        onCreated: (ModSources.Project) -> Unit,
     ) {
         sourceTask {
             val project = sourceLocations.create(id.trim(), name.trim(), author.trim(), basicSword.trim(), language, location)
@@ -134,10 +142,10 @@ class Shell private constructor(context: Context) {
         }
     }
 
-    fun openInEditor(project: dev.bunnyloader.mods.ModSources.Project): Boolean {
+    fun openInEditor(project: ModSources.Project): Boolean {
         if (project.folder.isEmpty()) return false
         val tree = runCatching { sourceLocations.editorTree(project.sourceRoot) }.getOrNull() ?: return false
-        return dev.bunnyloader.mods.EditorLauncher.open(sourceContext, tree, project.folder)
+        return EditorLauncher.open(sourceContext, tree, project.folder)
     }
 
     fun buildSource(key: String, install: Boolean, destination: Uri? = null) {
@@ -404,7 +412,7 @@ class Shell private constructor(context: Context) {
         packageDownloads.start(if (mod != null) CatalogPackage(entry, mod) else BundledPackage(entry))
     }
 
-    internal fun downloadSteam(item: dev.bunnyloader.mods.SteamWorkshop.Listing) =
+    internal fun downloadSteam(item: SteamWorkshop.Listing) =
         packageDownloads.start(SteamPackage(item.id, item.title, item.fileSize))
 
     private inner class CatalogPackage(entry: Catalog.Entry, private val mod: RemoteMod) : PackageSource {
@@ -454,14 +462,14 @@ class Shell private constructor(context: Context) {
         private var picture: ByteArray? = null
 
         override fun fetch(onProgress: (Float) -> Unit) {
-            val item = dev.bunnyloader.mods.SteamWorkshop.fetchItem(id)
+            val item = SteamWorkshop.fetchItem(id)
             try {
-                dev.bunnyloader.mods.SteamWorkshop.download(item, zip, onProgress)
+                SteamWorkshop.download(item, zip, onProgress)
             } catch (e: SteamTextOnlyException) {
                 throw Exception(tr("SteamTextOnly"), e)
             }
             // Preview vira icon.png se faltar; falhar aqui não derruba a importação.
-            picture = dev.bunnyloader.mods.SteamWorkshop.downloadPreview(item.previewUrl)
+            picture = SteamWorkshop.downloadPreview(item.previewUrl)
         }
 
         override suspend fun install(onAsk: () -> Unit): String? {
@@ -657,7 +665,7 @@ class Shell private constructor(context: Context) {
     }
 
     // Oficina fora da aba: trocar de página não perde lista/scroll nem refaz a busca.
-    internal var steamItems by mutableStateOf(emptyList<dev.bunnyloader.mods.SteamWorkshop.Listing>())
+    internal var steamItems by mutableStateOf(emptyList<SteamWorkshop.Listing>())
         private set
     var steamLoading by mutableStateOf(false)
         private set
@@ -667,11 +675,11 @@ class Shell private constructor(context: Context) {
         private set
     var steamTotal by mutableStateOf<Int?>(null)
         private set
-    internal var steamTags by mutableStateOf(emptySet<dev.bunnyloader.mods.SteamTag>())
+    internal var steamTags by mutableStateOf(emptySet<SteamTag>())
         private set
-    internal var steamSort by mutableStateOf(dev.bunnyloader.mods.SteamWorkshop.Sort.TREND)
-    internal var steamOpen by mutableStateOf<dev.bunnyloader.mods.SteamWorkshop.Listing?>(null)
-    private var steamSearch: dev.bunnyloader.mods.SteamWorkshop.Search? = null
+    internal var steamSort by mutableStateOf(SteamWorkshop.Sort.TREND)
+    internal var steamOpen by mutableStateOf<SteamWorkshop.Listing?>(null)
+    private var steamSearch: SteamWorkshop.Search? = null
     private var steamPage = 0
     private var steamGeneration = 0
     private val steamPreviewCache = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(24, 0.75f, true) {
@@ -681,7 +689,7 @@ class Shell private constructor(context: Context) {
     }
 
     // reads the state on tap: two quick taps must not undo each other. null = all
-    internal fun toggleSteamTag(tag: dev.bunnyloader.mods.SteamTag?) {
+    internal fun toggleSteamTag(tag: SteamTag?) {
         steamTags = when (tag) {
             null -> emptySet()
             in steamTags -> steamTags - tag
@@ -690,7 +698,7 @@ class Shell private constructor(context: Context) {
     }
 
     fun loadSteam(query: String, reset: Boolean = false, retry: Boolean = false): Boolean {
-        val search = dev.bunnyloader.mods.SteamWorkshop.Search(query.trim().take(80), steamTags, steamSort)
+        val search = SteamWorkshop.Search(query.trim().take(80), steamTags, steamSort)
         val changed = steamSearch != search
         // new search wins over a running one (generation drops the old reply)
         if (steamLoading && !(reset && changed)) return false
@@ -717,7 +725,7 @@ class Shell private constructor(context: Context) {
         steamError = null
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { dev.bunnyloader.mods.SteamWorkshop.browse(search, nextPage) }
+                runCatching { SteamWorkshop.browse(search, nextPage) }
             }
             if (generation != steamGeneration) return@launch
             steamLoading = false
@@ -736,20 +744,20 @@ class Shell private constructor(context: Context) {
         return true
     }
 
-    internal fun steamPreview(item: dev.bunnyloader.mods.SteamWorkshop.Listing): androidx.compose.ui.graphics.ImageBitmap? =
+    internal fun steamPreview(item: SteamWorkshop.Listing): androidx.compose.ui.graphics.ImageBitmap? =
         synchronized(steamPreviewCache) { steamPreviewCache[item.id] }
 
-    internal fun openSteam(item: dev.bunnyloader.mods.SteamWorkshop.Listing) {
+    internal fun openSteam(item: SteamWorkshop.Listing) {
         steamOpen = item
     }
 
     // full size for the zoom viewer, which reads files
-    internal suspend fun steamPictureFile(item: dev.bunnyloader.mods.SteamWorkshop.Listing): String? =
+    internal suspend fun steamPictureFile(item: SteamWorkshop.Listing): String? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val dir = java.io.File(sourceContext.cacheDir, "steam-picture")
                 dir.listFiles()?.firstOrNull { it.nameWithoutExtension == item.id }?.let { return@runCatching it.path }
-                val bytes = dev.bunnyloader.mods.SteamWorkshop.downloadPreview(item.previewUrl)
+                val bytes = SteamWorkshop.downloadPreview(item.previewUrl)
                     ?: return@runCatching null
                 dir.deleteRecursively()
                 dir.mkdirs()
@@ -761,12 +769,12 @@ class Shell private constructor(context: Context) {
         }
 
     internal suspend fun loadSteamPreview(
-        item: dev.bunnyloader.mods.SteamWorkshop.Listing,
+        item: SteamWorkshop.Listing,
     ): androidx.compose.ui.graphics.ImageBitmap? {
         steamPreview(item)?.let { return it }
         if (item.previewUrl.isBlank()) return null
         val bytes = withContext(Dispatchers.IO) {
-            dev.bunnyloader.mods.SteamWorkshop.downloadPreview(item.previewUrl)
+            SteamWorkshop.downloadPreview(item.previewUrl)
         } ?: return null
         val bitmap = withContext(Dispatchers.Default) {
             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -969,7 +977,7 @@ class Shell private constructor(context: Context) {
                         offerUpdateNotices(remote)
                     }
                 }
-                dev.bunnyloader.game.AotImages.requestSync(sourceContext)
+                AotImages.requestSync(sourceContext)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

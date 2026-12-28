@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.util
 
 import android.content.Context
 

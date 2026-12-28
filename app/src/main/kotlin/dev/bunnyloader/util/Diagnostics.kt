@@ -1,4 +1,4 @@
-package dev.bunnyloader
+package dev.bunnyloader.util
 
 import android.util.Log
 import java.lang.reflect.InvocationTargetException
