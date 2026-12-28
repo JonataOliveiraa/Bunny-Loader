@@ -1,4 +1,4 @@
-package dev.bunnyloader
+package dev.bunnyloader.work
 
 import android.app.Service
 import android.content.Intent
@@ -59,7 +59,3 @@ abstract class WorkService internal constructor(private val notice: WorkNotice) 
         private const val MAX_AWAKE_MS = 60 * 60 * 1000L
     }
 }
-
-class DownloadService : WorkService(DownloadNotice)
-
-class ImportService : WorkService(ImportNotice)

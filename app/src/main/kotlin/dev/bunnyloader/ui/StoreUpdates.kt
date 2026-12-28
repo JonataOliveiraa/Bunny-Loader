@@ -32,6 +32,8 @@ import dev.bunnyloader.R
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.work.PackageDownload
+import dev.bunnyloader.work.running
 
 @Composable
 fun StoreLoadingIcon(modifier: Modifier = Modifier) {

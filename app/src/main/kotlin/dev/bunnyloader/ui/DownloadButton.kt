@@ -19,14 +19,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.bunnyloader.R
 import dev.bunnyloader.localization.tr
-
-internal fun PackageDownload.label(): String = when {
-    this is PackageDownload.Finished -> message
-    this == PackageDownload.Waiting -> tr("DownloadWaiting")
-    this is PackageDownload.Downloading && progress < 1f -> tr("DownloadingPercent", (progress * 100).toInt())
-    // all here: now the files are put together
-    else -> tr("Importing")
-}
+import dev.bunnyloader.work.PackageDownload
+import dev.bunnyloader.work.label
+import dev.bunnyloader.work.running
 
 /** [idle] until this package starts, then how its own download is going. */
 @Composable

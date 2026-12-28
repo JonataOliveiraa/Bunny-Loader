@@ -91,6 +91,7 @@ import dev.bunnyloader.ui.mix
 import dev.bunnyloader.ui.pixelDisk
 import dev.bunnyloader.ui.pixelPanel
 import dev.bunnyloader.util.Prefs
+import dev.bunnyloader.work.WorkNotice
 
 class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

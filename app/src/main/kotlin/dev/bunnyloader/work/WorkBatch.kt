@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.work
 
 /** What a notification shows: every package since the last time none was running. Main thread only. */
 internal class WorkBatch(private val onChange: (WorkBatch) -> Unit = {}) {

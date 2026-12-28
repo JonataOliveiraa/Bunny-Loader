@@ -85,6 +85,9 @@ import dev.bunnyloader.store.RemoteStatus
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.formatCount
 import dev.bunnyloader.util.formatSize
+import dev.bunnyloader.work.PackageDownload
+import dev.bunnyloader.work.label
+import dev.bunnyloader.work.running
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

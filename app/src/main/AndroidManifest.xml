@@ -71,11 +71,11 @@
         </activity>
 
         <service
-            android:name=".DownloadService"
+            android:name=".work.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
-            android:name=".ImportService"
+            android:name=".work.ImportService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

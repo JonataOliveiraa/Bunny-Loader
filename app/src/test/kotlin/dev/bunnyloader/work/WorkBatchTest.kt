@@ -1,6 +1,6 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.work
 
-import dev.bunnyloader.ui.WorkBatch.State
+import dev.bunnyloader.work.WorkBatch.State
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

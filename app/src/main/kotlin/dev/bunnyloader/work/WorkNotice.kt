@@ -1,4 +1,4 @@
-package dev.bunnyloader
+package dev.bunnyloader.work
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,9 +15,10 @@ import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import dev.bunnyloader.LauncherActivity
+import dev.bunnyloader.R
 import dev.bunnyloader.localization.tr
 import dev.bunnyloader.ui.Bl
-import dev.bunnyloader.ui.WorkBatch
 
 /** Notification of one kind of work, and the service behind it. Main thread only. */
 internal abstract class WorkNotice(
@@ -169,46 +170,4 @@ internal abstract class WorkNotice(
             if (visible) for (notice in listOf(DownloadNotice, ImportNotice)) notice.onAppShown(context)
         }
     }
-}
-
-internal object DownloadNotice : WorkNotice(1, 2, "downloads", DownloadService::class.java) {
-    override val channelName get() = tr("Downloads")
-    override val doneTitle get() = tr("DownloadsDone")
-    override val askTitle get() = doneTitle
-
-    override fun titleFor(active: List<WorkBatch.Entry>): String {
-        val single = active.singleOrNull()
-        return when {
-            single == null -> if (active.any(::stoppable)) tr("DownloadingMany", active.size) else tr("Importing")
-            single.state == WorkBatch.State.WAITING -> single.title
-            downloading(single) -> tr("DownloadingName", single.title)
-            else -> tr("ImportingName", single.title)
-        }
-    }
-
-    override fun label(entry: WorkBatch.Entry) = when {
-        entry.state == WorkBatch.State.WAITING -> tr("DownloadWaiting")
-        downloading(entry) -> percent(entry)
-        else -> null
-    }
-
-    private fun downloading(entry: WorkBatch.Entry) =
-        entry.state == WorkBatch.State.DOWNLOADING && entry.progress < 1f
-
-    override fun cancelLabel(active: List<WorkBatch.Entry>) =
-        if (active.any(::stoppable)) tr(if (active.size == 1) "Cancel" else "CancelAll") else null
-
-    private fun stoppable(entry: WorkBatch.Entry) = entry.state != WorkBatch.State.INSTALLING
-}
-
-internal object ImportNotice : WorkNotice(3, 4, "imports", ImportService::class.java) {
-    override val channelName get() = tr("Import")
-    override val doneTitle get() = tr("ImportDone")
-    override val askTitle get() = tr("ImportingPackage")
-
-    override fun titleFor(active: List<WorkBatch.Entry>) =
-        active.singleOrNull()?.let { tr("ImportingName", it.title) } ?: tr("ImportingMany", active.size)
-
-    override fun label(entry: WorkBatch.Entry) =
-        if (entry.state == WorkBatch.State.IMPORTING) percent(entry) else null
 }

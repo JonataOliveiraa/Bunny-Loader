@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.work
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger

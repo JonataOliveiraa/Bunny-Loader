@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.work
 
 import androidx.compose.runtime.mutableStateMapOf
 import dev.bunnyloader.localization.tr
@@ -13,33 +13,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-
-internal sealed interface PackageDownload {
-    data object Waiting : PackageDownload
-    data class Downloading(val progress: Float) : PackageDownload
-    data object Installing : PackageDownload
-    data class Finished(val message: String, val ok: Boolean) : PackageDownload
-}
-
-internal val PackageDownload?.running: Boolean get() = this != null && this !is PackageDownload.Finished
-
-/** One package on its way in, wherever it comes from. Made anew for each download. */
-internal interface PackageSource {
-    val id: String
-    val title: String
-
-    /** Bytes; 0 or less = unknown. */
-    val size: Long
-
-    /** Blocking; [onProgress] throws once cancelled. */
-    fun fetch(onProgress: (Float) -> Unit)
-
-    /** [onAsk] = it now waits for the user. Returns the message to show, null if the user gave up. */
-    suspend fun install(onAsk: () -> Unit): String?
-
-    /** Drops what [fetch] left on disk. */
-    fun discard()
-}
 
 /** The only downloader: catalog and Workshop share its queue, states and notification. */
 internal class PackageDownloads(

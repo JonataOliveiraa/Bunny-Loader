@@ -7,8 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
-import dev.bunnyloader.DownloadNotice
-import dev.bunnyloader.ImportNotice
 import dev.bunnyloader.game.AotImages
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.localization.tr
@@ -35,6 +33,12 @@ import dev.bunnyloader.store.dueModUpdates
 import dev.bunnyloader.util.Prefs
 import dev.bunnyloader.util.displayName
 import dev.bunnyloader.util.networkMessage
+import dev.bunnyloader.work.DownloadNotice
+import dev.bunnyloader.work.ImportNotice
+import dev.bunnyloader.work.PackageDownload
+import dev.bunnyloader.work.PackageDownloads
+import dev.bunnyloader.work.PackageSource
+import dev.bunnyloader.work.WorkBatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
