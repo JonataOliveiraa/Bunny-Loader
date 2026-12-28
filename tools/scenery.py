@@ -11,7 +11,7 @@ recognized by its folders, so one can be prepared again without the others.
 
 Each scene is a folder with its layers from far (0.png, the sky) to near,
 576x324 and seamless from side to side. The order has to match the
-Scene enum in Scenery.kt.
+Scene enum in Scene.kt.
 """
 import os
 import shutil
@@ -71,7 +71,7 @@ SKIES = {
     "burrow": ("d2dded b2c3dc", SIZE[1]),
 }
 
-# a second moon, too small to be the real one of Scenery.kt
+# a second moon, too small to be the real one of Moon.kt
 MOONS = {"ember": "f7d9e1"}
 
 # strokes left behind by the painter: scene, layer, first clean row

@@ -76,7 +76,6 @@ import dev.bunnyloader.ui.ModBackdrop
 import dev.bunnyloader.ui.ModDetail
 import dev.bunnyloader.ui.ModUpdatesDialog
 import dev.bunnyloader.ui.PacotesTab
-import dev.bunnyloader.ui.Scenery
 import dev.bunnyloader.ui.SteamDetail
 import dev.bunnyloader.ui.components.LocalRemoteFiles
 import dev.bunnyloader.ui.components.LocalRemoteMedia
@@ -87,6 +86,7 @@ import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.pixelDisk
 import dev.bunnyloader.ui.pixel.pixelPanel
+import dev.bunnyloader.ui.scenery.Scenery
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import dev.bunnyloader.ui.theme.mix

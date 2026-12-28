@@ -1,4 +1,4 @@
-package dev.bunnyloader.ui
+package dev.bunnyloader.ui.scenery
 
 import androidx.compose.ui.graphics.Color
 import java.io.File
