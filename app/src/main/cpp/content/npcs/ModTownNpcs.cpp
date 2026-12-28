@@ -260,11 +260,11 @@ void installTownNpcs(int totalTypes) {
 }
 
 void watchTownNpcs() {
-    if (!g_installed || g_heads.empty()) return;
+    if (!g_installed) return;
     const Refs& r = refs();
     Il2CppArray* heads = readStatic(r.npcHead);
     const int total = g_headTotal;
-    {
+    if (!g_heads.empty()) {
         std::lock_guard<std::mutex> l(g_mx);
         if (heads && heads->length < static_cast<uintptr_t>(total)) {
             applyHeads();

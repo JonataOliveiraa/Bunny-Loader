@@ -16,6 +16,8 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace bl::runtime {
 
@@ -24,6 +26,7 @@ namespace {
 constexpr const char* kSuffix = ".npcs.bl";
 constexpr const char* kHeader = "bunny-npcs 1";
 constexpr int kTravellingMerchant = 368;
+constexpr int kOldMan = 37;
 
 struct SavedNpc {
     std::string key;
@@ -41,6 +44,8 @@ ManagedNpcNeeds g_needs = nullptr;
 ManagedNpcSave g_save = nullptr;
 ManagedNpcLoad g_load = nullptr;
 std::map<std::string, std::vector<std::string>> g_kept;
+bool g_ready = false;
+bool g_installTried = false;
 
 struct Point { int32_t x, y; };
 
@@ -52,6 +57,9 @@ struct Refs {
     FieldInfo* shimmered = nullptr;
     FieldInfo* savesAndLoads = nullptr;
     FieldInfo* townManager = nullptr;
+    FieldInfo* canSpawn = nullptr;
+    FieldInfo* prioritized = nullptr;
+    FieldInfo* isTownPet = nullptr;
     int32_t active = -1, type = -1, townNPC = -1, position = -1, homeless = -1;
     int32_t homeX = -1, homeY = -1, variation = -1, givenName = -1;
     const MethodInfo* setDefaults = nullptr;
@@ -81,6 +89,9 @@ bool resolve() {
     r.shimmered = findField(npc, "ShimmeredTownNPCs");
     r.savesAndLoads = findField(sets, "SavesAndLoads");
     r.townManager = findField(worldGen, "TownManager");
+    r.canSpawn = findField(main, "townNPCCanSpawn");
+    r.prioritized = findField(worldGen, "prioritizedTownNPCType");
+    r.isTownPet = findField(sets, "IsTownPet");
     r.active = fieldOffset(npc, "active");
     r.type = fieldOffset(npc, "type");
     r.townNPC = fieldOffset(npc, "townNPC");
@@ -97,7 +108,7 @@ bool resolve() {
     r.setRoom = findMethodBySignature(rooms, parseSignature("void SetRoom(int npcID, int x, int y)"));
     r.byteCls = findClass({"System", "Byte", {}});
     r.ok = r.activeWorld && r.path >= 0 && r.cloud >= 0 && r.npcs && r.shimmered && r.savesAndLoads &&
-           r.townManager && r.active >= 0 && r.type >= 0 && r.townNPC >= 0 && r.position >= 0 &&
+           r.townManager && r.canSpawn && r.prioritized && r.isTownPet && r.active >= 0 && r.type >= 0 && r.townNPC >= 0 && r.position >= 0 &&
            r.homeless >= 0 && r.homeX >= 0 && r.homeY >= 0 && r.variation >= 0 && r.givenName >= 0 &&
            r.setDefaults && r.setGivenName && r.hasRoom && r.kickOut && r.setRoom && r.byteCls;
     return r.ok;
@@ -167,7 +178,15 @@ std::vector<std::string> readLines(const std::string& path) {
     if (!f) return out;
     std::string all;
     char chunk[4096];
-    for (size_t got; (got = std::fread(chunk, 1, sizeof(chunk), f)) > 0;) all.append(chunk, got);
+    for (size_t got; (got = std::fread(chunk, 1, sizeof(chunk), f)) > 0;) {
+        all.append(chunk, got);
+        if (all.size() > 4 * 1024 * 1024) {
+            BL_ERROR("mod town NPCs: %s is too large; ignored and kept as .bak", path.c_str());
+            std::fclose(f);
+            std::rename(path.c_str(), (path + ".bak").c_str());
+            return out;
+        }
+    }
     std::fclose(f);
     bool header = false;
     for (size_t start = 0; start < all.size();) {
@@ -179,8 +198,9 @@ std::vector<std::string> readLines(const std::string& path) {
         if (!header) {
             header = true;
             if (s != kHeader) {
-                BL_ERROR("mod town NPCs: %s has an unknown header; ignored", path.c_str());
-                break;
+                BL_ERROR("mod town NPCs: %s has an unknown header; kept as .bak, not overwritten", path.c_str());
+                std::rename(path.c_str(), (path + ".bak").c_str());
+                return {};
             }
             continue;
         }
@@ -194,19 +214,25 @@ void writeLines(const std::string& path, const std::vector<std::string>& lines) 
         std::remove(path.c_str());
         return;
     }
-    const std::string tmp = path + ".tmp";
+    const std::string tmp = path + ".tmp" + std::to_string(static_cast<long>(::getpid()));
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) {
         BL_ERROR("mod town NPCs: could not write %s", tmp.c_str());
         return;
     }
-    std::fprintf(f, "%s\n", kHeader);
-    for (const std::string& l : lines) std::fprintf(f, "%s\n", l.c_str());
-    const bool ok = std::fflush(f) == 0;
-    std::fclose(f);
+    bool ok = std::fprintf(f, "%s\n", kHeader) >= 0;
+    for (const std::string& l : lines) ok = ok && std::fprintf(f, "%s\n", l.c_str()) >= 0;
+    ok = ok && std::fflush(f) == 0 && ::fsync(::fileno(f)) == 0;
+    ok = std::fclose(f) == 0 && ok;
     if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
         BL_ERROR("mod town NPCs: failed to save %s", path.c_str());
         std::remove(tmp.c_str());
+        return;
+    }
+    const size_t slash = path.find_last_of('/');
+    if (slash != std::string::npos) {
+        const int dir = ::open(path.substr(0, slash).c_str(), O_RDONLY);
+        if (dir >= 0) { ::fsync(dir); ::close(dir); }
     }
 }
 
@@ -284,13 +310,98 @@ R callStream(Il2CppObject* stream, const char* name, A... args) {
     return reinterpret_cast<R (*)(Il2CppObject*, A..., const MethodInfo*)>(il2cpp::methodPointer(m))(stream, args..., m);
 }
 
-std::vector<std::string> g_pending;
+bool uniqueTownType(int type, Il2CppArray* pets) {
+    if (type <= 0 || type == kTravellingMerchant || type == kOldMan) return false;
+    if (pets && static_cast<uintptr_t>(type) < pets->length &&
+        static_cast<uint8_t*>(arrayData(pets))[type]) return false;
+    return true;
+}
+
+int townScore(const Refs& r, Il2CppObject* n, int index, bool roomMatch) {
+    int score = roomMatch ? 100 : 0;
+    if (!at<uint8_t>(n, r.homeless)) score += 50;
+    Il2CppString* name = at<Il2CppString*>(n, r.givenName);
+    if (name && name->length > 0) score += 10;
+    return score * 1000 - index;
+}
+
+void dedupeTownNpcs(const char* when) {
+    const Refs& r = g_refs;
+    if (!r.isTownPet) return;
+    Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
+    Il2CppArray* pets = readStatic<Il2CppArray*>(r.isTownPet);
+    if (!npcs || !pets) return;
+    int seen[256];
+    int seenCount = 0;
+    bool duplicate = false;
+    for (uintptr_t i = 0; i < npcs->length && !duplicate; ++i) {
+        Il2CppObject* n = static_cast<Il2CppObject**>(arrayData(npcs))[i];
+        if (!n || !at<uint8_t>(n, r.active) || !at<uint8_t>(n, r.townNPC)) continue;
+        const int type = at<int32_t>(n, r.type);
+        if (!uniqueTownType(type, pets)) continue;
+        for (int j = 0; j < seenCount; ++j) duplicate = duplicate || seen[j] == type;
+        if (!duplicate && seenCount < 256) seen[seenCount++] = type;
+        else if (!duplicate) duplicate = true;
+    }
+    if (!duplicate) return;
+    struct Candidate { Il2CppObject* npc; int index; int score; };
+    std::map<int, std::vector<Candidate>> byType;
+    for (uintptr_t i = 0; i < npcs->length; ++i) {
+        Il2CppObject* n = static_cast<Il2CppObject**>(arrayData(npcs))[i];
+        if (!n || !at<uint8_t>(n, r.active) || !at<uint8_t>(n, r.townNPC)) continue;
+        const int type = at<int32_t>(n, r.type);
+        if (uniqueTownType(type, pets)) byType[type].push_back({n, static_cast<int>(i), 0});
+    }
+    Il2CppObject* rooms = r.townManager ? readStatic<Il2CppObject*>(r.townManager) : nullptr;
+    for (auto& [type, group] : byType) {
+        if (group.size() < 2) continue;
+        Point room{};
+        bool hasRoom = false;
+        if (rooms && r.hasRoom) {
+            auto fn = reinterpret_cast<bool (*)(Il2CppObject*, int32_t, Point*, const MethodInfo*)>(
+                *reinterpret_cast<void* const*>(r.hasRoom));
+            hasRoom = fn(rooms, type, &room, r.hasRoom);
+        }
+        Candidate* keep = nullptr;
+        for (Candidate& c : group) {
+            const bool match = hasRoom && !at<uint8_t>(c.npc, r.homeless) &&
+                               at<int32_t>(c.npc, r.homeX) == room.x && at<int32_t>(c.npc, r.homeY) == room.y;
+            c.score = townScore(r, c.npc, c.index, match);
+            if (!keep || c.score > keep->score) keep = &c;
+        }
+        for (Candidate& c : group) {
+            if (&c == keep) continue;
+            Il2CppString* keepName = at<Il2CppString*>(keep->npc, r.givenName);
+            Il2CppString* extraName = at<Il2CppString*>(c.npc, r.givenName);
+            if ((!keepName || keepName->length == 0) && extraName && extraName->length > 0)
+                at<Il2CppString*>(keep->npc, r.givenName) = extraName;
+            if (at<uint8_t>(keep->npc, r.homeless) && !at<uint8_t>(c.npc, r.homeless)) {
+                at<uint8_t>(keep->npc, r.homeless) = 0;
+                at<int32_t>(keep->npc, r.homeX) = at<int32_t>(c.npc, r.homeX);
+                at<int32_t>(keep->npc, r.homeY) = at<int32_t>(c.npc, r.homeY);
+            }
+            at<uint8_t>(c.npc, r.active) = 0;
+            const std::string key = keyOf(type);
+            BL_WARN("town NPC dedupe (%s): type %d%s%s kept slot %d, removed duplicate slot %d",
+                    when, type, key.empty() ? "" : " ", key.c_str(), keep->index, c.index);
+        }
+    }
+}
+
+struct Pending { std::string path; std::vector<std::string> lines; };
+Pending g_pending;
 
 using SaveNpcsFn = int32_t (*)(Il2CppObject*, const MethodInfo*);
 SaveNpcsFn g_origSaveNpcs = nullptr;
 
 // save thread: never hide a live mod NPC, w/o townNPC the game despawns it if far
 int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
+    if (!g_ready) return g_origSaveNpcs(writer, m);
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        g_pending = {};
+    }
+    dedupeTownNpcs("save");
     const Refs& r = g_refs;
     std::vector<std::string> lines;
     Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
@@ -319,7 +430,7 @@ int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
         if (!at<uint8_t>(n, r.townNPC) && !saves && !(g_needs && g_needs(n))) continue;
         const std::string key = keyOf(type);
         if (key.empty()) continue;
-        lines.push_back("npc\t" + key + "\t" + savedColumns(r, n) + "\t" + managedData(n));
+        lines.push_back("npc\t" + key + "\t" + savedColumns(r, n) + "\t" + managedData(n) + "\t" + (at<uint8_t>(n, r.townNPC) ? "1" : "0"));
     }
     for (int type = kVanillaNpcCount; shimmer && type < static_cast<int>(shimmer->length); ++type) {
         if (!static_cast<uint8_t*>(arrayData(shimmer))[type]) continue;
@@ -346,7 +457,7 @@ int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
     }
     {
         std::lock_guard<std::mutex> l(g_mx);
-        g_pending = std::move(lines);
+        g_pending = {activeWorldPath(), std::move(lines)};
     }
     return result;
 }
@@ -355,6 +466,7 @@ using RoomsSaveFn = void (*)(Il2CppObject*, Il2CppObject*, const MethodInfo*);
 RoomsSaveFn g_origRoomsSave = nullptr;
 
 void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) {
+    if (!g_ready) { g_origRoomsSave(self, writer, m); return; }
     const Refs& r = g_refs;
     std::vector<std::pair<int, Point>> rooms;
     for (const ModNpcInfo& n : modNpcs()) {
@@ -364,27 +476,62 @@ void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) 
             *reinterpret_cast<void* const*>(r.hasRoom));
         if (!hasRoom(self, type, &p, r.hasRoom)) continue;
         rooms.push_back({type, p});
-        reinterpret_cast<void (*)(Il2CppObject*, int32_t, const MethodInfo*)>(
-            *reinterpret_cast<void* const*>(r.kickOut))(self, type, r.kickOut);
+        auto kick = reinterpret_cast<void (*)(Il2CppObject*, int32_t, const MethodInfo*)>(
+            *reinterpret_cast<void* const*>(r.kickOut));
+        for (int guard = 0; guard < 16; ++guard) {
+            kick(self, type, r.kickOut);
+            Point again{};
+            if (!hasRoom(self, type, &again, r.hasRoom)) break;
+            if (guard == 15) BL_WARN("town NPC rooms: type %d still has a room after 16 kick-outs", type);
+            else BL_WARN("town NPC rooms: duplicate room entry for type %d removed before save", type);
+        }
     }
-    g_origRoomsSave(self, writer, m);
     auto setRoom = reinterpret_cast<void (*)(Il2CppObject*, int32_t, int32_t, int32_t, const MethodInfo*)>(
         *reinterpret_cast<void* const*>(r.setRoom));
+    g_origRoomsSave(self, writer, m);
     for (const auto& [type, p] : rooms) setRoom(self, type, p.x, p.y, r.setRoom);
 
     const std::string path = activeWorldPath();
-    if (path.empty()) return;
     std::vector<std::string> lines;
     {
         std::lock_guard<std::mutex> l(g_mx);
-        lines = std::move(g_pending);
-        g_pending.clear();
-        for (const auto& [type, p] : rooms) {
-            const std::string key = keyOf(type);
-            if (!key.empty()) lines.push_back("room\t" + key + "\t" + std::to_string(p.x) + "\t" + std::to_string(p.y));
+        if (!g_pending.lines.empty() && g_pending.path != path) {
+            BL_WARN("mod town NPCs: pending save for another world discarded, not written here");
+        } else {
+            lines = std::move(g_pending.lines);
         }
+        g_pending = {};
+    }
+    if (path.empty()) {
+        if (!lines.empty())
+            BL_WARN("mod town NPCs: cloud world, %zu companion line(s) not persisted", lines.size());
+        return;
+    }
+    for (const auto& [type, p] : rooms) {
+        const std::string key = keyOf(type);
+        if (!key.empty()) lines.push_back("room\t" + key + "\t" + std::to_string(p.x) + "\t" + std::to_string(p.y));
+    }
+    {
+        std::lock_guard<std::mutex> l(g_mx);
         auto it = g_kept.find(path);
-        if (it != g_kept.end()) lines.insert(lines.end(), it->second.begin(), it->second.end());
+        if (it != g_kept.end()) {
+            for (const std::string& line : it->second) {
+                const std::vector<std::string> c = split(line);
+                bool generatedRoom = false;
+                if (c.size() >= 2 && c[0] == "room")
+                    for (const std::string& l : lines) {
+                        const std::vector<std::string> g = split(l);
+                        generatedRoom = generatedRoom || (g.size() >= 2 && g[0] == "room" && g[1] == c[1]);
+                    }
+                if (!generatedRoom) lines.push_back(line);
+            }
+        } else {
+            for (const std::string& line : readLines(path + kSuffix)) {
+                const std::vector<std::string> c = split(line);
+                if (c.size() >= 2 && (c[0] == "npc" || c[0] == "room" || c[0] == "shimmer") && typeOf(c[1]) < 0)
+                    lines.push_back(line);
+            }
+        }
     }
     writeLines(path + kSuffix, lines);
     if (!lines.empty()) {
@@ -406,8 +553,23 @@ Il2CppObject* freeNpc() {
     return nullptr;
 }
 
-Il2CppObject* restoreNpc(const SavedNpc& s, int type) {
+Il2CppObject* activeOfType(int type) {
     const Refs& r = g_refs;
+    Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
+    for (uintptr_t i = 0; npcs && i < npcs->length; ++i) {
+        Il2CppObject* n = static_cast<Il2CppObject**>(arrayData(npcs))[i];
+        if (n && at<uint8_t>(n, r.active) && at<int32_t>(n, r.type) == type) return n;
+    }
+    return nullptr;
+}
+
+Il2CppObject* restoreNpc(const SavedNpc& s, int type, bool* restored = nullptr, bool allowRepeat = false) {
+    if (restored) *restored = false;
+    const Refs& r = g_refs;
+    if (!allowRepeat) if (Il2CppObject* existing = activeOfType(type)) {
+        BL_WARN("mod NPC save: %s already active in the world; companion copy skipped", s.key.c_str());
+        return existing;
+    }
     auto& a = il2cpp::api();
     Il2CppObject* n = freeNpc();
     if (!n) {
@@ -432,21 +594,30 @@ Il2CppObject* restoreNpc(const SavedNpc& s, int type) {
     at<uint8_t>(n, r.active) = 1;
     Il2CppString* name = a.string_new(s.name.c_str());
     void* nameArg[1] = {name};
+    exc = nullptr;
     a.runtime_invoke(r.setGivenName, n, nameArg, &exc);
+    if (exc) BL_WARN("mod NPC save: SetGivenName of %s threw; NPC kept without the saved name", s.key.c_str());
+    if (restored) *restored = true;
     return n;
 }
 
-SavedNpc parseSaved(const std::vector<std::string>& c) {
-    SavedNpc s;
+bool parseFloat(const std::string& v, float& out) {
+    char* end = nullptr;
+    out = std::strtof(v.c_str(), &end);
+    return end != v.c_str() && *end == '\0' && std::isfinite(out) && std::fabs(out) < 1e7f;
+}
+bool parseInt(const std::string& v, int& out, int lo, int hi) {
+    char* end = nullptr;
+    const long n = std::strtol(v.c_str(), &end, 10);
+    if (end == v.c_str() || *end != '\0' || n < lo || n > hi) return false;
+    out = static_cast<int>(n);
+    return true;
+}
+bool parseSaved(const std::vector<std::string>& c, SavedNpc& s) {
     s.key = c[1];
-    s.x = std::strtof(c[2].c_str(), nullptr);
-    s.y = std::strtof(c[3].c_str(), nullptr);
-    s.homeless = std::atoi(c[4].c_str());
-    s.homeX = std::atoi(c[5].c_str());
-    s.homeY = std::atoi(c[6].c_str());
-    s.variation = std::atoi(c[7].c_str());
-    s.name = c[8];
-    return s;
+    return parseFloat(c[2], s.x) && parseFloat(c[3], s.y) && parseInt(c[4], s.homeless, 0, 1) &&
+           parseInt(c[5], s.homeX, -100, 20000) && parseInt(c[6], s.homeY, -100, 20000) &&
+           parseInt(c[7], s.variation, 0, 255) && (s.name = c[8], s.name.size() <= 128);
 }
 
 void loadData(Il2CppObject* n, const std::vector<std::string>& c, size_t column) {
@@ -469,24 +640,43 @@ Il2CppObject* vanillaAt(int type, float x, float y, std::vector<Il2CppObject*>& 
 
 void hkLoadNpcs(Il2CppObject* reader, const MethodInfo* m) {
     g_origLoadNpcs(reader, m);
+    if (!g_ready) return;
     const std::string path = activeWorldPath();
-    if (path.empty()) return;
+    if (path.empty()) {
+        BL_WARN("mod town NPCs: cloud world, companion file not loaded");
+        return;
+    }
     std::vector<std::string> kept;
-    int restored = 0;
+    std::vector<std::string> seen;
+    int restored = 0, invalid = 0;
     Il2CppArray* shimmer = readStatic<Il2CppArray*>(g_refs.shimmered);
     std::vector<Il2CppObject*> used;
     for (const std::string& line : readLines(path + kSuffix)) {
         const std::vector<std::string> c = split(line);
-        if (c.size() < 2) continue;
+        if (c.size() < 2) { ++invalid; kept.push_back(line); continue; }
+        const std::string id = c[0] + "\t" + c[1];
+        const bool repeatable = c[0] == "vnpc" || (c[0] == "npc" && c.size() >= 11 && c[10] == "0");
+        if (!repeatable && (c[0] == "npc" || c[0] == "room" || c[0] == "shimmer") &&
+            std::find(seen.begin(), seen.end(), id) != seen.end()) {
+            BL_WARN("mod town NPCs: duplicate companion line %s %s skipped", c[0].c_str(), c[1].c_str());
+            continue;
+        }
+        seen.push_back(id);
         if (c[0] == "gdata" || c[0] == "vnpc") {
-            const int vanilla = std::atoi(c[1].c_str());
-            if (vanilla <= 0 || vanilla >= kVanillaNpcCount) continue;
-            if (c[0] == "gdata" && c.size() >= 5) {
-                loadData(vanillaAt(vanilla, std::strtof(c[2].c_str(), nullptr), std::strtof(c[3].c_str(), nullptr), used), c, 4);
+            int vanilla = -1;
+            float gx = 0, gy = 0;
+            if (!parseInt(c[1], vanilla, 1, kVanillaNpcCount - 1)) { ++invalid; kept.push_back(line); continue; }
+            if (c[0] == "gdata" && c.size() >= 5 && parseFloat(c[2], gx) && parseFloat(c[3], gy)) {
+                if (!g_load) kept.push_back(line);
+                else loadData(vanillaAt(vanilla, gx, gy, used), c, 4);
             } else if (c[0] == "vnpc" && c.size() >= 9) {
-                loadData(restoreNpc(parseSaved(c), vanilla), c, 9);
-                ++restored;
-            }
+                SavedNpc saved;
+                if (!parseSaved(c, saved)) { ++invalid; kept.push_back(line); continue; }
+                bool did = false;
+                Il2CppObject* n = restoreNpc(saved, vanilla, &did, true);
+                if (!n) kept.push_back(line);
+                else if (did) { loadData(n, c, 9); ++restored; }
+            } else { ++invalid; kept.push_back(line); }
             continue;
         }
         const int type = typeOf(c[1]);
@@ -495,14 +685,20 @@ void hkLoadNpcs(Il2CppObject* reader, const MethodInfo* m) {
             continue;
         }
         if (c[0] == "npc" && c.size() >= 9) {
-            loadData(restoreNpc(parseSaved(c), type), c, 9);
-            ++restored;
+            SavedNpc saved;
+            if (!parseSaved(c, saved)) { ++invalid; kept.push_back(line); continue; }
+            bool did = false;
+            Il2CppObject* n = restoreNpc(saved, type, &did, c.size() >= 11 && c[10] == "0");
+            if (!n) kept.push_back(line);
+            else if (did) { loadData(n, c, 9); ++restored; }
         } else if (c[0] == "shimmer" && shimmer && static_cast<uintptr_t>(type) < shimmer->length) {
             static_cast<uint8_t*>(arrayData(shimmer))[type] = 1;
         } else if (c[0] == "room") {
             kept.push_back(line);
-        }
+        } else { ++invalid; kept.push_back(line); }
     }
+    if (invalid > 0) BL_WARN("mod town NPCs: %d invalid companion line(s) kept, not applied", invalid);
+    dedupeTownNpcs("load");
     std::lock_guard<std::mutex> l(g_mx);
     g_kept[path] = kept;
     if (restored > 0) BL_INFO("mod town NPCs: %d restored from the companion file", restored);
@@ -513,25 +709,40 @@ RoomsLoadFn g_origRoomsLoad = nullptr;
 
 void hkRoomsLoad(Il2CppObject* self, Il2CppObject* reader, const MethodInfo* m) {
     g_origRoomsLoad(self, reader, m);
+    if (!g_ready) return;
+    dedupeTownNpcs("rooms-load");
     const Refs& r = g_refs;
     const std::string path = activeWorldPath();
     if (path.empty()) return;
     auto setRoom = reinterpret_cast<void (*)(Il2CppObject*, int32_t, int32_t, int32_t, const MethodInfo*)>(
         *reinterpret_cast<void* const*>(r.setRoom));
-    std::lock_guard<std::mutex> l(g_mx);
-    auto it = g_kept.find(path);
-    if (it == g_kept.end()) return;
+    std::vector<std::string> lines;
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        auto it = g_kept.find(path);
+        if (it == g_kept.end()) return;
+        lines = it->second;
+    }
     std::vector<std::string> still;
-    for (const std::string& line : it->second) {
+    std::vector<int> roomTypes;
+    for (const std::string& line : lines) {
         const std::vector<std::string> c = split(line);
         const int type = c.size() >= 4 && c[0] == "room" ? typeOf(c[1]) : -1;
-        if (type < 0) {
+        int x = 0, y = 0;
+        if (type < 0 || !parseInt(c[2], x, -100, 20000) || !parseInt(c[3], y, -100, 20000) ||
+            std::find(roomTypes.begin(), roomTypes.end(), type) != roomTypes.end()) {
+            if (type >= 0) BL_WARN("town NPC rooms: invalid or duplicate room line for %s kept, not applied", c[1].c_str());
             still.push_back(line);
             continue;
         }
-        setRoom(self, type, std::atoi(c[2].c_str()), std::atoi(c[3].c_str()), r.setRoom);
+        roomTypes.push_back(type);
+        setRoom(self, type, x, y, r.setRoom);
     }
-    it->second = still;
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        g_kept[path] = still;
+    }
+    dedupeTownNpcs("rooms-load");
 }
 
 }
@@ -542,21 +753,70 @@ void setManagedNpcData(ManagedNpcNeeds needs, ManagedNpcSave save, ManagedNpcLoa
     g_load = load;
 }
 
+using SpawnTownFn = void (*)(const MethodInfo*);
+SpawnTownFn g_origSpawnTown = nullptr;
+
+void hkSpawnTown(const MethodInfo* m) {
+    g_origSpawnTown(m);
+    if (!g_ready) return;
+    dedupeTownNpcs("spawn-check");
+    const Refs& r = g_refs;
+    Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
+    Il2CppArray* can = r.canSpawn ? readStatic<Il2CppArray*>(r.canSpawn) : nullptr;
+    int32_t prioritized = 0;
+    if (r.prioritized) il2cpp::api().field_static_get_value(r.prioritized, &prioritized);
+    for (uintptr_t i = 0; npcs && i < npcs->length; ++i) {
+        Il2CppObject* n = static_cast<Il2CppObject**>(arrayData(npcs))[i];
+        if (!n || !at<uint8_t>(n, r.active) || !at<uint8_t>(n, r.townNPC)) continue;
+        const int type = at<int32_t>(n, r.type);
+        if (can && type >= kVanillaNpcCount && static_cast<uintptr_t>(type) < can->length &&
+            static_cast<uint8_t*>(arrayData(can))[type]) {
+            static_cast<uint8_t*>(arrayData(can))[type] = 0;
+            static std::vector<int> warned;
+            if (std::find(warned.begin(), warned.end(), type) == warned.end()) {
+                warned.push_back(type);
+                BL_WARN("town NPC spawn: mod type %d already active; canSpawn cleared", type);
+            }
+        }
+        if (type == prioritized && prioritized != 0) {
+            prioritized = 0;
+            if (r.prioritized) il2cpp::api().field_static_set_value(r.prioritized, &prioritized);
+            BL_WARN("town NPC spawn: prioritized type %d already active; priority cleared", type);
+        }
+    }
+}
+
 void installModNpcSave() {
+    if (g_installTried) return;
+    g_installTried = true;
     Il2CppClass* worldFile = il2cpp::findClass({"Terraria.IO", "WorldFile", {}});
     Il2CppClass* rooms = il2cpp::findClass({"Terraria.GameContent", "TownRoomManager", {}});
+    Il2CppClass* mainCls = il2cpp::findClass({"Terraria", "Main", {}});
     auto& a = il2cpp::api();
     const MethodInfo* save = worldFile ? a.class_get_method_from_name(worldFile, "SaveNPCs", 1) : nullptr;
     const MethodInfo* load = worldFile ? a.class_get_method_from_name(worldFile, "LoadNPCs", 1) : nullptr;
     const MethodInfo* roomsSave = rooms ? a.class_get_method_from_name(rooms, "Save", 1) : nullptr;
     const MethodInfo* roomsLoad = rooms ? a.class_get_method_from_name(rooms, "Load", 1) : nullptr;
-    if (!resolve() || !save || !load || !roomsSave || !roomsLoad ||
-        !hook::install(save, hkSaveNpcs, &g_origSaveNpcs) || !hook::install(load, hkLoadNpcs, &g_origLoadNpcs) ||
-        !hook::install(roomsSave, hkRoomsSave, &g_origRoomsSave) ||
-        !hook::install(roomsLoad, hkRoomsLoad, &g_origRoomsLoad)) {
-        BL_ERROR("mod town NPCs: no world save hook; a mod town NPC would go into the .wld by number");
+    const MethodInfo* spawnTown = mainCls ? a.class_get_method_from_name(mainCls, "UpdateTime_SpawnTownNPCs", 0) : nullptr;
+    if (!resolve() || !save || !load || !roomsSave || !roomsLoad || !spawnTown) {
+        BL_ERROR("mod town NPCs: save hooks not installed (missing method or field); no partial hook");
         return;
     }
+    struct Step { const char* name; const MethodInfo* method; void* hook; void** orig; };
+    Step steps[] = {
+        {"SaveNPCs", save, reinterpret_cast<void*>(hkSaveNpcs), reinterpret_cast<void**>(&g_origSaveNpcs)},
+        {"LoadNPCs", load, reinterpret_cast<void*>(hkLoadNpcs), reinterpret_cast<void**>(&g_origLoadNpcs)},
+        {"TownRoomManager.Save", roomsSave, reinterpret_cast<void*>(hkRoomsSave), reinterpret_cast<void**>(&g_origRoomsSave)},
+        {"TownRoomManager.Load", roomsLoad, reinterpret_cast<void*>(hkRoomsLoad), reinterpret_cast<void**>(&g_origRoomsLoad)},
+        {"UpdateTime_SpawnTownNPCs", spawnTown, reinterpret_cast<void*>(hkSpawnTown), reinterpret_cast<void**>(&g_origSpawnTown)},
+    };
+    for (const Step& step : steps) {
+        if (!hook::install(step.method, step.hook, step.orig)) {
+            BL_ERROR("mod town NPCs: hook %s failed; installed hooks stay passthrough, nothing hidden or written", step.name);
+            return;
+        }
+    }
+    g_ready = true;
     BL_DEBUG("mod town NPCs: world save ready (%s)", kSuffix);
 }
 

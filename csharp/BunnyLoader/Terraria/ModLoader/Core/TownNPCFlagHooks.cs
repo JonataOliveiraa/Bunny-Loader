@@ -140,15 +140,15 @@ internal static unsafe class TownNPCFlagHooks
     static void UpdatePrioritized(On_WorldGen.orig_UpdatePrioritizedTownNPC orig)
     {
         Hide();
-        orig();
-        Show();
+        try { orig(); }
+        finally { Show(); }
     }
 
     static void RefreshNPCEntries(On_GUIHousingMenu.orig_RefreshNPCEntries orig, GUIHousingMenu self)
     {
         Hide();
-        orig(self);
-        Show();
+        try { orig(self); }
+        finally { Show(); }
     }
 
     static void Hide()
