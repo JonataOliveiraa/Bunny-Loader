@@ -1,8 +1,8 @@
 package dev.bunnyloader.game
 
 import dev.bunnyloader.mods.ModManifest
-import dev.bunnyloader.mods.RemoteDownload
-import dev.bunnyloader.mods.RemoteMod
+import dev.bunnyloader.store.RemoteDownload
+import dev.bunnyloader.store.RemoteMod
 import org.junit.Assert.*
 import org.junit.Test
 

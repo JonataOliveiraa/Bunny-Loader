@@ -41,6 +41,7 @@
 #include "content/common/ModNet.h"
 #include "content/common/ServerSyncBridge.h"
 #include "core/Config.h"
+#include "graphics/FxCompiler.h"
 #include "graphics/FxcEffect.h"
 #include "graphics/ScreenApi.h"
 #include "graphics/SpriteFx.h"
@@ -266,6 +267,9 @@ struct NativeApi {
     int32_t* (*spriteMatrixPending)();
     int32_t (*soundPackInfo)(char* out, int32_t size);
     int32_t (*showMenuButton)(int32_t visible);
+    int32_t (*fxCompile)(const uint8_t* source, int32_t length, const char* name, graphics::FxOpenInclude open,
+                         graphics::FxCloseInclude close, void* context, uint8_t** out, char* log, int32_t capacity);
+    void (*fxCompileFree)(uint8_t* data);
 };
 
 struct Extra {
@@ -1371,6 +1375,8 @@ const NativeApi kNativeApi{
     graphics::spriteMatrixPending,
     nativeSoundPackInfo,
     [](int32_t visible) -> int32_t { return ui::showCheatButton(visible != 0) ? 1 : 0; },
+    graphics::fxCompile,
+    graphics::fxCompileFree,
 };
 
 }

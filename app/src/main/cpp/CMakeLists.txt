@@ -33,8 +33,11 @@ set_target_properties(mojoshader PROPERTIES C_STANDARD 99 C_VISIBILITY_PRESET hi
 target_compile_definitions(mojoshader PRIVATE NDEBUG)
 target_compile_options(mojoshader PRIVATE -O2 -w)
 
-add_library(blcompile SHARED compile/CompilerHost.cpp)
-target_link_libraries(blcompile log dl)
+add_subdirectory(third_party/vkd3d-fxc)
+
+add_library(blcompile SHARED compile/CompilerHost.cpp graphics/FxCompiler.cpp)
+target_include_directories(blcompile PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(blcompile vkd3d-shader log dl)
 
 file(GLOB_RECURSE BL_ASM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.S)
 
@@ -46,4 +49,4 @@ target_include_directories(bunny PRIVATE
 
 target_compile_options(bunny PRIVATE -O2 -fno-exceptions -fno-rtti)
 
-target_link_libraries(bunny shadowhook::shadowhook mojoshader log dl z m)
+target_link_libraries(bunny shadowhook::shadowhook mojoshader vkd3d-shader log dl z m)

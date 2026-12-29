@@ -9,7 +9,7 @@ import android.util.Log
 import dev.bunnyloader.BuildConfig
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.nativebridge.NativeBridge
-import dev.bunnyloader.ui.Prefs
+import dev.bunnyloader.util.Prefs
 import java.util.concurrent.atomic.AtomicBoolean
 
 object DiscordPresence {

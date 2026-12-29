@@ -13,19 +13,16 @@ constexpr int kMapSide = 240;
 constexpr int kMargin = 15;
 constexpr int kSmallBottomMargin = 12;
 
-struct PcFrame { std::string_view style; int width, height, left, top; };
+constexpr std::string_view kStyles[] = {"default", "golden", "remix", "sticks", "stonegold", "twigleaf", "leaf", "retro", "valkyrie"};
+
+// PC frame sizes and where the map starts in them. By size, not style: packs copy one image to all styles.
+struct PcFrame { int width, height, left, top; };
 constexpr PcFrame kPcFrames[] = {
-    {"default", 256, 264, 8, 15}, {"golden", 252, 268, 10, 10}, {"remix", 252, 256, 10, 10},
-    {"sticks", 252, 256, 10, 10}, {"stonegold", 270, 272, 15, 15}, {"twigleaf", 272, 270, 20, 20},
-    {"leaf", 270, 270, 20, 20}, {"retro", 252, 256, 10, 10}, {"valkyrie", 252, 256, 10, 10},
+    {256, 264, 8, 15}, {252, 268, 10, 10}, {252, 256, 10, 10}, {270, 272, 15, 15}, {272, 270, 20, 20}, {270, 270, 20, 20},
 };
 
-std::string_view styleOf(std::string_view key) {
-    if (!key.starts_with(kFolder)) return {};
-    for (const auto suffix : {kLargeFrame, kFrame}) {
-        if (key.ends_with(suffix)) return key.substr(kFolder.size(), key.size() - kFolder.size() - suffix.size());
-    }
-    return {};
+std::string keyOf(std::string_view style, std::string_view frame) {
+    return std::string(kFolder) + std::string(style) + std::string(frame);
 }
 
 int lineDifference(const std::vector<uint8_t>& rgba, int width, int a, int b) {
@@ -81,16 +78,32 @@ void transpose(std::vector<uint8_t>& rgba, int& width, int& height) {
 }
 }
 
-std::string minimapFrameFallback(const std::string& key) {
-    const auto style = styleOf(key);
-    if (style.empty() || !std::string_view(key).ends_with(kLargeFrame)) return {};
-    return std::string(kFolder) + std::string(style) + std::string(kFrame);
+std::vector<std::string> minimapFrameKeys() {
+    std::vector<std::string> keys;
+    for (const auto style : kStyles) {
+        for (const auto frame : {kFrame, kLargeFrame}) keys.push_back(keyOf(style, frame));
+    }
+    return keys;
 }
 
-bool fitMinimapFrame(const std::string& key, std::vector<uint8_t>& rgba, int& width, int& height, int targetWidth, int targetHeight) {
-    const auto style = styleOf(key);
-    const auto* pc = std::find_if(std::begin(kPcFrames), std::end(kPcFrames), [&](const PcFrame& f) { return f.style == style; });
-    if (pc == std::end(kPcFrames) || width != pc->width || height != pc->height) return false;
+// The key's own style first, then the others in the game's order.
+std::vector<std::string> minimapFrameSources(const std::string& key) {
+    const bool large = std::string_view(key).ends_with(kLargeFrame);
+    std::vector<std::string> sources;
+    const auto add = [&](std::string_view style) {
+        if (large) sources.push_back(keyOf(style, kLargeFrame));
+        sources.push_back(keyOf(style, kFrame));
+    };
+    for (const auto style : kStyles) {
+        if (key == keyOf(style, large ? kLargeFrame : kFrame)) add(style);
+    }
+    for (const auto style : kStyles) add(style);
+    return sources;
+}
+
+bool fitMinimapFrame(std::vector<uint8_t>& rgba, int& width, int& height, int targetWidth, int targetHeight) {
+    const auto* pc = std::find_if(std::begin(kPcFrames), std::end(kPcFrames), [&](const PcFrame& f) { return f.width == width && f.height == height; });
+    if (pc == std::end(kPcFrames)) return false;
     if (rgba.size() != static_cast<size_t>(width) * height * 4) return false;
     const int bottom = targetHeight < targetWidth ? kSmallBottomMargin : kMargin;
     const int left = std::max(0, kMargin - pc->left);

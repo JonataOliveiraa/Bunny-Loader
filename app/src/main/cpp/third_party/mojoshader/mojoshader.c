@@ -1959,14 +1959,7 @@ static void state_TEXLD(Context *ctx)
             fail(ctx, "TEXLD has unknown control bits");
         } // else if
 
-        // Shader Model 3 added swizzle support to this opcode.
-        if (!shader_version_atleast(ctx, 3, 0))
-        {
-            if (!no_swizzle(src0->swizzle))
-                fail(ctx, "TEXLD src0 must not swizzle");
-            else if (!no_swizzle(src1->swizzle))
-                fail(ctx, "TEXLD src1 must not swizzle");
-        } // if
+        // BL: ps_2 swizzle check dropped; vkd3d writes .xyxx, GLSL emitter handles it.
 
         if ( ((TextureType) ctx->source_args[1].regnum) == TEXTURE_TYPE_CUBE )
             ctx->instruction_count += 3;
