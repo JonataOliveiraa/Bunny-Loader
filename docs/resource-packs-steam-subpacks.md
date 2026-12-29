@@ -41,7 +41,25 @@ compactado, e caminho fora da pasta (zip slip) recusado.
 
 Quando o item não tem `file_url`, o download usa SteamPipe anônimo:
 login anônimo, chave do depot, manifest e chunks da CDN Steam, com
-SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário.
+SHA-1/CRC conferidos. Não usa conta nem chave de API do usuário. São 4
+chunks por vez, e dá para cancelar enquanto baixa.
+
+O baixador é um só (`PackageDownloads`) para a Oficina, o catálogo e os
+pacotes que vêm no app; cada origem é um `PackageSource` com três passos:
+baixar, instalar e descartar. Cada pacote tem o próprio estado: até 3
+baixam ao mesmo tempo e o resto espera na fila. A instalação é uma por
+vez. Pergunta (subpacks ou atualização) de um pacote não segura os outros;
+cada pacote é extraído em `.import/<uuid>`.
+
+Importar arquivos é uma fila à parte, um arquivo por vez. As duas seguem
+com o app em segundo plano: `DownloadService` e `ImportService` (serviços
+em primeiro plano, `dataSync`) mantêm o processo vivo, cada um com a sua
+notificação (`WorkNotice`). Pacote com menos de 5 MB não aparece na
+notificação nem liga o serviço; sem a permissão de notificação, tudo segue
+igual.
+
+Textos de `Localization` não são usados: pack só de tradução é recusado
+ao ler o manifest, antes de baixar; pack misto instala o resto e avisa.
 
 A fonte **Oficina Steam** do Explorar tem busca por nome, filtro pelas
 tags oficiais da Steam para resource packs (várias marcadas = o pack tem

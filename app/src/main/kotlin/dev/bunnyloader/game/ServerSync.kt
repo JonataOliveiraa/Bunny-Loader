@@ -8,12 +8,13 @@ import dev.bunnyloader.GameActivity
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
-import dev.bunnyloader.mods.RemoteCatalog
+import dev.bunnyloader.mods.PackageInstaller
+import dev.bunnyloader.store.RemoteCatalog
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 object ServerSync {
     private const val TAG = "BunnyLoader"
@@ -118,7 +119,7 @@ object ServerSync {
                     update { it.copy(current = label(mod), step = i + 1, progress = 0f) }
                     val file = store.download(remote) { p -> update { it.copy(progress = p) } }
                     try {
-                        repo.import(file) { ServerModSync.requireMatch(mod, it) }.getOrThrow()
+                        PackageInstaller(context, repo).import(file) { ServerModSync.requireMatch(mod, it) }.getOrThrow()
                     } finally {
                         file.delete()
                     }

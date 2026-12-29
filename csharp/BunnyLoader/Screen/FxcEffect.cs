@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -58,10 +59,14 @@ public sealed unsafe class FxcEffect
         public override string ToString() => $"{TechniqueName}.{Name}";
     }
 
+    static readonly string[] Extensions = { ".fxc", ".fx" };
+
     static readonly Dictionary<string, FxcEffect> loaded = new(StringComparer.Ordinal);
 
+    static readonly ConcurrentDictionary<string, string> roots = new(StringComparer.Ordinal);
+
     int id;
-    DateTime written;
+    Dictionary<string, DateTime> stamps = new();
     Dictionary<string, Parameter> parameters = new();
     List<Pass> passes = new();
     Dictionary<int, EffectAnnotationCollection> techniqueAnnotations = new();
@@ -79,28 +84,63 @@ public sealed unsafe class FxcEffect
 
     public IReadOnlyList<Pass> Passes => passes;
 
-    FxcEffect(string name, string? path, byte[] data)
+    FxcEffect(string name, byte[] data)
+    {
+        Name = name;
+        id = Open(name, data);
+        ReadInfo();
+    }
+
+    FxcEffect(string name, string path)
     {
         Name = name;
         Path = path;
-        if (path != null) written = File.GetLastWriteTimeUtc(path);
-        id = Open(name, data);
+        id = Open(name, Read());
         ReadInfo();
     }
 
     public static FxcEffect FromBytes(byte[] data, string name = "effect")
     {
         ArgumentNullException.ThrowIfNull(data);
-        return new FxcEffect(name, null, data);
+        return new FxcEffect(name, data);
+    }
+
+    public static FxcEffect FromSource(string hlsl, string name = "effect.fx")
+    {
+        ArgumentNullException.ThrowIfNull(hlsl);
+        return new FxcEffect(name, FxCompiler.Compile(Encoding.UTF8.GetBytes(hlsl), name));
     }
 
     public static FxcEffect Load(Mod mod, string path)
     {
         ArgumentNullException.ThrowIfNull(mod);
-        string file = path.EndsWith(".fxc", StringComparison.OrdinalIgnoreCase) ? path : path + ".fxc";
-        string? full = mod.ResolveFile(file);
-        if (full == null || !File.Exists(full)) throw new FileNotFoundException($"FxcEffect.Load: {mod.Name}/{file} not found", file);
-        return LoadFile(full, $"{mod.Name}/{file}");
+        string file = path;
+        foreach (string extension in Extensions)
+            if (path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) file = path[..^extension.Length];
+        string? full = FindFile(mod, file);
+        if (full == null) throw new FileNotFoundException($"FxcEffect.Load: {mod.Name}/{file}.fxc (or .fx) not found", file + ".fxc");
+        return LoadFile(full, $"{mod.Name}/{file}{System.IO.Path.GetExtension(full)}");
+    }
+
+    // .fxc wins over .fx, so shipped mods behave the same
+    internal static string? FindFile(Mod mod, string file)
+    {
+        foreach (string extension in Extensions)
+        {
+            string? full = mod.ResolveFile(file + extension);
+            if (full == null || !File.Exists(full)) continue;
+            roots[full] = mod.Folder;
+            return full;
+        }
+        return null;
+    }
+
+    byte[] Read()
+    {
+        stamps = new Dictionary<string, DateTime>(StringComparer.Ordinal) { [Path!] = File.GetLastWriteTimeUtc(Path!) };
+        return Path!.EndsWith(".fx", StringComparison.OrdinalIgnoreCase)
+            ? FxCompiler.Load(Path, roots.GetValueOrDefault(Path) ?? System.IO.Path.GetDirectoryName(Path)!, Name, stamps)
+            : File.ReadAllBytes(Path);
     }
 
     internal static FxcEffect LoadFile(string full, string name)
@@ -108,7 +148,7 @@ public sealed unsafe class FxcEffect
         lock (loaded)
         {
             if (loaded.TryGetValue(full, out FxcEffect? cached)) return cached;
-            var effect = new FxcEffect(name, full, File.ReadAllBytes(full));
+            var effect = new FxcEffect(name, full);
             loaded[full] = effect;
             return effect;
         }
@@ -141,10 +181,8 @@ public sealed unsafe class FxcEffect
     public bool Reload()
     {
         if (Path == null || !File.Exists(Path)) return false;
-        DateTime now = File.GetLastWriteTimeUtc(Path);
-        if (now == written) return false;
-        written = now;
-        int fresh = Open(Name, File.ReadAllBytes(Path));
+        if (stamps.All(s => File.GetLastWriteTimeUtc(s.Key) == s.Value)) return false;
+        int fresh = Open(Name, Read());
         int old = id;
         id = fresh;
         shaders.Clear();

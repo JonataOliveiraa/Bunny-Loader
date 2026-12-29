@@ -4,9 +4,7 @@ import android.content.Context
 import android.util.Log
 import dev.bunnyloader.BuildConfig
 import dev.bunnyloader.mods.ModRepository
-import dev.bunnyloader.mods.RemoteCatalog
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import dev.bunnyloader.store.RemoteCatalog
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -15,6 +13,8 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 object AotImages {
     private const val TAG = "BunnyLoader"

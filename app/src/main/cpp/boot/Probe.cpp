@@ -2,6 +2,7 @@
 #include "content/common/GameTexts.h"
 #include "content/common/ModNet.h"
 #include "boot/FramePacing.h"
+#include "boost/Boost.h"
 #include "boot/LibWatcher.h"
 #include "graphics/RenderHook.h"
 #include "boot/QuickStart.h"
@@ -127,6 +128,7 @@ void probeThread() {
             installCheats();
             installDevTools();
             installFramePacing();
+            boost::installBoost();
             graphics::installRenderHook();
             installModItemSave();
             installVisualItemClone();
