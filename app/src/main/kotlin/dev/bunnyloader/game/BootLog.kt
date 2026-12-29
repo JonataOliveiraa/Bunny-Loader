@@ -5,7 +5,9 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import dev.bunnyloader.TAG
+import dev.bunnyloader.BuildConfig
+import dev.bunnyloader.mods.ModRepository
+import dev.bunnyloader.util.TAG
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,7 +99,7 @@ object BootLog {
 
     private fun header(ctx: Context): String = buildString {
         append("=== Bunny Loader report ===\n")
-        append("Bunny Loader v").append(dev.bunnyloader.BuildConfig.VERSION_NAME)
+        append("Bunny Loader v").append(BuildConfig.VERSION_NAME)
         append(" · Terraria ").append(BundledRuntime.VERSION_NAME)
         append(" (").append(BundledRuntime.VERSION_CODE).append(")\n")
         append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
@@ -105,7 +107,7 @@ object BootLog {
         append(" · ").append(Build.SUPPORTED_ABIS.firstOrNull() ?: "?").append('\n')
         append("Generated: ").append(timestamp(System.currentTimeMillis())).append('\n')
         val mods = runCatching {
-            val repo = dev.bunnyloader.mods.ModRepository(ctx)
+            val repo = ModRepository(ctx)
             repo.list().filter { repo.isEnabled(it.uid) }.map { "${it.name} ${it.version} (${it.id})" }
         }.getOrNull()
         when {

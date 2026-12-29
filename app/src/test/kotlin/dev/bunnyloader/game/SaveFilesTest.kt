@@ -1,9 +1,9 @@
 package dev.bunnyloader.game
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class SaveFilesTest {
     @Test fun freeNameKeepsTheNameOrAddsTheFirstFreeSuffix() {

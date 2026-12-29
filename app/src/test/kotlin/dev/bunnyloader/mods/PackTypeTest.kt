@@ -1,5 +1,6 @@
 package dev.bunnyloader.mods
 
+import dev.bunnyloader.store.RemoteIndex
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
