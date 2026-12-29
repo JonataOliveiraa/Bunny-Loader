@@ -1,0 +1,17 @@
+{
+  "uid": "640744e0-8ec1-406d-a10d-19bd16a6ffc9",
+  "id": "CsNpcSave",
+  "name": "Test: town NPCs and the world save (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "A save keeps the mod town NPCs alive, writes the vanilla ones exactly as the game does, and both come back on load.",
+  "description": "Build with tests/build-cs.sh npc/save. Run twice: once (phase save), then again with KEEPSAVES=1 (phase load). Logs csnpcsave <case>: ok | FAIL and csnpcsave END pass=N fail=M.",
+  "updated": "2026-12-25",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

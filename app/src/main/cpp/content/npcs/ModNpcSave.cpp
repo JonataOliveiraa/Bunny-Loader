@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <string>
@@ -58,6 +59,7 @@ struct Refs {
     const MethodInfo* hasRoom = nullptr;
     const MethodInfo* kickOut = nullptr;
     const MethodInfo* setRoom = nullptr;
+    Il2CppClass* byteCls = nullptr;
 };
 Refs g_refs;
 
@@ -93,10 +95,11 @@ bool resolve() {
     r.hasRoom = findMethodBySignature(rooms, parseSignature("bool HasRoom(int npcID, out Point roomPosition)"));
     r.kickOut = findMethodBySignature(rooms, parseSignature("void KickOut(int npcType)"));
     r.setRoom = findMethodBySignature(rooms, parseSignature("void SetRoom(int npcID, int x, int y)"));
+    r.byteCls = findClass({"System", "Byte", {}});
     r.ok = r.activeWorld && r.path >= 0 && r.cloud >= 0 && r.npcs && r.shimmered && r.savesAndLoads &&
            r.townManager && r.active >= 0 && r.type >= 0 && r.townNPC >= 0 && r.position >= 0 &&
            r.homeless >= 0 && r.homeX >= 0 && r.homeY >= 0 && r.variation >= 0 && r.givenName >= 0 &&
-           r.setDefaults && r.setGivenName && r.hasRoom && r.kickOut && r.setRoom;
+           r.setDefaults && r.setGivenName && r.hasRoom && r.kickOut && r.setRoom && r.byteCls;
     return r.ok;
 }
 
@@ -224,16 +227,72 @@ std::string savedColumns(const Refs& r, Il2CppObject* n) {
     return std::string(buf) + "\t" + toUtf8(at<Il2CppString*>(n, r.givenName));
 }
 
+// takes the mod NPCs out of what SaveNPCs wrote; false: unknown layout
+bool withoutModNpcs(const std::string& in, std::string& out) {
+    size_t at = 0;
+    bool ok = true;
+    auto skip = [&](size_t size) {
+        ok = ok && size <= in.size() - at;
+        if (ok) at += size;
+        return ok;
+    };
+    auto number = [&] {
+        int32_t value = 0;
+        if (skip(sizeof(value))) std::memcpy(&value, in.data() + at - sizeof(value), sizeof(value));
+        return value;
+    };
+    auto byte = [&] { return skip(1) ? static_cast<uint8_t>(in[at - 1]) : uint8_t{0}; };
+
+    int32_t shimmered = 0;
+    out.assign(sizeof(shimmered), '\0');
+    for (int32_t left = number(); ok && left > 0; --left) {
+        if (isModNpc(number())) continue;
+        out.append(in, at - sizeof(int32_t), sizeof(int32_t));
+        ++shimmered;
+    }
+    std::memcpy(out.data(), &shimmered, sizeof(shimmered));
+
+    for (const bool town : {true, false}) {
+        for (size_t start = at; byte(); start = at) {
+            const int32_t type = number();
+            if (town) {
+                size_t name = 0;
+                uint8_t part = 0;
+                for (int shift = 0; shift < 35; shift += 7) {
+                    part = byte();
+                    name |= static_cast<size_t>(part & 0x7F) << shift;
+                    if (!(part & 0x80)) break;
+                }
+                skip(name + 17);               // position, homeless, home
+                skip((byte() & 1) ? 5 : 1);    // variation, homelessDespawn
+            } else {
+                skip(8);                       // position
+            }
+            if (ok && !isModNpc(type)) out.append(in, start, at - start);
+        }
+        out += '\0';
+    }
+    out.append(in, at, std::string::npos);
+    return ok;
+}
+
+// direct call: a game exception aborts the save, as in the game's own code
+template <typename R, typename... A>
+R callStream(Il2CppObject* stream, const char* name, A... args) {
+    auto& a = il2cpp::api();
+    const MethodInfo* m = a.class_get_method_from_name(a.object_get_class(stream), name, sizeof...(A));
+    return reinterpret_cast<R (*)(Il2CppObject*, A..., const MethodInfo*)>(il2cpp::methodPointer(m))(stream, args..., m);
+}
+
 std::vector<std::string> g_pending;
 
 using SaveNpcsFn = int32_t (*)(Il2CppObject*, const MethodInfo*);
 SaveNpcsFn g_origSaveNpcs = nullptr;
 
+// save thread: never hide a live mod NPC, w/o townNPC the game despawns it if far
 int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
     const Refs& r = g_refs;
     std::vector<std::string> lines;
-    std::vector<Il2CppObject*> hidden;
-    std::vector<int> hiddenSets, hiddenShimmer;
     Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
     Il2CppArray* sets = readStatic<Il2CppArray*>(r.savesAndLoads);
     Il2CppArray* shimmer = readStatic<Il2CppArray*>(r.shimmered);
@@ -261,32 +320,30 @@ int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
         const std::string key = keyOf(type);
         if (key.empty()) continue;
         lines.push_back("npc\t" + key + "\t" + savedColumns(r, n) + "\t" + managedData(n));
-        if (at<uint8_t>(n, r.townNPC)) {
-            at<uint8_t>(n, r.townNPC) = 0;
-            hidden.push_back(n);
-        }
-    }
-    for (int type = kVanillaNpcCount; sets && type < static_cast<int>(sets->length); ++type) {
-        auto* flags = static_cast<uint8_t*>(arrayData(sets));
-        if (isModNpc(type) && flags[type]) {
-            flags[type] = 0;
-            hiddenSets.push_back(type);
-        }
     }
     for (int type = kVanillaNpcCount; shimmer && type < static_cast<int>(shimmer->length); ++type) {
-        auto* flags = static_cast<uint8_t*>(arrayData(shimmer));
-        if (!flags[type]) continue;
-        flags[type] = 0;
-        hiddenShimmer.push_back(type);
+        if (!static_cast<uint8_t*>(arrayData(shimmer))[type]) continue;
         const std::string key = keyOf(type);
         if (!key.empty()) lines.push_back("shimmer\t" + key);
     }
 
-    const int32_t result = g_origSaveNpcs(writer, m);
-
-    for (Il2CppObject* n : hidden) at<uint8_t>(n, r.townNPC) = 1;
-    for (int type : hiddenSets) static_cast<uint8_t*>(arrayData(sets))[type] = 1;
-    for (int type : hiddenShimmer) static_cast<uint8_t*>(arrayData(shimmer))[type] = 1;
+    Il2CppObject* stream = callStream<Il2CppObject*>(writer, "get_BaseStream");
+    const int64_t start = callStream<int64_t>(stream, "get_Position");
+    int32_t result = g_origSaveNpcs(writer, m);
+    const int32_t size = static_cast<int32_t>(callStream<int64_t>(stream, "get_Position") - start);
+    Il2CppArray* bytes = il2cpp::api().array_new(r.byteCls, static_cast<uintptr_t>(size));
+    callStream<void>(stream, "set_Position", start);
+    callStream<int32_t>(stream, "Read", bytes, int32_t{0}, size);
+    const std::string written(static_cast<const char*>(arrayData(bytes)), static_cast<size_t>(size));
+    std::string kept;
+    if (!withoutModNpcs(written, kept)) {
+        BL_ERROR("mod town NPCs: unknown NPC section in the .wld (%d bytes); left as the game wrote it", size);
+    } else if (kept.size() < written.size()) {
+        std::memcpy(arrayData(bytes), kept.data(), kept.size());
+        callStream<void>(stream, "SetLength", start);
+        callStream<void>(stream, "Write", bytes, int32_t{0}, static_cast<int32_t>(kept.size()));
+        result = static_cast<int32_t>(start + static_cast<int64_t>(kept.size()));
+    }
     {
         std::lock_guard<std::mutex> l(g_mx);
         g_pending = std::move(lines);

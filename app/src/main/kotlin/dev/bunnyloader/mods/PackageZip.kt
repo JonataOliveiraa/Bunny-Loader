@@ -5,7 +5,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
-/** Extração com guardas contra zip slip e tamanhos/entradas sem limite; symlink vira arquivo comum. */
+/** Guards against zip slip and unlimited sizes or entries; a symlink becomes a plain file. */
 internal object PackageZip {
     const val MAX_COMPRESSED_BYTES = 512L shl 20
     const val MAX_EXTRACTED_BYTES = 2L shl 30
