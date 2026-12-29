@@ -13,6 +13,33 @@ public static unsafe class NativeEntry
     [UnmanagedCallersOnly]
     static byte* Build(byte* entry, byte* runtimeDir, byte* modReferences, int force) => Run(entry, runtimeDir, modReferences, force);
 
+    // compile, free: bl::graphics::fxCompile and fxCompileFree
+    [UnmanagedCallersOnly]
+    static byte* BuildEffects(byte* folder, void* compile, void* free, int strict)
+    {
+        FxBuild.UseNative(compile, free);
+        return RunEffects(folder, null, strict);
+    }
+
+    // library: libvkd3d-shader.so; BL Editor calls this one
+    [UnmanagedCallersOnly]
+    static byte* BuildEffects(byte* folder, byte* library, int strict) => RunEffects(folder, library, strict);
+
+    static byte* RunEffects(byte* folder, byte* library, int strict)
+    {
+        string report;
+        try
+        {
+            if (library != null) FxBuild.UseLibrary(Marshal.PtrToStringUTF8((IntPtr)library)!);
+            report = FxBuild.BuildAll(Marshal.PtrToStringUTF8((IntPtr)folder)!, strict != 0).ToReport();
+        }
+        catch (Exception e)
+        {
+            report = "status failed\nerror " + BuildResult.OneLine(e.GetType().Name + ": " + e.Message) + "\n";
+        }
+        return (byte*)Marshal.StringToCoTaskMemUTF8(report);
+    }
+
     static byte* Run(byte* entry, byte* runtimeDir, byte* modReferences, int force)
     {
         var text = new StringBuilder();

@@ -1,0 +1,14 @@
+{
+  "uid": "9c969599-11e1-4a96-85a0-197ab3861c71",
+  "id": "CsFxSource",
+  "name": "Test: .fx in a mod with sources (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "A mod with .cs and .fx: both are compiled before the game opens.",
+  "description": "Logs csfxsource <case>: ok | FAIL and csfxsource END pass=N fail=M on load. Break Effects/Shared/Wave.fxh to see the error on the launcher, with the include's path in the mod.",
+  "updated": "2026-12-23",
+  "blVersion": 3,
+  "gameVersion": [301720, 301720],
+  "dependencies": []
+}

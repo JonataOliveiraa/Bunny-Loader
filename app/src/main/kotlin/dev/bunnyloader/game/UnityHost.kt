@@ -7,9 +7,9 @@ import android.content.res.Configuration
 import android.util.Log
 import android.view.InputEvent
 import android.view.View
-import dev.bunnyloader.TAG
-import dev.bunnyloader.describe
-import dev.bunnyloader.rootCause
+import dev.bunnyloader.util.TAG
+import dev.bunnyloader.util.describe
+import dev.bunnyloader.util.rootCause
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 

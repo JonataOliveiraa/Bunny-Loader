@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,26 +37,17 @@ import dev.bunnyloader.GameActivity
 import dev.bunnyloader.RestartActivity
 import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.DotnetRuntime
+import dev.bunnyloader.localization.UiLocalization
+import dev.bunnyloader.localization.tr
 import dev.bunnyloader.mods.ModRepository
-import dev.bunnyloader.mods.SourceBuild
-import dev.bunnyloader.ui.Bl
-import dev.bunnyloader.ui.PixelButton
-import dev.bunnyloader.ui.PixelDialog
-import dev.bunnyloader.ui.PixelText
-import dev.bunnyloader.ui.Ts
-import dev.bunnyloader.ui.UiLocalization
-import dev.bunnyloader.ui.tr
+import dev.bunnyloader.sources.EffectBuild
+import dev.bunnyloader.sources.SourceBuild
+import dev.bunnyloader.ui.pixel.PixelButton
+import dev.bunnyloader.ui.pixel.PixelDialog
+import dev.bunnyloader.ui.pixel.PixelText
+import dev.bunnyloader.ui.theme.Bl
+import dev.bunnyloader.ui.theme.Ts
 import java.io.File
-
-object CompilerNative {
-    init {
-        System.loadLibrary("blcompile")
-    }
-
-    external fun start(dotnetDir: String, libDir: String): String
-
-    external fun build(entry: String, runtimeDir: String, references: String): ByteArray
-}
 
 class CompileActivity : ComponentActivity() {
 
@@ -68,9 +60,10 @@ class CompileActivity : ComponentActivity() {
         UiLocalization.initialize(this)
         setContent { Screen() }
         val builds = intent.getStringArrayListExtra(EXTRA_BUILDS).orEmpty().map(SourceBuild::decode)
+        val effects = intent.getStringArrayListExtra(EXTRA_EFFECTS).orEmpty().map(EffectBuild::decode)
         val marker = crashMarker(this)
         marker.writeText((attempts(marker) + 1).toString())
-        Thread(null, { compile(builds) }, "compile", STACK_BYTES).start()
+        Thread(null, { compile(builds, effects) }, "compile", STACK_BYTES).start()
     }
 
     override fun onDestroy() {
@@ -81,8 +74,8 @@ class CompileActivity : ComponentActivity() {
         }
     }
 
-    private fun compile(builds: List<SourceBuild>) {
-        val failures = mutableListOf<String>()
+    private fun compile(builds: List<SourceBuild>, effects: List<EffectBuild>) {
+        val failures = linkedMapOf<String, List<String>>()
         val dotnetDir = runCatching { DotnetRuntime.prepare(this) }.getOrDefault("")
         val startError = if (dotnetDir.isEmpty()) "no .NET runtime in this build"
         else CompilerNative.start(dotnetDir, BundledRuntime.libDir(this).absolutePath)
@@ -91,24 +84,29 @@ class CompileActivity : ComponentActivity() {
         } else {
             for (build in builds) {
                 handler.post { current = build.name }
-                val report = String(
-                    CompilerNative.build(build.entry, dotnetDir, build.references.joinToString("\n")),
-                    Charsets.UTF_8,
-                ).lines()
-                report.filter { it.startsWith("status ") || it.startsWith("reason ") || it.startsWith("stats ") }
-                    .let { Log.i(TAG, "compile: ${build.name}: ${it.joinToString("; ")}") }
-                report.filter { it.startsWith("warning ") }
-                    .forEach { Log.w(TAG, "compile: ${build.name}: ${it.removePrefix("warning ")}") }
-                if (report.firstOrNull() == "status failed") {
-                    val messages = report.filter { it.startsWith("error ") }.map { it.removePrefix("error ") }
-                    messages.forEach { Log.e(TAG, "compile: ${build.name}: $it") }
-                    failures += "${build.name}:"
-                    failures += messages
-                }
+                failures.merge(build.name, errorsIn(build.name,
+                    CompilerNative.build(build.entry, dotnetDir, build.references.joinToString("\n")))) { a, b -> a + b }
+            }
+            for (build in effects) {
+                handler.post { current = build.name }
+                failures.merge(build.name, errorsIn("${build.name} effects",
+                    CompilerNative.effects(build.folder, build.strict))) { a, b -> a + b }
             }
         }
         crashMarker(this).delete()
-        handler.post { finishWith(failures) }
+        val messages = failures.filterValues { it.isNotEmpty() }.flatMap { (name, errors) -> listOf("$name:") + errors }
+        handler.post { finishWith(messages) }
+    }
+
+    private fun errorsIn(name: String, bytes: ByteArray): List<String> {
+        val report = String(bytes, Charsets.UTF_8).lines()
+        report.filter { it.startsWith("status ") || it.startsWith("reason ") || it.startsWith("stats ") }
+            .let { Log.i(TAG, "compile: $name: ${it.joinToString("; ")}") }
+        report.filter { it.startsWith("warning ") }
+            .forEach { Log.w(TAG, "compile: $name: ${it.removePrefix("warning ")}") }
+        if (report.firstOrNull() != "status failed") return emptyList()
+        return report.filter { it.startsWith("error ") }.map { it.removePrefix("error ") }
+            .onEach { Log.e(TAG, "compile: $name: $it") }
     }
 
     private fun finishWith(failures: List<String>) {
@@ -128,7 +126,7 @@ class CompileActivity : ComponentActivity() {
         finish()
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun Screen() {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,6 +151,7 @@ class CompileActivity : ComponentActivity() {
         private const val TAG = "BunnyLoader"
         private const val STACK_BYTES = 64L * 1024 * 1024
         private const val EXTRA_BUILDS = "builds"
+        private const val EXTRA_EFFECTS = "effects"
         const val EXTRA_RETURN_RESULT = "returnResult"
         const val EXTRA_ERRORS = "errors"
         const val RESULT_FAILED = RESULT_FIRST_USER
@@ -180,7 +179,7 @@ class CompileActivity : ComponentActivity() {
             return exit.reason in CRASH_REASONS
         }
 
-        private fun pending(context: Context): List<SourceBuild>? {
+        private fun pending(context: Context): Pair<List<SourceBuild>, List<EffectBuild>>? {
             val marker = crashMarker(context)
             if (marker.exists()) {
                 if (compilerCrashed(context, marker)) {
@@ -190,14 +189,18 @@ class CompileActivity : ComponentActivity() {
                 }
                 Log.w(TAG, "compile: the last compile was interrupted; compiling again")
             }
-            val builds = ModRepository(context).enabledSourceBuilds().takeIf { list -> list.any { !it.looksCurrent() } }
-            if (builds == null) marker.delete()
-            return builds
+            val mods = ModRepository(context)
+            val builds = mods.enabledSourceBuilds()
+            val effects = mods.enabledEffectBuilds().filter { !it.looksCurrent() }
+            if (effects.isNotEmpty() || builds.any { !it.looksCurrent() }) return builds to effects
+            marker.delete()
+            return null
         }
 
-        fun compileIntent(context: Context): Intent? = pending(context)?.let { builds ->
+        fun compileIntent(context: Context): Intent? = pending(context)?.let { (builds, effects) ->
             Intent(context, CompileActivity::class.java)
                 .putStringArrayListExtra(EXTRA_BUILDS, ArrayList(builds.map { it.encode() }))
+                .putStringArrayListExtra(EXTRA_EFFECTS, ArrayList(effects.map { it.encode() }))
         }
 
         fun gameIntent(context: Context): Intent =

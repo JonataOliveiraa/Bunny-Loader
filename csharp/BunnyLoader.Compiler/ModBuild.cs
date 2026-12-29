@@ -29,6 +29,8 @@ public static class ModBuild
 
     public static List<string> Libraries(string projectDir) => Files(projectDir, "*.dll");
 
+    public static List<string> Effects(string projectDir) => Files(projectDir, "*.fx");
+
     static List<string> Files(string projectDir, string pattern)
     {
         var root = Path.GetFullPath(projectDir);

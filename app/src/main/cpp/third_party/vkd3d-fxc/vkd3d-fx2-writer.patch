@@ -1,0 +1,397 @@
+--- a/libs/vkd3d-shader/fx.c
++++ b/libs/vkd3d-shader/fx.c
+@@ -280,6 +280,13 @@
+     struct vkd3d_bytecode_buffer unstructured;
+     struct vkd3d_bytecode_buffer structured;
+     struct vkd3d_bytecode_buffer objects;
++    /* fx_2_0 only: shaders assigned to technique pass states are stored in a
++     * separate table, together with the location of the state they belong to. */
++    struct vkd3d_bytecode_buffer large_objects;
++    uint32_t large_object_count;
++    uint32_t current_pass_index;
++    uint32_t current_state_index;
++    uint32_t current_element;
+ 
+     struct rb_tree strings;
+     struct list types;
+@@ -1108,6 +1115,7 @@
+     count_offset = put_u32(buffer, 0);
+ 
+     write_fx_2_annotations(var, annotation_count_offset, fx);
++    fx->current_state_index = 0;
+     count = write_state_block(var, 0, fx);
+     set_u32(buffer, count_offset, count);
+ 
+@@ -1825,6 +1833,7 @@
+ 
+     LIST_FOR_EACH_ENTRY(pass, &var->scope->vars, struct hlsl_ir_var, scope_entry)
+     {
++        fx->current_pass_index = count;
+         write_pass(pass, fx);
+         ++count;
+     }
+@@ -1904,6 +1913,33 @@
+     return offset;
+ }
+ 
++/* Every shader compiled for an effect starts from the same set of global
++ * variables, so whatever was computed for the previous shader (register
++ * allocation, usage information) must not leak into the next one. Otherwise,
++ * for example, two samplers reserving the same register, each used by a
++ * different shader, are reported as conflicting. */
++static void reset_global_var_compile_state(struct hlsl_ctx *ctx)
++{
++    struct hlsl_ir_var *var;
++    unsigned int k;
++
++    LIST_FOR_EACH_ENTRY(var, &ctx->globals->vars, struct hlsl_ir_var, scope_entry)
++    {
++        var->first_write = 0;
++        var->last_read = 0;
++        var->is_read = false;
++        var->indexable = false;
++        memset(var->regs, 0, sizeof(var->regs));
++        memset(var->bind_count, 0, sizeof(var->bind_count));
++
++        for (k = 0; k <= HLSL_REGSET_LAST_OBJECT; ++k)
++        {
++            if (var->objects_usage[k])
++                memset(var->objects_usage[k], 0, var->data_type->reg_size[k] * sizeof(*var->objects_usage[k]));
++        }
++    }
++}
++
+ static bool compile_shader(const struct hlsl_ir_compile *compile, struct fx_write_context *fx,
+         struct vkd3d_shader_code *code)
+ {
+@@ -1941,6 +1977,9 @@
+         return false;
+     }
+ 
++    if (ctx->profile->major_version == 2)
++        reset_global_var_compile_state(ctx);
++
+     profile = ctx->profile;
+     ctx->profile = compile->profile;
+     ret = hlsl_emit_vsir(ctx, &compile_info, compile->decl, &compile->initializers, &program, &reflection);
+@@ -1960,6 +1999,85 @@
+     return ret >= 0;
+ }
+ 
++static void resolve_fx_2_state_block_values(struct hlsl_ir_var *var, struct hlsl_state_block_entry *entry,
++        struct fx_write_context *fx);
++static bool state_block_contains_state(const struct hlsl_state_block_entry *entry, unsigned int start_index,
++        struct hlsl_state_block *block);
++static void fx_2_write_state_value(const struct hlsl_ir_var *var, struct hlsl_state_block_entry *entry,
++        struct fx_write_context *fx, uint32_t *type_offset, uint32_t *value_offset);
++
++/* Sampler initializers are stored as a list of state assignments for each
++ * array element: a count, followed by that many { id, index, type, value }
++ * entries. The lists of all the elements are contiguous, while the data the
++ * entries point to (types, values) is written after them. */
++static uint32_t write_fx_2_sampler_initializer(const struct hlsl_ir_var *var, struct fx_write_context *fx)
++{
++    unsigned int i, j, k, elements_count = hlsl_get_multiarray_size(var->data_type);
++    struct vkd3d_bytecode_buffer *buffer = &fx->unstructured;
++    uint32_t *counts = NULL, *headers = NULL, offset;
++    struct hlsl_state_block *block;
++
++    if (!(counts = calloc(elements_count, sizeof(*counts)))
++            || !(headers = calloc(elements_count, sizeof(*headers))))
++    {
++        free(counts);
++        free(headers);
++        set_status(fx, VKD3D_ERROR_OUT_OF_MEMORY);
++        return 0;
++    }
++
++    offset = buffer->size;
++
++    for (i = 0; i < elements_count; ++i)
++    {
++        block = (var->state_blocks && i < var->state_block_count) ? var->state_blocks[i] : NULL;
++
++        for (j = 0; block && j < block->count; ++j)
++        {
++            /* Skip if property is reassigned later. This will use the last assignment. */
++            if (!state_block_contains_state(block->entries[j], j + 1, block))
++                ++counts[i];
++        }
++
++        put_u32(buffer, counts[i]);
++        headers[i] = buffer->size;
++        for (j = 0; j < counts[i] * 4; ++j)
++            put_u32(buffer, 0);
++    }
++
++    for (i = 0; i < elements_count; ++i)
++    {
++        block = (var->state_blocks && i < var->state_block_count) ? var->state_blocks[i] : NULL;
++
++        fx->current_element = i;
++        fx->current_state_index = 0;
++        for (j = 0, k = 0; block && j < block->count; ++j)
++        {
++            struct hlsl_state_block_entry *entry = block->entries[j];
++            uint32_t type_offset, value_offset, entry_offset;
++
++            if (state_block_contains_state(entry, j + 1, block))
++                continue;
++
++            resolve_fx_2_state_block_values((struct hlsl_ir_var *)var, entry, fx);
++            fx_2_write_state_value(var, entry, fx, &type_offset, &value_offset);
++
++            entry_offset = headers[i] + k * 4 * sizeof(uint32_t);
++            set_u32(buffer, entry_offset, entry->name_id);
++            set_u32(buffer, entry_offset + 4, entry->lhs_index);
++            set_u32(buffer, entry_offset + 8, type_offset);
++            set_u32(buffer, entry_offset + 12, value_offset);
++            ++k;
++        }
++    }
++    fx->current_element = 0;
++
++    free(counts);
++    free(headers);
++
++    return offset;
++}
++
+ static uint32_t write_fx_2_object_initializer(const struct hlsl_ir_var *var, struct fx_write_context *fx)
+ {
+     const struct hlsl_type *type = hlsl_get_multiarray_element_type(var->data_type);
+@@ -1974,7 +2092,8 @@
+     {
+         if (type->class == HLSL_CLASS_SAMPLER)
+         {
+-            hlsl_fixme(ctx, &var->loc, "Writing fx_2_0 sampler objects initializers is not implemented.");
++            /* Samplers are written all at once below. */
++            break;
+         }
+         else
+         {
+@@ -2024,6 +2143,9 @@
+         }
+     }
+ 
++    if (type->class == HLSL_CLASS_SAMPLER)
++        offset = write_fx_2_sampler_initializer(var, fx);
++
+     return offset;
+ }
+ 
+@@ -2191,20 +2313,82 @@
+     return offset;
+ }
+ 
+-static void write_fx_2_state_assignment(const struct hlsl_ir_var *var,
+-        struct hlsl_state_block_entry *entry, struct fx_write_context *fx)
++static uint32_t write_fx_2_shader_state_type(enum vkd3d_shader_type shader_type, struct fx_write_context *fx)
++{
++    struct vkd3d_bytecode_buffer *buffer = &fx->unstructured;
++    uint32_t offset;
++
++    offset = put_u32(buffer, shader_type == VKD3D_SHADER_TYPE_VERTEX ? D3DXPT_VERTEXSHADER : D3DXPT_PIXELSHADER);
++    put_u32(buffer, D3DXPC_OBJECT);
++    put_u32(buffer, 0); /* Name */
++    put_u32(buffer, 0); /* Semantic */
++    put_u32(buffer, 0); /* Element count */
++
++    return offset;
++}
++
++/* Compiles the shader assigned to a state, and returns the offset of its object id.
++ * The compiled code itself goes to the table of "large" objects, together with
++ * the location of the state it is assigned to. */
++static uint32_t write_fx_2_shader_state_value(const struct hlsl_ir_var *var,
++        const struct hlsl_ir_compile *compile, struct fx_write_context *fx)
++{
++    struct vkd3d_bytecode_buffer *large = &fx->large_objects;
++    struct hlsl_ctx *ctx = fx->ctx;
++    struct vkd3d_shader_code code;
++    static const uint32_t pad;
++    uint32_t id, offset;
++
++    if (compile->profile->major_version > 3
++            || (compile->profile->type != VKD3D_SHADER_TYPE_VERTEX && compile->profile->type != VKD3D_SHADER_TYPE_PIXEL))
++    {
++        hlsl_error(ctx, &var->loc, VKD3D_SHADER_ERROR_HLSL_INVALID_PROFILE,
++                "Only vertex and pixel shaders of shader model 1-3 can be compiled in fx_2_0 effects.");
++        return 0;
++    }
++
++    memset(&code, 0, sizeof(code));
++    if (!compile_shader(compile, fx, &code))
++    {
++        set_status(fx, VKD3D_ERROR_INVALID_SHADER);
++        return 0;
++    }
++
++    id = fx->object_variable_count++;
++    offset = put_u32(&fx->unstructured, id);
++
++    if (var->data_type->class == HLSL_CLASS_PASS)
++    {
++        put_u32(large, fx->technique_count);
++        put_u32(large, fx->current_pass_index);
++    }
++    else
++    {
++        put_u32(large, ~0u);
++        put_u32(large, fx->parameter_count);
++    }
++    put_u32(large, fx->current_element);
++    put_u32(large, fx->current_state_index);
++    put_u32(large, FX_2_ASSIGNMENT_CODE_BLOB);
++    put_u32(large, code.size);
++    bytecode_put_bytes(large, code.code, code.size);
++    if (code.size % 4)
++        bytecode_put_bytes_unaligned(large, &pad, 4 - (code.size % 4));
++    ++fx->large_object_count;
++
++    vkd3d_shader_free_shader_code(&code);
++
++    return offset;
++}
++
++static void fx_2_write_state_value(const struct hlsl_ir_var *var, struct hlsl_state_block_entry *entry,
++        struct fx_write_context *fx, uint32_t *type_offset, uint32_t *value_offset)
+ {
+     struct vkd3d_bytecode_buffer *unstructured = &fx->unstructured;
+-    struct vkd3d_bytecode_buffer *buffer = &fx->structured;
+-    uint32_t value = 0, type = 0, rhs_offset, type_offset;
+     struct hlsl_ir_node *value_node = entry->args->node;
+     struct hlsl_ctx *ctx = fx->ctx;
+     struct hlsl_ir_constant *c;
+-
+-    put_u32(buffer, entry->name_id);
+-    put_u32(buffer, entry->lhs_index);
+-    type_offset = put_u32(buffer, 0);
+-    rhs_offset = put_u32(buffer, 0);
++    uint32_t value = 0, type = 0;
+ 
+     switch (value_node->type)
+     {
+@@ -2220,10 +2404,37 @@
+             }
+             break;
+         }
++        case HLSL_IR_COMPILE:
++        {
++            const struct hlsl_ir_compile *compile = hlsl_ir_compile(value_node);
++
++            type = write_fx_2_shader_state_type(compile->profile->type, fx);
++            value = write_fx_2_shader_state_value(var, compile, fx);
++            break;
++        }
+         default:
+             hlsl_fixme(ctx, &var->loc, "Unsupported assignment type for state %s.", entry->name);
+     }
+ 
++    ++fx->current_state_index;
++
++    *type_offset = type;
++    *value_offset = value;
++}
++
++static void write_fx_2_state_assignment(const struct hlsl_ir_var *var,
++        struct hlsl_state_block_entry *entry, struct fx_write_context *fx)
++{
++    struct vkd3d_bytecode_buffer *buffer = &fx->structured;
++    uint32_t value, type, rhs_offset, type_offset;
++
++    put_u32(buffer, entry->name_id);
++    put_u32(buffer, entry->lhs_index);
++    type_offset = put_u32(buffer, 0);
++    rhs_offset = put_u32(buffer, 0);
++
++    fx_2_write_state_value(var, entry, fx, &type, &value);
++
+     set_u32(buffer, type_offset, type);
+     set_u32(buffer, rhs_offset, value);
+ }
+@@ -2265,11 +2476,13 @@
+ 
+     write_fx_2_parameters(&fx);
+     write_techniques(ctx->globals, &fx);
+-    put_u32(structured, fx.object_variable_count - 1);
+-    put_u32(structured, 0); /* Resource count */
++    /* Number of objects with their data stored inline, then number of objects
++     * stored with the location of the state they are assigned to. */
++    put_u32(structured, fx.object_variable_count - 1 - fx.large_object_count);
++    put_u32(structured, fx.large_object_count);
+ 
+     bytecode_put_bytes(structured, fx.objects.data, fx.objects.size);
+-    /* TODO: resources */
++    bytecode_put_bytes(structured, fx.large_objects.data, fx.large_objects.size);
+ 
+     set_u32(structured, parameter_count, fx.parameter_count);
+     set_u32(structured, object_count, fx.object_variable_count);
+@@ -2285,6 +2498,8 @@
+     vkd3d_free(fx.unstructured.data);
+     vkd3d_free(fx.structured.data);
+     vkd3d_free(fx.objects.data);
++    set_status(&fx, fx.large_objects.status);
++    vkd3d_free(fx.large_objects.data);
+ 
+     if (!fx.technique_count)
+         hlsl_error(ctx, &ctx->location, VKD3D_SHADER_ERROR_HLSL_MISSING_TECHNIQUE, "No techniques found.");
+--- a/libs/vkd3d-shader/hlsl_codegen.c
++++ b/libs/vkd3d-shader/hlsl_codegen.c
+@@ -1346,6 +1346,28 @@
+ 
+     if (!hlsl_clone_block(ctx, &block, &decl->body))
+         return false;
++
++    /* In shader models 1-3, the return value of a function with early returns
++     * may be read (as an input of a select) on paths which did not write it.
++     * Initialize it, so the generated bytecode never reads an uninitialized
++     * register, which strict shader validators reject. If every path writes
++     * the value anyway, dead code elimination removes this. */
++    if (ctx->profile->major_version < 4 && decl->return_var
++            && decl->return_var->data_type->class <= HLSL_CLASS_VECTOR)
++    {
++        struct hlsl_constant_value zero = {0};
++        struct hlsl_block init_block;
++        struct hlsl_ir_node *zero_node;
++
++        hlsl_block_init(&init_block);
++        if ((zero_node = hlsl_new_constant(ctx, decl->return_var->data_type, &zero, &call->node.loc)))
++        {
++            hlsl_block_add_instr(&init_block, zero_node);
++            hlsl_block_add_simple_store(ctx, &init_block, decl->return_var, zero_node);
++            list_move_head(&block.instrs, &init_block.instrs);
++        }
++    }
++
+     list_move_before(&call->node.entry, &block.instrs);
+ 
+     list_remove(&call->node.entry);
+--- a/libs/vkd3d-shader/vkd3d_shader_main.c
++++ b/libs/vkd3d-shader/vkd3d_shader_main.c
+@@ -1753,6 +1753,7 @@
+ int vkd3d_shader_compile(const struct vkd3d_shader_compile_info *compile_info,
+         struct vkd3d_shader_code *out, char **messages)
+ {
++    struct vkd3d_shader_compile_info source_without_bom;
+     struct vkd3d_shader_message_context message_context;
+     struct shader_dump_data dump_data;
+     int ret;
+@@ -1765,6 +1766,17 @@
+     if ((ret = vkd3d_shader_validate_compile_info(compile_info, true)) < 0)
+         return ret;
+ 
++    /* Like the native compiler, accept HLSL source files starting with a
++     * UTF-8 byte order mark. */
++    if (compile_info->source_type == VKD3D_SHADER_SOURCE_HLSL && compile_info->source.size >= 3
++            && !memcmp(compile_info->source.code, "\xef\xbb\xbf", 3))
++    {
++        source_without_bom = *compile_info;
++        source_without_bom.source.code = (const char *)compile_info->source.code + 3;
++        source_without_bom.source.size -= 3;
++        compile_info = &source_without_bom;
++    }
++
+     init_scan_signature_info(compile_info);
+ 
+     vkd3d_shader_message_context_init(&message_context, compile_info->log_level);
