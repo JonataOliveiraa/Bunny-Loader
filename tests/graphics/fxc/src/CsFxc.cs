@@ -26,6 +26,20 @@ namespace CsFxc
         }
     }
 
+    public sealed class FxcFromSource : FxcScreenEffect
+    {
+        public override void SetDefaults()
+        {
+            Effect = CsFxcMod.FromSource;
+            PassName = "Shockwave";
+            Duration = 600;
+            Color = new Color(255, 210, 150);
+            SecondaryColor = new Vector3(0.2f, 0.9f, 1f);
+            ShaderOpacity = 0.7f;
+            Intensity = 1.5f;
+        }
+    }
+
     public sealed class FxcStripes : FxcScreenEffect
     {
         public override void SetDefaults()
@@ -65,6 +79,17 @@ namespace CsFxc
         public override void SetParameters(FxcEffect effect) => effect.SetValue("uCount", Count).SetValue("uFlip", Flip).SetValue("uColor", new Vector3(0, 0, 0.3f));
     }
 
+    public sealed class FxcLoopsFromSource : FxcScreenEffect
+    {
+        public override void SetDefaults()
+        {
+            Effect = CsFxcMod.Loops;
+            PassName = "Loops";
+        }
+
+        public override void SetParameters(FxcEffect effect) => effect.SetValue("uCount", 3).SetValue("uFlip", true).SetValue("uColor", new Vector3(0, 0, 0.3f));
+    }
+
     public sealed class FxcModel3Position : FxcScreenEffect
     {
         public override void SetDefaults()
@@ -76,15 +101,18 @@ namespace CsFxc
 
     public sealed class CsFxcMod : Mod
     {
-        const int End = 2000;
+        const int End = 3200;
         static int frame, pass, fail;
         static FxcShockwave? shockwave;
+        static FxcFromSource? fromSource;
+        static FxcLoopsFromSource? loopsSource;
         static FxcStripes? stripes;
         static FxcExampleDye? dye;
         static FxcModel3Loops? loops;
         static FxcModel3Position? position;
 
-        internal static FxcEffect? Shockwave, ExampleDye, Model3;
+        internal static FxcEffect? Shockwave, ExampleDye, Model3, FromSource, Loops;
+        internal static bool BuiltBefore;
 
         static ILog Log => ModContent.GetInstance<CsFxcMod>().Logger;
 
@@ -93,6 +121,9 @@ namespace CsFxc
             Shockwave = FxcEffect.Load(this, "Effects/BLShockwave");
             ExampleDye = FxcEffect.Load(this, "Effects/ExampleEffect");
             Model3 = FxcEffect.Load(this, "Effects/BLModel3");
+            FromSource = FxcEffect.Load(this, "Effects/BLFromSource");
+            BuiltBefore = FileExists("bin/fx/Effects/BLLoops.fxc.build");
+            Loops = FxcEffect.Load(this, "Effects/BLLoops");
             On_Player.Update += Update;
         }
 
@@ -115,8 +146,104 @@ namespace CsFxc
             if (frame == End) Log.Info($"csfxc END pass={pass} fail={fail}");
         }
 
+        static string SourceError(Func<FxcEffect> load)
+        {
+            try { load(); }
+            catch (InvalidDataException e) { return e.Message; }
+            return "";
+        }
+
+        static void CheckIncludes()
+        {
+            Mod mod = ModContent.GetInstance<CsFxcMod>();
+            FxcEffect fx = Loops!;
+            const string Body = "float4 P() : COLOR0 { return 1; }\ntechnique T { pass P0 { PixelShader = compile ps_2_0 P(); } }";
+            Report("a .fx with an #include compiles", string.Join(",", fx.Passes) == string.Join(",", Model3!.Passes), string.Join(",", fx.Passes));
+
+            string folder = Path.GetDirectoryName(fx.Path!)!, header = Path.Combine(folder, "Shared", "BLLoops.fxh");
+            byte[] original = File.ReadAllBytes(header);
+            Report("the .fx was compiled before the game", CsFxcMod.BuiltBefore, "");
+            int version = fx.Version;
+            try
+            {
+                System.Threading.Thread.Sleep(1100);
+                File.WriteAllText(header, "nope");
+                ScreenEffects.Reload();
+                Report("a broken include keeps the last good one", fx.Version == version, $"version {version} -> {fx.Version}");
+            }
+            finally
+            {
+                System.Threading.Thread.Sleep(1100);
+                File.WriteAllBytes(header, original);
+            }
+            ScreenEffects.Reload();
+            Report("a changed include reloads its .fx", fx.Version == version + 1, $"version {version} -> {fx.Version}");
+
+            string temporary = Path.Combine(folder, "BLTemporary.fx");
+            string Include(string name)
+            {
+                File.WriteAllText(temporary, $"#include \"{name}\"\n{Body}");
+                return SourceError(() => FxcEffect.Load(mod, "Effects/BLTemporary"));
+            }
+            try
+            {
+                string outside = Include("../../secret.fxh"), absolute = Include("/proc/self/status"), missing = Include("Nope.fxh"), itself = Include("BLTemporary.fx");
+                Report("an include outside the mod is refused", outside.Contains("outside the mod") && absolute.Contains("outside the mod"), absolute);
+                Report("a missing include is named", missing.Contains("Effects/Nope.fxh"), missing);
+                Report("a file that includes itself is refused", itself.Contains("too many includes"), itself.Split('\n')[1]);
+            }
+            finally { File.Delete(temporary); }
+            string loose = SourceError(() => FxcEffect.FromSource($"#include \"Shared/BLLoops.fxh\"\n{Body}"));
+            Report("FromSource cannot include", loose.Contains("of a mod"), loose);
+
+            FxcEffect clip = FxcEffect.FromSource("sampler s; int n;\nfloat4 P(float2 uv : TEXCOORD0) : COLOR0\n{\n    float a = 0;\n    for (int i = 0; i < n; i++) { if (i == 1) continue; a += uv.x; }\n    if (a > 0.5) clip(-1);\n    return tex2D(s, uv);\n}\ntechnique T { pass P0 { AlphaBlendEnable = TRUE; PixelShader = compile ps_3_0 P(); } }");
+            string glsl = clip.Source("P0");
+            Report("continue, clip(-1) and pass states compile", glsl.Contains("discard") && glsl.Contains("break"), $"{glsl.Length} chars");
+        }
+
+        static void CheckSource()
+        {
+            Mod mod = ModContent.GetInstance<CsFxcMod>();
+            FxcEffect fx = FromSource!, reference = Shockwave!;
+            Report("a .fx lists the passes of its .fxc", string.Join(",", fx.Passes) == string.Join(",", reference.Passes), string.Join(",", fx.Passes));
+            Report("a .fx lists the parameters of its .fxc", string.Join(",", fx.Parameters.Select(p => p.Name)) == string.Join(",", reference.Parameters.Select(p => p.Name)), $"{fx.Parameters.Count}");
+            Report("the extension is optional", ReferenceEquals(FxcEffect.Load(mod, "Effects/BLFromSource.fx"), fx), fx.Path ?? "");
+            Report("the .fxc wins when asked by name", FxcEffect.Load(mod, "Effects/BLShockwave").Path!.EndsWith(".fxc"), "");
+            Report("Assets finds a .fx", mod.Assets.HasAsset<Effect>("Effects/BLFromSource") && !mod.Assets.HasAsset<Effect>("Effects/Missing"), "");
+            Report("Request loads a .fx", mod.Assets.Request<Effect>("Effects/BLFromSource", ReLogic.Content.AssetRequestMode.ImmediateLoad).Value.Techniques.Count >= 1, "");
+
+            string error = "";
+            try { FxcEffect.FromSource("float4 P() : COLOR0\n{\n    return nope;\n}\ntechnique T { pass P0 { PixelShader = compile ps_2_0 P(); } }", "bad.fx"); }
+            catch (InvalidDataException e) { error = e.Message; }
+            Report("a bad .fx names its line", error.Contains("bad.fx:3:") && error.Contains("nope"), error);
+
+            FxcEffect zero = FxcEffect.FromSource("float4 a; float b = 1.5;\nfloat4 P() : COLOR0 { return a * b; }\ntechnique T { pass P0 { PixelShader = compile ps_2_0 P(); } }");
+            float[] v = zero.Commit("P0").Values;
+            Report("defaults come from the source, zero without one", v.Count(x => x == 0) == v.Length - 1 && v.Contains(1.5f), string.Join(" ", v));
+
+            byte[] original = File.ReadAllBytes(fx.Path!);
+            int version = fx.Version;
+            try
+            {
+                System.Threading.Thread.Sleep(1100);
+                File.WriteAllText(fx.Path!, "technique {");
+                ScreenEffects.Reload();
+                Report("a broken .fx keeps the last good one", fx.Version == version && fx.Passes.Count == 2, $"version {version} -> {fx.Version}");
+            }
+            finally
+            {
+                System.Threading.Thread.Sleep(1100);
+                File.WriteAllBytes(fx.Path!, original);
+            }
+            ScreenEffects.Reload();
+            Report("a fixed .fx reloads", fx.Version == version + 1 && fx.Passes.Count == 2, $"version {version} -> {fx.Version}");
+        }
+
         static void Step(Player player)
         {
+            if (frame > 1920 && frame < 2380) fromSource!.Age = 220;
+            if (frame > 2400 && frame < 2860) shockwave!.Age = 220;
+
             switch (frame)
             {
                 case 30:
@@ -275,6 +402,39 @@ namespace CsFxc
                 case 1900:
                     Report("the VPOS shader compiled", position!.Shader?.Status == ScreenGraphics.ShaderStatus.Ready, $"{position.Shader?.Status} {position.Shader?.Error}");
                     position.Kill();
+                    break;
+                case 1910:
+                    CheckSource();
+                    break;
+                case 1920:
+                    fromSource = ScreenEffects.Spawn<FxcFromSource>(player);
+                    break;
+                case 2020:
+                    Log.Info($"csfxc SHOT from_source progress={fromSource!.Progress:0.00}");
+                    break;
+                case 2380:
+                    Report("the shader compiled from .fx draws", fromSource!.Shader?.Status == ScreenGraphics.ShaderStatus.Ready, $"{fromSource.Shader?.Status} {fromSource.Shader?.Error}");
+                    fromSource.Kill();
+                    break;
+                case 2400:
+                    shockwave = ScreenEffects.Spawn<FxcShockwave>(player);
+                    break;
+                case 2500:
+                    Log.Info($"csfxc SHOT from_fxc progress={shockwave!.Progress:0.00}");
+                    break;
+                case 2860:
+                    shockwave!.Kill();
+                    CheckIncludes();
+                    break;
+                case 2870:
+                    loopsSource = ScreenEffects.Spawn<FxcLoopsFromSource>();
+                    break;
+                case 2960:
+                    Log.Info("csfxc SHOT loops_from_source");
+                    break;
+                case 3150:
+                    Report("an int uniform loop from .fx draws", loopsSource!.Shader?.Status == ScreenGraphics.ShaderStatus.Ready, $"{loopsSource.Shader?.Status} {loopsSource.Shader?.Error}");
+                    loopsSource.Kill();
                     break;
             }
         }

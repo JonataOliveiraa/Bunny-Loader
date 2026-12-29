@@ -122,6 +122,7 @@ android {
     if ((project.findProperty("bl.uiOnly") as String?)?.toBoolean() != true) {
         sourceSets["main"].assets.srcDir("../local/game-assets")
     }
+    sourceSets["main"].assets.srcDir("../local/launcher-assets")
 
     sourceSets["main"].assets.srcDir(baseAssets)
     if (playBuild) assetPacks += ":play"

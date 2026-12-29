@@ -6,7 +6,7 @@
   "author": "test",
   "category": "Utilidade",
   "summary": "FxcEffect and FxcScreenEffect: a .fxc compiled by fxc /T fx_2_0, converted by MojoShader to GLSL ES and drawn as a screen effect.",
-  "description": "Build with tests/build-cs.sh graphics/fxc. Effects/*.fxc come from src/*.fx (fxc /T fx_2_0). Logs csfxc SHOT <name>, csfxc <case>: ok | FAIL and csfxc END pass=N fail=M.",
+  "description": "Build with tests/build-cs.sh graphics/fxc. Effects/*.fxc come from src/*.fx (fxc /T fx_2_0); Effects/BLFromSource.fx is compiled on the device. Logs csfxc SHOT <name>, csfxc <case>: ok | FAIL and csfxc END pass=N fail=M.",
   "updated": "2026-11-24",
   "blVersion": 3,
   "gameVersion": [301720, 301720],

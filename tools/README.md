@@ -144,7 +144,7 @@ code.
 
 The app reads everything without logging in (`raw.githubusercontent.com` and
 the Release download link) and checks the index's sha256 before installing
-([`RemoteCatalog.kt`](../app/src/main/kotlin/dev/bunnyloader/mods/RemoteCatalog.kt)).
+([`RemoteCatalog.kt`](../app/src/main/kotlin/dev/bunnyloader/store/RemoteCatalog.kt)).
 There is no token in the APK. Only publishing needs one, on the PC.
 
 When the launcher opens or comes back, the app checks the catalog. During the

@@ -295,8 +295,30 @@ static int findparameter(const MOJOSHADER_effectParam *params,
     for (i = 0; i < param_count; i++)
         if (strcmp(name, params[i].value.name) == 0)
             return i;
-    assert(0 && "Parameter not found!");
     return -1;
+}
+
+// BL: a missing parameter is an error; it used to index params[-1].
+static int hasparameter(const MOJOSHADER_effect *effect, const char *name,
+                        ErrorList *errors)
+{
+    char msg[160];
+    if (findparameter(effect->params, effect->param_count, name) >= 0)
+        return 1;
+    snprintf(msg, sizeof (msg), "shader parameter '%s' is not in the effect", name);
+    errorlist_add(errors, NULL, 0, msg);
+    return 0;
+}
+
+static int hasparameters(const MOJOSHADER_effect *effect,
+                         const MOJOSHADER_symbol *symbols, const unsigned int count,
+                         ErrorList *errors)
+{
+    unsigned int i;
+    for (i = 0; i < count; i++)
+        if (!hasparameter(effect, symbols[i].name, errors))
+            return 0;
+    return 1;
 }
 
 static void readvalue(const uint8 *base,
@@ -722,6 +744,9 @@ static void readsmallobjects(const uint32 numsmallobjects,
                 push_errors(errors, pd->errors, pd->error_count);
                 return;
             } // if
+            if (!hasparameters(effect, pd->symbols, pd->symbol_count, errors)
+             || (pd->preshader && !hasparameters(effect, pd->preshader->symbols, pd->preshader->symbol_count, errors)))
+                return;
 
             for (j = 0; j < pd->symbol_count; j++)
                 if (pd->symbols[j].register_set == MOJOSHADER_SYMREGSET_SAMPLER)
@@ -820,6 +845,11 @@ static void readlargeobjects(const uint32 numlargeobjects,
                 object->shader.is_preshader = 1;
                 const uint32 start = *((uint32 *) *ptr) + 4;
                 const char *array = readstring(*ptr, 0, m, d);
+                if (!hasparameter(effect, array, errors))
+                {
+                    f((void *) array, d);
+                    return;
+                } // if
                 object->shader.param_count = 1;
                 object->shader.params = (uint32 *) m(sizeof (uint32), d);
                 object->shader.params[0] = findparameter(effect->params,
@@ -828,7 +858,8 @@ static void readlargeobjects(const uint32 numlargeobjects,
                 f((void *) array, d);
                 object->shader.preshader = MOJOSHADER_parsePreshader(*ptr + start, length,
                                                                      m, f, d);
-                // !!! FIXME: check for errors.
+                if (!hasparameters(effect, object->shader.preshader->symbols, object->shader.preshader->symbol_count, errors))
+                    return;
                 object->shader.preshader_param_count = object->shader.preshader->symbol_count;
                 object->shader.preshader_params = (uint32 *) m(object->shader.preshader_param_count * sizeof (uint32), d);
                 for (j = 0; j < object->shader.preshader->symbol_count; j++)
@@ -859,6 +890,9 @@ static void readlargeobjects(const uint32 numlargeobjects,
                     push_errors(errors, pd->errors, pd->error_count);
                     return;
                 } // if
+                if (!hasparameters(effect, pd->symbols, pd->symbol_count, errors)
+                 || (pd->preshader && !hasparameters(effect, pd->preshader->symbols, pd->preshader->symbol_count, errors)))
+                    return;
 
                 for (j = 0; j < pd->symbol_count; j++)
                     if (pd->symbols[j].register_set == MOJOSHADER_SYMREGSET_SAMPLER)

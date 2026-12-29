@@ -2,7 +2,6 @@ package dev.bunnyloader
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -19,6 +18,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.bunnyloader.compile.CompileActivity
 import java.io.File
 
 class RestartActivity : Activity() {
@@ -38,7 +38,7 @@ class RestartActivity : Activity() {
                     handler.postDelayed(this, POLL_MS)
                     return
                 }
-                startActivity(dev.bunnyloader.compile.CompileActivity.gameIntent(this@RestartActivity))
+                startActivity(CompileActivity.gameIntent(this@RestartActivity))
                 finish()
                 @Suppress("DEPRECATION")
                 overridePendingTransition(0, 0)

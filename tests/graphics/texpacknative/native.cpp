@@ -386,6 +386,44 @@ void checkInterface() {
     enable({});
     check(panel->origin == "game" && frame->origin == "game" && game().handles.size() == 5, "disabling it again restores them");
 }
+
+void checkMinimapStyles() {
+    file("map-twig", "UI/Minimap/TwigLeaf/MinimapFrame.png", "272 270");
+    file("map-two", "UI/Minimap/Golden/MinimapFrame.png", "252 268");
+    file("map-two", "UI/Minimap/Retro/MinimapFrame.png", "252 256");
+    file("map-copy", "UI/Minimap/Sticks/MinimapFrame.png", "256 264");
+    const std::string twigFrame = "UI/Minimap/TwigLeaf/MinimapFrame.png", goldenFrame = "UI/Minimap/Golden/MinimapFrame.png";
+    const std::string retroFrame = "UI/Minimap/Retro/MinimapFrame.png", copyFrame = "UI/Minimap/Sticks/MinimapFrame.png";
+    const auto name = [](const char* style, bool large) { return std::string("Images/UI/Minimap/") + style + (large ? "/MinimapFrameConsole" : "/MinimapFrame"); };
+    std::map<std::string, Texture*> small, large;
+    for (const char* style : {"Default", "Golden", "Sticks", "TwigLeaf", "Retro", "Valkyrie"}) {
+        small[style] = game().content[name(style, false)] = game().texture(272, 180, "game");
+        large[style] = game().content[name(style, true)] = game().texture(272, 272, "game");
+    }
+    const auto load = [&] {
+        for (auto* set : {&small, &large}) for (auto& [style, texture] : *set) game().loadTexture(name(style.c_str(), set == &large));
+    };
+    const auto shows = [&](const std::string& style, const std::string& origin) {
+        return small[style]->origin == origin && small[style]->height == 180 && large[style]->origin == origin && large[style]->height == 272;
+    };
+    const int warnings = game().logged("size mismatch in the interface");
+
+    enable({{"map-twig", "@texture"}});
+    load();
+    bool everywhere = true;
+    for (const auto& [style, texture] : small) everywhere = everywhere && shows(style, twigFrame);
+    check(everywhere, "a pack with one border style shows it in every style, in both sizes");
+    enable({{"map-two", "@texture"}, {"map-twig", "@texture"}});
+    check(shows("Golden", goldenFrame) && shows("Retro", retroFrame), "a pack with the chosen style uses its own frame for it");
+    check(shows("Default", goldenFrame) && shows("TwigLeaf", goldenFrame), "the upper pack wins in every style, even the ones the lower pack has");
+    enable({{"map-copy", "@texture"}});
+    check(shows("Sticks", copyFrame) && shows("Default", copyFrame) && game().logged("size mismatch in the interface") == warnings,
+          "a frame drawn for another style is fitted by its size");
+    enable({});
+    bool restored = true;
+    for (const auto& [style, texture] : small) restored = restored && shows(style, "game");
+    check(restored, "disabling the packs restores every style");
+}
 }
 
 int main() {
@@ -399,6 +437,7 @@ int main() {
     checkHudTwins();
     checkLayout();
     checkInterface();
+    checkMinimapStyles();
     check(game().misuse.empty(), "no texture is used after it is destroyed and no GC handle is freed twice");
     for (const auto& line : game().misuse) std::printf("  %s\n", line.c_str());
     if (g_failures) for (const auto& line : game().log) std::printf("  log: %s\n", line.c_str());

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 16x16 bunny sprite, one unit per pixel: the system uses only the alpha -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5,1H7V7H9V1H11V2H12V7H11V8H12V9H13V11H14V13H13V14H12V15H4V14H3V13H2V11H3V9H4V8H5V7H4V2H5zM5,11V13H6V11zM10,11V13H11V11z" />
+</vector>

@@ -4,12 +4,12 @@
     python tools/mods/pack.py samples/FonteComicNeue [outra/pasta ...]
     python tools/mods/pack.py "build/mods-repo/ports/textures/Un-mechanical Bosses/bl"
 
-Texturas: manifest.json com type="texture" e content/Images/*.png.
+Texturas: manifest.json com type="texture" e Images/*.png.
 O launcher tambem importa ZIPs de resource packs
 do PC (pack.json + Content/Images), convertendo o manifesto na importacao.
 
 Sai em build/mods-packs/<id>-<versão>.bl. É o zip que o "Importar pacote" do
-app aceita: a raiz do zip é a raiz do mod (manifest.json, content/...).
+app aceita: a raiz do zip é a raiz do mod (manifest.json, Images/...).
 A ordem dos arquivos e a data de cada entrada são fixas, então a mesma pasta
 gera sempre o mesmo .bl, com o mesmo sha256. Sem isso, empacotar de novo uma
 versão já publicada daria outro hash, e o publish.py recusaria.
@@ -34,13 +34,11 @@ def pack_bytes(folder: Path) -> bytes:
     if str(manifest.get("type", "")).strip().lower() in {
         "texture", "textures", "textura", "texturas", "resourcepack", "resource-pack"
     }:
-        roots = [folder / "content" / "Images", folder / "Content" / "Images"]
-        if not any(p.is_file() and p.suffix.lower() == ".png" for root in roots for p in root.rglob("*")):
-            raise ValueError("pacote de textura sem PNGs em content/Images")
+        if not any(p.is_file() and p.suffix.lower() == ".png" for p in (folder / "Images").rglob("*")):
+            raise ValueError("pacote de textura sem PNGs em Images")
     elif str(manifest.get("type", "")).strip().lower() in {"font", "fonts", "fonte", "fontes"}:
-        roots = [folder / "content" / "Fonts", folder / "Content" / "Fonts"]
-        if not any(p.is_file() and p.suffix.lower() == ".json" for root in roots if root.is_dir() for p in root.iterdir()):
-            raise ValueError("pacote de fonte sem .json em content/Fonts")
+        if not any(p.is_file() and p.suffix.lower() == ".json" for p in (folder / "Fonts").glob("*")):
+            raise ValueError("pacote de fonte sem .json em Fonts")
     files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name not in SKIP)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using log4net;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,12 +10,9 @@ namespace CsTexUi;
 
 public sealed class CsTexUiMod : Mod
 {
-    const int First = 1200, Step = 600;
+    const int First = 600, Step = 300;
     static readonly (GUIMap.MinimapFrameStyle Style, bool Large)[] Looks =
-    {
-        (GUIMap.MinimapFrameStyle.Default, false), (GUIMap.MinimapFrameStyle.Default, true),
-        (GUIMap.MinimapFrameStyle.Remix, false), (GUIMap.MinimapFrameStyle.Remix, true),
-    };
+        (from style in Enum.GetValues<GUIMap.MinimapFrameStyle>() from large in new[] { false, true } select (style, large)).ToArray();
     static int frame, pass, fail;
     static GUIMap.MinimapFrameStyle style;
     static bool large;
