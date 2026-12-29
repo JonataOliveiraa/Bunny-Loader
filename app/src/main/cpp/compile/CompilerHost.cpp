@@ -8,6 +8,8 @@
 #include <cstring>
 #include <string>
 
+#include "graphics/FxCompiler.h"
+
 #define COMPILE_LOG(priority, ...) __android_log_print(priority, "BunnyLoader", __VA_ARGS__)
 
 namespace {
@@ -26,7 +28,10 @@ struct MonoError {
 
 using BuildFn = char* (*)(const char*, const char*, const char*, int32_t);
 
+using EffectsFn = char* (*)(const char*, void*, void*, int32_t);
+
 BuildFn g_build = nullptr;
+EffectsFn g_effects = nullptr;
 void (*g_free)(void*) = nullptr;
 
 template <typename T>
@@ -117,7 +122,20 @@ std::string startMono(const std::string& dir, const std::string& libDir) {
     MonoError error{};
     g_build = reinterpret_cast<BuildFn>(callersOnly(method, &error));
     if (!g_build) return std::string("NativeEntry.Build: ") + errorMessage(&error);
+    MonoMethod* effects = methodFromName(entry, "BuildEffects", 4);
+    if (!effects) return "BunnyLoader.Compiler.NativeEntry.BuildEffects not found";
+    g_effects = reinterpret_cast<EffectsFn>(callersOnly(effects, &error));
+    if (!g_effects) return std::string("NativeEntry.BuildEffects: ") + errorMessage(&error);
     return "";
+}
+
+jbyteArray toBytes(JNIEnv* env, char* report) {
+    if (!report) return env->NewByteArray(0);
+    const auto size = static_cast<jsize>(strlen(report));
+    jbyteArray out = env->NewByteArray(size);
+    env->SetByteArrayRegion(out, 0, size, reinterpret_cast<const jbyte*>(report));
+    g_free(report);
+    return out;
 }
 
 }
@@ -134,14 +152,15 @@ JNIEXPORT jstring JNICALL Java_dev_bunnyloader_compile_CompilerNative_start(JNIE
 JNIEXPORT jbyteArray JNICALL Java_dev_bunnyloader_compile_CompilerNative_build(JNIEnv* env, jobject, jstring entry,
                                                                                jstring runtimeDir, jstring references) {
     if (!g_build) return env->NewByteArray(0);
-    char* report = g_build(toString(env, entry).c_str(), toString(env, runtimeDir).c_str(),
-                           toString(env, references).c_str(), 0);
-    if (!report) return env->NewByteArray(0);
-    const auto size = static_cast<jsize>(strlen(report));
-    jbyteArray out = env->NewByteArray(size);
-    env->SetByteArrayRegion(out, 0, size, reinterpret_cast<const jbyte*>(report));
-    g_free(report);
-    return out;
+    return toBytes(env, g_build(toString(env, entry).c_str(), toString(env, runtimeDir).c_str(),
+                                toString(env, references).c_str(), 0));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_dev_bunnyloader_compile_CompilerNative_effects(JNIEnv* env, jobject, jstring folder,
+                                                                                 jboolean strict) {
+    if (!g_effects) return env->NewByteArray(0);
+    return toBytes(env, g_effects(toString(env, folder).c_str(), reinterpret_cast<void*>(&bl::graphics::fxCompile),
+                                  reinterpret_cast<void*>(&bl::graphics::fxCompileFree), strict ? 1 : 0));
 }
 
 }

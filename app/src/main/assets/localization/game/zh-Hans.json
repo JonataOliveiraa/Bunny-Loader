@@ -59,6 +59,7 @@
   "FrameSkipAuto": "自动",
   "FrameSkipOn": "开启",
   "FrameSkipOff": "关闭",
+  "MenuButtonRow": "模组菜单按钮：",
   "FxDescription": "屏幕特效工具",
   "FxNone": "没有正在运行的特效。",
   "FxUnknown": "未知特效。可用：{0}",

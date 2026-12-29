@@ -8,12 +8,13 @@ import dev.bunnyloader.GameActivity
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
-import dev.bunnyloader.mods.RemoteCatalog
+import dev.bunnyloader.mods.PackageInstaller
+import dev.bunnyloader.store.RemoteCatalog
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 object ServerSync {
     private const val TAG = "BunnyLoader"
@@ -118,7 +119,7 @@ object ServerSync {
                     update { it.copy(current = label(mod), step = i + 1, progress = 0f) }
                     val file = store.download(remote) { p -> update { it.copy(progress = p) } }
                     try {
-                        repo.import(file) { ServerModSync.requireMatch(mod, it) }.getOrThrow()
+                        PackageInstaller(context, repo).import(file) { ServerModSync.requireMatch(mod, it) }.getOrThrow()
                     } finally {
                         file.delete()
                     }
@@ -169,7 +170,16 @@ object ServerSync {
     private fun writeSession(context: Context, repo: ModRepository, offer: Offer) {
         val installed = repo.list()
         val fonts = installed.filter { it.packType == PackType.FONT && !it.isOutdated && repo.isEnabled(it.uid) }.map { it.uid }
-        val specs = ServerModSync.sessionSpecs(offer.mods, installed, offer.textures, fonts) { repo.entryName(it.uid) }
+        // Sound is local-only, so enabled packs join the session like fonts.
+        val sounds = installed.filter {
+            !it.isOutdated && repo.isEnabled(it.uid) &&
+                (it.packType == PackType.SOUND || repo.nativeEntry(it)?.contains("sound") == true)
+        }.map { it.uid }
+        val specs = ServerModSync.sessionSpecs(
+            offer.mods, installed, offer.textures, fonts, sounds,
+            entryOf = { repo.entryName(it.uid) },
+            resourceEntryOf = { repo.nativeEntry(it) },
+        )
         offer.mods.forEach { require(repo.hasEntry(it.uid)) { "${label(it)} ficou sem o arquivo de entrada" } }
         val session = Session(specs, offer.address, offer.port, offer.password, offer.player)
         File(context.filesDir, SESSION).writeText(json.encodeToString(session))

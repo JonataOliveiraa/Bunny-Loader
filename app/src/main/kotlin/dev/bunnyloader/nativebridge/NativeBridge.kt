@@ -7,6 +7,7 @@ class NativeConfig(
     @JvmField val logPath: String,
     @JvmField val cmdPath: String,
     @JvmField val showErrors: Boolean,
+    @JvmField val modMenu: Boolean,
     @JvmField val verboseLog: Boolean,
     @JvmField val gameVersion: Long,
     @JvmField val fastBoot: Boolean,

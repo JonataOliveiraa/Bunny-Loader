@@ -3,12 +3,21 @@ package dev.bunnyloader.mods
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import kotlinx.serialization.json.Json
+import dev.bunnyloader.BuildConfig
+import dev.bunnyloader.media.GifDecoder
+import dev.bunnyloader.media.IconAnimation
+import dev.bunnyloader.media.MediaCache
+import dev.bunnyloader.store.RemoteMod
+import dev.bunnyloader.util.Prefs
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.serialization.json.Json
 
 class Catalog(private val context: Context) {
 
@@ -127,13 +136,13 @@ class Catalog(private val context: Context) {
     }
 
     fun seedBench() {
-        if (!dev.bunnyloader.BuildConfig.BENCH) return
+        if (!BuildConfig.BENCH) return
         for (entry in entries) {
             val test = entry.manifest.name.startsWith("Test")
             if (test && !isInstalled(entry.uid)) install(entry)
             if (isInstalled(entry.uid)) repo.setEnabled(entry.uid, test)
         }
-        dev.bunnyloader.ui.Prefs(context).errorPanel = false
+        Prefs(context).errorPanel = false
     }
 
     fun refreshInstalledOnUpdate() {
@@ -190,7 +199,7 @@ class Catalog(private val context: Context) {
             }.getOrNull()
         } as? Still)?.image
 
-    private val lastKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val lastKeys = ConcurrentHashMap<String, String>()
 
     private fun loadBitmap(path: String, maxSide: Int): ImageBitmap? =
         (media.get("bitmap:$maxSide:${cacheKey(path)}".also { lastKeys["$maxSide:$path"] = it }) {
@@ -225,7 +234,7 @@ class Catalog(private val context: Context) {
         (media.get("gif:$maxSide:${cacheKey(path)}") {
             val bytes = runCatching {
                 openImage(path).use { input ->
-                    val out = java.io.ByteArrayOutputStream()
+                    val out = ByteArrayOutputStream()
                     val buffer = ByteArray(16 * 1024)
                     var total = 0
                     while (true) {
@@ -246,14 +255,23 @@ class Catalog(private val context: Context) {
                     prepareToDraw()
                 }.asImageBitmap()
             }
-            Animated(IconAnimation(frames, gif.delaysMs))
+            Animated(IconAnimation(frames, gif.delaysMs, path.takeIf { gif.cut }))
         } as? Animated)?.animation
 
     fun loadPicture(path: String): IconAnimation? {
-        if (path.endsWith(".gif", ignoreCase = true)) {
-            loadAnimation(path, PAGE_GIF_SIDE, PAGE_GIF_PIXELS)?.let { return it }
+        val gif = path.takeIf { it.endsWith(".gif", ignoreCase = true) }
+        if (gif != null && !tooBigForFrames(gif)) {
+            loadAnimation(gif, PAGE_GIF_SIDE, PAGE_GIF_PIXELS)?.let { return it }
         }
-        return loadBitmap(path)?.let { IconAnimation(listOf(it), intArrayOf(0)) }
+        return loadBitmap(path)?.let { IconAnimation(listOf(it), intArrayOf(0), gif) }
+    }
+
+    // the system plays these from the file; frames kept here would be thrown away
+    private fun tooBigForFrames(path: String): Boolean {
+        if (Build.VERSION.SDK_INT < 28 || !path.startsWith("/")) return false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        return bounds.outWidth.toLong() * bounds.outHeight * 16 > PAGE_GIF_PIXELS
     }
 
     fun loadViewerPicture(path: String): IconAnimation? {
@@ -331,33 +349,3 @@ class Catalog(private val context: Context) {
         const val AUTHORS = "authors"
     }
 }
-
-fun formatSize(bytes: Long): String = when {
-    bytes >= 1024 * 1024 -> String.format("%.1f MB", bytes / 1024.0 / 1024.0)
-    bytes >= 1024 -> "${bytes / 1024} KB"
-    else -> "$bytes B"
-}
-
-fun formatCount(n: Long): String = when {
-    n < 1_000 -> "$n"
-    n < 10_000 -> oneDecimal(n / 100) + "k"
-    n < 1_000_000 -> "${n / 1_000}k"
-    n < 10_000_000 -> oneDecimal(n / 100_000) + "M"
-    else -> "${n / 1_000_000}M"
-}
-
-private fun oneDecimal(tenths: Long): String =
-    if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
-
-fun formatDate(iso: String): String {
-    val parts = iso.split("-")
-    if (parts.size != 3) return iso
-    val months = listOf(
-        "jan.", "fev.", "mar.", "abr.", "mai.", "jun.",
-        "jul.", "ago.", "set.", "out.", "nov.", "dez.",
-    )
-    val m = parts[1].toIntOrNull()?.minus(1)?.coerceIn(0, 11) ?: return iso
-    return "${parts[2].trimStart('0')} de ${months[m]} de ${parts[0]}"
-}
-
-class IconAnimation(val frames: List<ImageBitmap>, val delaysMs: IntArray)

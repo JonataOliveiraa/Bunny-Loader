@@ -10,7 +10,7 @@ namespace BunnyLoader;
 
 public sealed class ModAssets
 {
-    static readonly string[] Extensions = { ".png", ".json", ".fxc" };
+    static readonly string[] Extensions = { ".png", ".json", ".fxc", ".fx" };
 
     readonly Mod mod;
 
@@ -72,7 +72,7 @@ public sealed class ModAssets
     {
         string key = relative + extension;
         if (located.TryGetValue(key, out string? known)) return known;
-        string? path = mod.ResolveFile(key);
+        string? path = extension == ".fxc" ? FxcEffect.FindFile(mod, relative) : mod.ResolveFile(key);
         string? found = path != null && File.Exists(path) ? path : null;
         located[key] = found;
         return found;

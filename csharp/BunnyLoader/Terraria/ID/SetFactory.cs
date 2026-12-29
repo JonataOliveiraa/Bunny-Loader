@@ -151,10 +151,39 @@ public readonly partial struct SetFactory
 
     public NamedSetKey CreateNamedSet(Mod mod, string key) => new(this, $"{mod.Name}/{key}");
 
+    // params overloads, as in tML; low priority so [a, b] is not ambiguous
+    [OverloadResolutionPriority(-1)]
+    public GameArray<bool> CreateBoolSet(params int[] types) => CreateBoolSet(false, types);
+
+    [OverloadResolutionPriority(-1)]
+    public GameArray<bool> CreateBoolSet(bool defaultState, params int[] types)
+    {
+        var values = GameArrayBuilder.Create<int>(types);
+        using var pin = new GameHandle(values.Pointer);
+        return CreateBoolSet(defaultState, values);
+    }
+
+    [OverloadResolutionPriority(-1)]
     public GameArray<int> CreateIntSet(int defaultState, params int[] inputs)
     {
         var values = GameArrayBuilder.Create<int>(inputs);
         using var pin = new GameHandle(values.Pointer);
         return CreateIntSet(defaultState, values);
+    }
+
+    [OverloadResolutionPriority(-1)]
+    public GameArray<ushort> CreateUshortSet(ushort defaultState, params ushort[] inputs)
+    {
+        var values = GameArrayBuilder.Create<ushort>(inputs);
+        using var pin = new GameHandle(values.Pointer);
+        return CreateUshortSet(defaultState, values);
+    }
+
+    [OverloadResolutionPriority(-1)]
+    public GameArray<float> CreateFloatSet(float defaultState, params float[] inputs)
+    {
+        var values = GameArrayBuilder.Create<float>(inputs);
+        using var pin = new GameHandle(values.Pointer);
+        return CreateFloatSet(defaultState, values);
     }
 }

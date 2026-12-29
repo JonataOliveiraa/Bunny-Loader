@@ -123,6 +123,12 @@ public static class Checks
         Check("placeable item", item.createTile == block && item.consumable);
         int map = MapHelper.tileLookup[block];
         Check("map entry", map > 0 && Lang.GetMapObjectName(map) == "C# tile test", $"map={map}");
+        // #26: map colors = AddMapEntry colors
+        var blockColor = MapHelper.colorLookup[map];
+        var objColor = MapHelper.colorLookup[MapHelper.tileLookup[obj]];
+        Check("map colors", blockColor.R == 30 && blockColor.G == 160 && blockColor.B == 240 && blockColor.A == 255
+            && objColor.R == 180 && objColor.G == 90 && objColor.B == 40,
+            $"block={blockColor.R},{blockColor.G},{blockColor.B},{blockColor.A} obj={objColor.R},{objColor.G},{objColor.B}");
         for (int i = x - 1; i <= x + 12; i++)
             for (int j = y - 2; j <= y + 2; j++)
                 WorldGen.KillTile(i, j, false, false, true);

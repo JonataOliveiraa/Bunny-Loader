@@ -1,0 +1,17 @@
+{
+  "uid": "e4b7d2a9-6c15-4f83-a0d7-93b5e81c2f46",
+  "id": "CsTexUi",
+  "name": "Test: texture packs on the mobile UI (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Walks the minimap frame styles in both sizes and logs the textures the mobile UI draws.",
+  "description": "Run next to the packs with EXTRA. Logs cstexui lines and SHOT names, ends with cstexui END.",
+  "updated": "2026-12-15",
+  "blVersion": 3,
+  "gameVersion": [
+    301720,
+    301720
+  ],
+  "dependencies": []
+}

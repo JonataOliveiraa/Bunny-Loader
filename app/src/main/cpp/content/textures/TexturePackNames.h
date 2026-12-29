@@ -26,7 +26,7 @@ inline Target targetFor(std::string_view file) {
         bool valid = true;
         for (char c : digits) {
             if (c < '0' || c > '9' || index > (INT_MAX - (c - '0')) / 10) { valid = false; break; }
-            index = index * 10 + c - '0';
+            index = index * 10 + (c - '0'); // parens: no transient int overflow
         }
         if (valid) return {m.table, index};
     }

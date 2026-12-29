@@ -25,6 +25,10 @@ import dev.bunnyloader.game.UnityHost
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.nativebridge.NativeBridge
 import dev.bunnyloader.nativebridge.NativeConfig
+import dev.bunnyloader.util.Prefs
+import dev.bunnyloader.util.TAG
+import dev.bunnyloader.util.describe
+import dev.bunnyloader.util.logFailure
 import java.io.File
 import java.lang.ref.WeakReference
 
@@ -116,7 +120,7 @@ class GameActivity : Activity() {
             return
         }
         val repo = ModRepository(this)
-        val prefs = dev.bunnyloader.ui.Prefs(this)
+        val prefs = Prefs(this)
         val logFile = newLogFile(File(repo.modsDir.parentFile ?: filesDir, "logs"))
         val session = ServerSync.takeSession(this)
         if (session != null) Log.i(TAG, "mod sync: opening with the server's ${session.mods.size} packages")
@@ -133,6 +137,7 @@ class GameActivity : Activity() {
                             .also { it.parentFile?.mkdirs() }.absolutePath
                     } else "",
                     showErrors = prefs.errorPanel,
+                    modMenu = prefs.devModMenu,
                     verboseLog = prefs.verboseLog,
                     gameVersion = BundledRuntime.VERSION_CODE,
                     fastBoot = prefs.quickStart,
@@ -157,7 +162,6 @@ class GameActivity : Activity() {
             DiscordPresence.start(this, enabledMods.filterNot { it.substringAfter('=').startsWith('@') }.map { it.substringBefore('=') })
         }.onFailure { logFailure("DiscordPresence.start", it) }
     }
-
 
     @JvmField var MouseInside: Boolean = false
     @JvmField var MouseMode: Int = 0

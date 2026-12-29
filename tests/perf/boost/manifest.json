@@ -1,0 +1,14 @@
+{
+  "uid": "5f0c3a52-6f0e-4c55-9a53-0a4a7f6c1b21",
+  "id": "CsBoost",
+  "name": "Test: frame time with and without the boost (C#)",
+  "version": "1.0.0",
+  "author": "test",
+  "category": "Utilidade",
+  "summary": "Heavy scenes of a real world, each one measured without and with the boost in alternating rounds.",
+  "description": "Build with tests/build-cs.sh perf/boost. Logs csboost ROW <scene> ... per block and csboost END pass=N fail=M.",
+  "updated": "2026-12-28",
+  "blVersion": 3,
+  "gameVersion": [301720, 301720],
+  "dependencies": []
+}

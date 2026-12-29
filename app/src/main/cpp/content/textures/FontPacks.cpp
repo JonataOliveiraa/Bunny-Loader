@@ -527,7 +527,7 @@ void configureFontPacks(const std::string& root, const std::vector<ModSpec>& ena
     std::lock_guard<std::mutex> lock(g_mutex);
     g_pending.clear();
     for (const auto& spec : enabled) {
-        if (spec.entry != "@texture" && spec.entry != "@font") continue;
+        if (!entryHasKind(spec.entry, "texture") && !entryHasKind(spec.entry, "font")) continue;
         const std::string folder = root + "/" + spec.id + "/Fonts";
         if (directory(folder)) g_pending.push_back({spec.id, folder});
     }

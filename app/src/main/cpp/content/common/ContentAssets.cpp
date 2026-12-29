@@ -5,6 +5,7 @@
 #include "il2cpp/Resolver.h"
 #include "il2cpp/Signature.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -521,6 +522,47 @@ void destroyGameTexture(Il2CppObject* texture) {
     if (!texture || r.unityOffset < 0 || !r.destroy) return;
     auto* unity = *reinterpret_cast<Il2CppObject**>(reinterpret_cast<char*>(texture) + r.unityOffset);
     if (unity) { void* args[1] = {unity}; invoke(r.destroy, nullptr, args, "Object.Destroy"); }
+}
+
+bool gameTextureSize(Il2CppObject* texture, int* width, int* height) {
+    const Refs& r = refs();
+    if (!texture || r.widthOffset < 0 || r.heightOffset < 0 || il2cpp::api().object_get_class(texture) != r.gameTex) return false;
+    *width = *reinterpret_cast<int*>(reinterpret_cast<char*>(texture) + r.widthOffset);
+    *height = *reinterpret_cast<int*>(reinterpret_cast<char*>(texture) + r.heightOffset);
+    return true;
+}
+
+bool swapGameTextures(Il2CppObject* first, Il2CppObject* second) {
+    const Refs& r = refs();
+    auto& a = il2cpp::api();
+    if (!first || !second || !r.gameTex || !a.gc_wbarrier_set_field || !a.class_is_valuetype || !a.class_value_size ||
+        a.object_get_class(first) != r.gameTex || a.object_get_class(second) != r.gameTex) return false;
+    struct Slot { size_t offset, size; bool reference; };
+    static const std::vector<Slot> slots = [&] {
+        std::vector<Slot> found;
+        void* iter = nullptr;
+        while (auto* field = a.class_get_fields(r.gameTex, &iter)) {
+            if (a.field_get_flags(field) & 0x10) continue;
+            auto* type = a.class_from_il2cpp_type(a.field_get_type(field));
+            const bool reference = !type || !a.class_is_valuetype(type);
+            uint32_t align = 0;
+            found.push_back({a.field_get_offset(field), reference ? sizeof(void*) : static_cast<size_t>(a.class_value_size(type, &align)), reference});
+        }
+        return found;
+    }();
+    auto* x = reinterpret_cast<char*>(first);
+    auto* y = reinterpret_cast<char*>(second);
+    for (const auto& slot : slots) {
+        if (slot.reference) {
+            void* left = *reinterpret_cast<void**>(x + slot.offset);
+            void* right = *reinterpret_cast<void**>(y + slot.offset);
+            a.gc_wbarrier_set_field(first, reinterpret_cast<void**>(x + slot.offset), right);
+            a.gc_wbarrier_set_field(second, reinterpret_cast<void**>(y + slot.offset), left);
+        } else {
+            std::swap_ranges(x + slot.offset, x + slot.offset + slot.size, y + slot.offset);
+        }
+    }
+    return !slots.empty();
 }
 
 std::string activeCultureName() {

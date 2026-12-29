@@ -357,7 +357,7 @@ public static unsafe class TileLoader
         byte* key = Host.Utf8(name.Key ?? tile.FullName);
         try
         {
-            if (Host.Native()->TileMapEntry(tile.Type, *(uint*)&color, key) < 0)
+            if (Host.Native()->TileMapEntry(tile.Type, color.PackedValue, key) < 0)
                 throw new InvalidOperationException($"{tile.FullName}: map entry could not be registered");
         }
         finally

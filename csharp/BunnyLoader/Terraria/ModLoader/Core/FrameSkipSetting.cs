@@ -1,9 +1,5 @@
 using System;
-using System.IO;
 using System.Text.Json;
-using BunnyLoader.Interop;
-using Microsoft.Xna.Framework.Graphics;
-using Terraria.Localization;
 
 namespace Terraria.ModLoader.Core;
 
@@ -16,11 +12,8 @@ internal enum FrameSkipOption
 
 internal static class FrameSkipSetting
 {
-    const int SettingNone = 192;
-    const int GeneralCategory = 0;
-    const float CaptionPadding = 16;
+    const string Name = "frameskip", Property = "Mode";
 
-    static GameHandle? entry;
     static bool forcing;
 
     internal static FrameSkipOption Mode { get; private set; }
@@ -29,40 +22,21 @@ internal static class FrameSkipSetting
         ItemHooks.Once("FrameSkipSetting", () =>
         {
             Restore();
-
-            On_GUISettingsOverlay.SetCategory += SetCategory;
-            On_GUIOpenUIButtonSetting.GetOption += GetOption;
-            On_GUIOpenUIButtonSetting.GetButtonCaption += GetButtonCaption;
-            On_GUIOpenUIButtonSetting.OpenUI += OpenUI;
+            GeneralSettingRow.AddButton("FrameSkipRow", () => GeneralSettingRow.Text("FrameSkip" + Mode), () => Set((FrameSkipOption)(((int)Mode + 1) % 3)));
         });
-
-    static string File => Path.Combine(Main.SavePath, "BunnyLoader.frameskip.json");
 
     static void Restore()
     {
         FrameSkipOption mode = FrameSkipOption.Auto;
-        string file;
-        try { file = File; }
+        try
+        {
+            if (SettingFile.Read(Name, Property) is { ValueKind: JsonValueKind.String } value
+                && Enum.TryParse(value.GetString(), out FrameSkipOption parsed) && Enum.IsDefined(parsed))
+                mode = parsed;
+        }
         catch (Exception e)
         {
             BunnyLoader.Log.Warn($"FrameSkip: save path unavailable ({e.Message}); using Auto");
-            Apply(mode);
-            return;
-        }
-
-        if (System.IO.File.Exists(file))
-        {
-            try
-            {
-                using JsonDocument json = JsonDocument.Parse(System.IO.File.ReadAllText(file));
-                if (json.RootElement.TryGetProperty("Mode", out JsonElement value) && value.ValueKind == JsonValueKind.String
-                    && Enum.TryParse(value.GetString(), out FrameSkipOption parsed) && Enum.IsDefined(parsed))
-                    mode = parsed;
-            }
-            catch (Exception e)
-            {
-                BunnyLoader.Log.Warn($"FrameSkip: {file} is broken ({e.Message}); using Auto");
-            }
         }
 
         Apply(mode);
@@ -71,9 +45,7 @@ internal static class FrameSkipSetting
     internal static void Set(FrameSkipOption mode)
     {
         Apply(mode);
-
-        try { System.IO.File.WriteAllText(File, JsonSerializer.Serialize(new { Mode = mode.ToString() })); }
-        catch (Exception e) { ItemHooks.Report("FrameSkipSetting (save)", e); }
+        SettingFile.Write(Name, Property, mode.ToString());
     }
 
     static void Apply(FrameSkipOption mode)
@@ -95,80 +67,5 @@ internal static class FrameSkipSetting
     {
         self.updateModeVariable = true;
         orig(self, elapsedTime);
-    }
-
-    static bool Ours(GUIOpenUIButtonSetting self) => entry != null && self.Pointer == entry.Target;
-
-    static void SetCategory(On_GUISettingsOverlay.orig_SetCategory orig, GUISettingsOverlay self, SettingsOverlayOptionCategories_Layout.Category category)
-    {
-        orig(self, category);
-
-        try { AddEntry(self); }
-        catch (Exception e) { ItemHooks.Report("FrameSkipSetting (row)", e); }
-    }
-
-    static void AddEntry(GUISettingsOverlay overlay)
-    {
-        if ((int)overlay.Selected != GeneralCategory) return;
-
-        var list = new GameList(overlay._categorySettings);
-        if (list.IsNull) return;
-
-        if (entry == null)
-        {
-            GUIOpenUIButtonSetting created = GUIOpenUIButtonSetting.New((GUISettingID)SettingNone);
-            created._category = (SettingsOverlayOptionCategories_Layout.Category)GeneralCategory;
-            entry = new GameHandle(created.Pointer);
-        }
-        if (list.IndexOf(entry.Target) >= 0) return;
-
-        int at = 0;
-        for (int k = 0; k < list.Count; k++)
-        {
-            var item = new GameObject(list[k]);
-            if (!GUIOpenUIButtonSetting.Is(item) || (int)new GUIOpenUIButtonSetting(list[k])._id != SettingNone) break;
-            at = k + 1;
-        }
-        list.Insert(at, entry.Target);
-    }
-
-    static string Text(string key) => Language.GetTextValue("BunnyLoader." + key);
-
-    static string? GetOption(On_GUIOpenUIButtonSetting.orig_GetOption orig, GUIOpenUIButtonSetting self) =>
-        Ours(self) ? Text("FrameSkipRow") : orig(self);
-
-    static string? GetButtonCaption(On_GUIOpenUIButtonSetting.orig_GetButtonCaption orig, GUIOpenUIButtonSetting self)
-    {
-        if (!Ours(self)) return orig(self);
-
-        string value = Text("FrameSkip" + Mode);
-        try
-        {
-            TransactionButton_Layout caption = self.GetLayout().Caption;
-            String_Layout label = caption.Label;
-            SpriteFont font = label.GetFont();
-            float width = caption.overloadedSize.X - CaptionPadding;
-            if (font.IsNull || width <= 0) return value;
-
-            float Measure(string text) => font.MeasureString(text).X * label.Scale;
-            if (Measure(value) <= width) return value;
-
-            string cut = value;
-            while (cut.Length > 1 && Measure(cut + "...") > width) cut = cut[..^1];
-            return cut + "...";
-        }
-        catch (Exception e) { ItemHooks.Report("FrameSkipSetting (caption width)", e); }
-        return value;
-    }
-
-    static void OpenUI(On_GUIOpenUIButtonSetting.orig_OpenUI orig, GUIOpenUIButtonSetting self)
-    {
-        if (!Ours(self))
-        {
-            orig(self);
-            return;
-        }
-
-        Set((FrameSkipOption)(((int)Mode + 1) % 3));
     }
 }

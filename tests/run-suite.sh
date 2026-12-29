@@ -17,7 +17,7 @@ dismiss_errors() {
         [ "$now" -lt "$seen" ] && seen=0
         [ "$now" -gt "$seen" ] || continue
         xml=$(adb -s "$dev" exec-out uiautomator dump /dev/tty 2>/dev/null)
-        echo "$xml" | grep -q "Bunny Loader — error" || continue
+        # title depends on the language; only the error panel has an OK button
         bounds=$(echo "$xml" | tr '>' '\n' | grep 'text="OK"' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
         [ -n "$bounds" ] || continue
         read -r x1 y1 x2 y2 < <(echo "$bounds" | grep -o '[0-9]*' | tr '\n' ' ')

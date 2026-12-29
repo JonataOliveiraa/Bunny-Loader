@@ -122,6 +122,7 @@ android {
     if ((project.findProperty("bl.uiOnly") as String?)?.toBoolean() != true) {
         sourceSets["main"].assets.srcDir("../local/game-assets")
     }
+    sourceSets["main"].assets.srcDir("../local/launcher-assets")
 
     sourceSets["main"].assets.srcDir(baseAssets)
     if (playBuild) assetPacks += ":play"
@@ -226,6 +227,7 @@ val d8Jar = android.sdkDirectory.resolve("build-tools").listFiles().orEmpty()
 val javaBin = File(System.getProperty("java.home"), "bin")
 val cheatBridgeSources = files(
     fileTree("src/cheatbridge/java"),
+    "src/main/java/bunny/ErrorReport.java",
     "src/main/java/bunny/TranslationCatalog.java",
     "src/main/java/bunny/MenuLocalization.java",
 )
@@ -446,6 +448,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("org.tukaani:xz:1.9")
 
     val unityClasses = file("libs/unity-classes.jar")
     if (unityClasses.isFile) implementation(files(unityClasses))

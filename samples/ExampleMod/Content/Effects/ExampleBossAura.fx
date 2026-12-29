@@ -1,5 +1,5 @@
 // This is the HLSL source of ExampleBossAura.fxc, the effect used by ExampleBossAuraEffect.
-// The phone does not compile .fx files: compile this one on a Windows PC with the fxc.exe of the Windows SDK and ship the .fxc:
+// The phone compiles a .fx that has no .fxc next to it. The .fxc wins when both exist; make it on a Windows PC with the fxc.exe of the Windows SDK:
 //   fxc /T fx_2_0 /Fo ExampleBossAura.fxc ExampleBossAura.fx
 // The parameter names are the ones tModLoader's ScreenShaderData fills. FxcScreenEffect fills the same ones before every draw.
 

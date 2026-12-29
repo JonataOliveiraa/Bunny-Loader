@@ -60,6 +60,7 @@
   "FrameSkipAuto": "Авто",
   "FrameSkipOn": "Вкл.",
   "FrameSkipOff": "Выкл.",
+  "MenuButtonRow": "Кнопка меню модов:",
   "FxDescription": "инструменты эффектов экрана",
   "FxNone": "Нет активных эффектов.",
   "FxUnknown": "Неизвестный эффект. Доступны: {0}",

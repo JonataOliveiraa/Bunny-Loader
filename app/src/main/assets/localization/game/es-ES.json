@@ -60,6 +60,7 @@
   "FrameSkipAuto": "Automático",
   "FrameSkipOn": "Activado",
   "FrameSkipOff": "Desactivado",
+  "MenuButtonRow": "Botón del menú de mods:",
   "FxDescription": "herramientas de efectos de pantalla",
   "FxNone": "No hay efectos activos.",
   "FxUnknown": "Efecto desconocido. Disponibles: {0}",

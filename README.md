@@ -1,16 +1,13 @@
-<p align="center"><img src="docs/imagens/titulo.png" alt="Bunny Loader"></p>
+<p align="center"><img src="docs/imagens/titulo.png" alt="Bunny Loader" width="373"></p>
 
 <p align="center">
   <b>Play Terraria Mobile with mods, and make your own.</b>
 </p>
 
 <p align="center">
-  <a href="https://play.google.com/store/apps/details?id=com.and.games505.TerrariaPaid"><img alt="Terraria Mobile 1.4.5.8.6" src="https://img.shields.io/badge/Terraria%20Mobile-1.4.5.8.6-6aa84f"></a>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
-  <a href="https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Making-Mods"><img alt="Mods in C#" src="https://img.shields.io/badge/mods-C%23%20%C2%B7%20.NET%2010-512BD4?logo=dotnet&logoColor=white"></a>
   <a href="https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Bunny-Loader-vs-tModLoader"><img alt="tModLoader-style API" src="https://img.shields.io/badge/API-tModLoader--style-8a5cf6"></a>
   <a href="LICENSE.md"><img alt="License: PolyForm Noncommercial" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-orange"></a>
-  <a href="https://github.com/JonataOliveiraa/Bunny-Loader/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/JonataOliveiraa/Bunny-Loader/main"></a>
 </p>
 
 <p align="center">
@@ -25,84 +22,55 @@
   <a href="https://discord.gg/HgH3CfC8yV">Community</a>
 </p>
 
-Bunny Loader is a free app that brings mods to **Terraria on Android**. New
-weapons, bosses, biomes, pets, furniture, texture packs and more: the kind of
-mods PC players enjoy with tModLoader, now on your phone. Install the app,
-pick your mods and play, alone or with friends.
+Bunny Loader is a mod loader for the Android version of Terraria. It opens the
+copy of the game installed on the device and runs a .NET runtime in the same
+process, where mods written in C# are loaded and can call and hook the game's
+own code.
 
-It is also a place to **make mods**, on the phone itself or on a PC. Bunny
-Loader follows tModLoader's way of writing them, so what you learn here works
-there, and the other way around.
+The modding API is modeled on
+[tModLoader](https://github.com/tModLoader/tModLoader)'s, with the same
+namespaces, class names and member signatures.
+[Under the hood](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Under-the-Hood) explains how it works.
 
-## Features
-
-- **New content**: items, weapons, enemies, bosses with their own music,
-  town NPCs with shops, pets, biomes, blocks and furniture.
-- **Your saves stay safe**: mod content is kept next to your character and
-  world, which still open without the mod.
-- **Mod Menu in game**: each mod's items and NPCs at a tap, superpowers, and
-  each mod's options in the pause menu.
-- **Texture and font packs**, including resource packs made for the PC.
-- **Multiplayer** with friends who also use Bunny Loader: whoever joins gets
-  the host's mods offered to download.
-- **Make your own mods**: right on your phone with BL Editor, or on a
-  computer, the same way mods are made for tModLoader.
+[Terraria from Google Play](https://play.google.com/store/apps/details?id=com.and.games505.TerrariaPaid)
+is required, and no game files are distributed here. The code in this
+repository can be ahead of the latest release.
 
 ## Getting started
 
-To play, you need **Terraria from Google Play** on your phone, because Bunny
-Loader opens the copy of the game you own. Get the app from the **Download**
-link above, open it, and import mods in the **Packages** tab.
-[Installing Bunny Loader](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Installing-Bunny-Loader)
-walks you through every step, with pictures.
-
-To make mods, start at
-[Making mods](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Making-Mods).
-It shows the two ways to work, on the phone with BL Editor or on a computer,
-and then walks you through your first mod, a sword, one step at a time. No
-experience is needed to begin.
+- **I want to play with mods:** read
+  [Installing Bunny Loader](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Installing-Bunny-Loader).
+- **I want to make mods:** read [Making mods](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Making-Mods).
+- **I want to work on Bunny Loader itself:** read
+  [CONTRIBUTING.md](CONTRIBUTING.md) and
+  [Building from source](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Building-From-Source).
 
 ## Documentation
 
-Everything else lives in the **[wiki](https://github.com/JonataOliveiraa/Bunny-Loader/wiki)**:
-installing and playing, making mods step by step, and, for those who want to
-help build Bunny Loader itself, how it works inside. What changed in each
-version is in [changelogs](changelogs/).
+The full documentation is in the [wiki](https://github.com/JonataOliveiraa/Bunny-Loader/wiki).
+Coming from tModLoader? See
+[how the two compare](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Bunny-Loader-vs-tModLoader).
+Changes in each version are listed in [changelogs](changelogs/).
 
-## Community
+## Get in touch
 
-- [Discord](https://discord.gg/HgH3CfC8yV): help, mods, news and bug reports.
-- [TikTok](https://www.tiktok.com/@bunny_loader): videos of new features and
-  mods.
-- [CONTRIBUTING.md](CONTRIBUTING.md) to send changes, and
-  [SECURITY.md](SECURITY.md) to report a flaw privately.
+Questions, bug reports and suggestions are welcome on
+[Discord](https://discord.gg/HgH3CfC8yV). News is also posted on
+[TikTok](https://www.tiktok.com/@bunny_loader).
+
+Please do not report security issues in public. Follow
+[SECURITY.md](SECURITY.md) instead.
 
 ## Acknowledgments
 
-- The **tModLoader Team**, for the design of the mod classes and the original
-  ExampleMod that our [Example Mod](samples/ExampleMod) ports.
-- **GST378** and **Animatak_**, authors of ExMod, the community port of
-  tModLoader's ExampleMod to mobile, which helped shape our first examples.
-- **TL Pro**, whose publicly documented scripting API (`NativeClass`,
-  signature strings, `hook((original, self, ...args) => ...)`, the global `tl`
-  object, later renamed `bl`) Bunny Loader's first bridge, removed since, was
-  modeled on. Inspecting the manifest, class names and file layout of TL Pro's
-  Android package (version 1.64.0) informed our choice of hosting Unity in our
-  own process. No TL Pro code or assets are part of Bunny Loader, and Bunny
-  Loader is not affiliated with or endorsed by TL Pro.
+Bunny Loader builds on the work of the tModLoader team and of the Terraria
+modding community on mobile. See
+[ACKNOWLEDGMENTS.md](docs/legal/ACKNOWLEDGMENTS.md).
 
 ## License
 
-Bunny Loader is **source-available for noncommercial use** under the
-[PolyForm Noncommercial License 1.0.0](LICENSE.md): use it, study it, modify it
-and share it for free, but not to make money. Selling it, putting ads in it, or
-locking features behind payment needs written permission.
-
-- [LICENSING.md](docs/legal/LICENSING.md): what applies to each part, what counts as
-  commercial use, and the clause that keeps mods under their authors' own
-  licenses.
-- [TRADEMARKS.md](docs/legal/TRADEMARKS.md): forks need their own name, icon and app
-  ID.
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): ShadowHook, the .NET
-  runtime (Mono), Roslyn, tModLoader, AndroidX and the parts this license does
-  not cover (Terraria, Unity, the Andy font).
+Read [LICENSE.md](LICENSE.md) before using, changing or sharing Bunny Loader.
+[LICENSING.md](docs/legal/LICENSING.md) explains how it applies to each part of the
+project, [TRADEMARKS.md](docs/legal/TRADEMARKS.md) covers the name and the logo, and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the third-party
+components.

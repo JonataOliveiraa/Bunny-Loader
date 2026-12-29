@@ -1,5 +1,6 @@
 package dev.bunnyloader.mods
 
+import dev.bunnyloader.store.RemoteIndex
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -20,6 +21,16 @@ class PackTypeTest {
         for (t in listOf("font", "fonts", "fonte", "Fontes")) {
             assertEquals(t, PackType.FONT, PackType.of(t))
         }
+    }
+
+    @Test fun soundsAndMixedPacks() {
+        for (t in listOf("sound", "Sounds", "som", "SONS", "audio", "music")) {
+            assertEquals(t, PackType.SOUND, PackType.of(t))
+        }
+        assertEquals(PackType.SOUND, PackType.of("texture+sound"))
+        assertEquals(setOf(PackType.TEXTURE, PackType.SOUND), PackType.kinds("texture+sound"))
+        assertEquals(PackType.SOUND, PackType.of("font+sound"))
+        assertEquals(PackType.FONT, PackType.of("font"))
     }
 
     @Test fun manifestReadsTheTypeField() {
