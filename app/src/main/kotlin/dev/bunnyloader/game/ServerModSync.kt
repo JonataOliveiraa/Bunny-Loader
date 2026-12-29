@@ -3,7 +3,7 @@ package dev.bunnyloader.game
 import dev.bunnyloader.mods.ModManifest
 import dev.bunnyloader.mods.ModRepository
 import dev.bunnyloader.mods.PackType
-import dev.bunnyloader.mods.RemoteMod
+import dev.bunnyloader.store.RemoteMod
 
 internal object ServerModSync {
     data class Plan(

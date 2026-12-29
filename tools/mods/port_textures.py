@@ -66,14 +66,14 @@ def port(source: Path) -> Path:
         "uid": uid, "id": slug, "name": name, "version": f"{major}.{minor}.0",
         "author": plain(metadata.get("Author", "")), "type": "texture", "category": "Texturas",
         "authors": authors,
-        "description": description, "blVersion": 2,
+        "description": description, "blVersion": 3,
         "links": [{"title": "Original no Steam Workshop", "url": workshop_url}],
     }
     (folder / "authors").mkdir(exist_ok=True)
     shutil.copy2(STEAM_ICON, folder / "authors" / "steam.png")
     manifest_file.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for image in files:
-        destination = folder / "content" / "Images" / image.relative_to(images)
+        destination = folder / "Images" / image.relative_to(images)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(image, destination)
     for filename in ("icon.png", "workshop.json", "pack.json"):

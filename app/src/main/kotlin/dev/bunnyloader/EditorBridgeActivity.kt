@@ -10,9 +10,11 @@ import android.os.Looper
 import android.os.Process
 import android.provider.DocumentsContract
 import android.util.Log
+import dev.bunnyloader.compile.CompileActivity
 import dev.bunnyloader.game.Eligibility
-import dev.bunnyloader.mods.EditorBridge
-import dev.bunnyloader.mods.ModSourcesDocumentsProvider
+import dev.bunnyloader.sources.EditorBridge
+import dev.bunnyloader.sources.ModSourcesDocumentsProvider
+import dev.bunnyloader.util.TAG
 
 class EditorBridgeActivity : Activity() {
 
@@ -55,10 +57,10 @@ class EditorBridgeActivity : Activity() {
                 } else if (Eligibility.check(this) != Eligibility.Status.OK) {
                     fail("Terraria is not installed", ERROR_NO_GAME)
                 } else {
-                    val compile = dev.bunnyloader.compile.CompileActivity.compileIntent(this)
+                    val compile = CompileActivity.compileIntent(this)
                     if (compile != null) {
                         startActivityForResult(
-                            compile.putExtra(dev.bunnyloader.compile.CompileActivity.EXTRA_RETURN_RESULT, true),
+                            compile.putExtra(CompileActivity.EXTRA_RETURN_RESULT, true),
                             REQUEST_COMPILE,
                         )
                     } else {
@@ -78,8 +80,8 @@ class EditorBridgeActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_COMPILE) return
-        if (resultCode == dev.bunnyloader.compile.CompileActivity.RESULT_FAILED) {
-            fail(data?.getStringExtra(dev.bunnyloader.compile.CompileActivity.EXTRA_ERRORS).orEmpty())
+        if (resultCode == CompileActivity.RESULT_FAILED) {
+            fail(data?.getStringExtra(CompileActivity.EXTRA_ERRORS).orEmpty())
         } else {
             openGame()
         }
