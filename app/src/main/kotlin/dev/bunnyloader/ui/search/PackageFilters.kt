@@ -2,6 +2,7 @@ package dev.bunnyloader.ui.search
 
 import dev.bunnyloader.mods.Catalog
 import dev.bunnyloader.mods.PackType
+import dev.bunnyloader.ui.text.TerrariaTags
 import java.text.Collator
 import java.util.Locale
 
@@ -40,7 +41,7 @@ internal fun filterPackages(
         PackageSort.SIZE_DESC -> shown.sortedByDescending { it.sizeBytes }
         PackageSort.NAME -> {
             val names = Collator.getInstance(Locale.forLanguageTag(language)).apply { strength = Collator.PRIMARY }
-            shown.sortedWith { a, b -> names.compare(a.manifest.nameFor(language), b.manifest.nameFor(language)) }
+            shown.sortedWith { a, b -> names.compare(TerrariaTags.plain(a.manifest.nameFor(language)), TerrariaTags.plain(b.manifest.nameFor(language))) }
         }
     }
     return sorted.sortedBy { it.uid !in enabled }
@@ -51,7 +52,7 @@ internal fun sortExplore(
     language: String = "pt-BR",
 ): List<Catalog.Entry> {
     val names = Collator.getInstance(Locale.forLanguageTag(language)).apply { strength = Collator.PRIMARY }
-    val byName = Comparator<Catalog.Entry> { a, b -> names.compare(a.manifest.nameFor(language), b.manifest.nameFor(language)) }
+    val byName = Comparator<Catalog.Entry> { a, b -> names.compare(TerrariaTags.plain(a.manifest.nameFor(language)), TerrariaTags.plain(b.manifest.nameFor(language))) }
     return packages.sortedWith(when (sort) {
         ExploreSort.POPULAR -> compareByDescending<Catalog.Entry> { downloads[it.uid] ?: -1L }.then(byName)
         ExploreSort.NEWEST -> compareByDescending<Catalog.Entry> { it.remote?.publishedMillis ?: Long.MIN_VALUE }.then(byName)

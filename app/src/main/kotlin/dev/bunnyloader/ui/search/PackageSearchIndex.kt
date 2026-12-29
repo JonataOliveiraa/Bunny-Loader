@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.text.TerrariaTags
 import java.text.Normalizer
 import java.util.Locale
 
@@ -11,7 +12,7 @@ private val SEARCH_MARKS = Regex("\\p{M}+")
 internal val SEARCH_SPACE = Regex("\\s+")
 
 internal fun searchText(value: String): String = SEARCH_MARKS
-    .replace(Normalizer.normalize(value, Normalizer.Form.NFD), "")
+    .replace(Normalizer.normalize(TerrariaTags.plain(value), Normalizer.Form.NFD), "")
     .lowercase(Locale.ROOT).trim()
 
 internal class PackageSearchIndex(packages: List<Catalog.Entry>, val language: String = "pt-BR") {

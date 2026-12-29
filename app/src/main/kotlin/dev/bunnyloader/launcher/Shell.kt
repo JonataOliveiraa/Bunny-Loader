@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.derivedStateOf
 import dev.bunnyloader.localization.UiLocalization
 import dev.bunnyloader.mods.Catalog
+import dev.bunnyloader.ui.text.TerrariaTags
 import java.io.File
 import kotlinx.coroutines.cancel
 
@@ -31,7 +32,7 @@ class Shell private constructor(context: Context) {
     private val merged = derivedStateOf {
         val bundled = library.bundled.map { it.uid }.toSet()
         (library.bundled + online.entries.filter { it.uid !in bundled })
-            .sortedBy { it.manifest.nameFor(UiLocalization.language).lowercase() }
+            .sortedBy { TerrariaTags.plain(it.manifest.nameFor(UiLocalization.language)).lowercase() }
     }
 
     /** The bundled packages and the online ones, by name. */

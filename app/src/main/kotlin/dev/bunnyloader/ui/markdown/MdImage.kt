@@ -22,6 +22,7 @@ import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.ui.pictures.PictureFrames
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.framePanel
+import dev.bunnyloader.ui.text.TerrariaTags
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.Ts
 import kotlin.math.floor
@@ -33,7 +34,7 @@ internal fun MdImage(block: MdBlock.Image, ctx: MdContext, modifier: Modifier = 
         value = withContext(MediaDispatcher) { ctx.image(block.src) }
     }.value
     if (picture == null) {
-        if (block.alt.isNotEmpty()) MdText("[${block.alt}]", ctx, color = Bl.TextMuted, modifier = modifier)
+        if (block.alt.isNotEmpty()) MdText("[${TerrariaTags.plain(block.alt)}]", ctx, color = Bl.TextMuted, modifier = modifier)
         return
     }
     val first = picture.frames.first()

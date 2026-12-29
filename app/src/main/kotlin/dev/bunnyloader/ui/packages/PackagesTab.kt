@@ -51,6 +51,7 @@ import dev.bunnyloader.ui.search.PackageStatus
 import dev.bunnyloader.ui.search.SearchField
 import dev.bunnyloader.ui.search.filterPackages
 import dev.bunnyloader.ui.search.rememberPackageSearchIndex
+import dev.bunnyloader.ui.text.TerrariaTags
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.Ts
@@ -187,7 +188,7 @@ fun PackagesTab(shell: Shell, onOpen: (String) -> Unit) {
                 besideIcon = if (selecting) ({
                     SelectCheckbox(entry.uid in selected)
                 }) else if (manualOrder) ({
-                    ModOrderButtons(entry.manifest.nameFor(UiLocalization.language),
+                    ModOrderButtons(TerrariaTags.plain(entry.manifest.nameFor(UiLocalization.language)),
                         index > 0 && sameSide(index - 1), index < packages.lastIndex && sameSide(index + 1),
                         { moveTo(index - 1) }, { moveTo(index + 1) })
                 }) else null,

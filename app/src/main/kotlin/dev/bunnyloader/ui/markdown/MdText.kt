@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import dev.bunnyloader.media.IconAnimation
 import dev.bunnyloader.media.MediaDispatcher
 import dev.bunnyloader.ui.pictures.PictureFrames
+import dev.bunnyloader.ui.text.TerrariaTags
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.PixelFont
 import dev.bunnyloader.ui.theme.Ts
@@ -62,6 +63,7 @@ fun MdText(
                     is MdInline.Mark -> walk(n.children)
                     is MdInline.Link -> walk(n.children)
                     is MdInline.Tint -> walk(n.children)
+                    is MdInline.Gradient -> walk(n.children)
                     else -> Unit
                 }
             }
@@ -155,6 +157,10 @@ private fun render(
             is MdInline.Tint -> withStyle(SpanStyle(color = if (paint) n.color else Color.Unspecified)) {
                 emit(n.children)
             }
+            is MdInline.Gradient -> {
+                val flat = buildAnnotatedString { emit(n.children) }
+                append(if (paint) TerrariaTags.gradient(flat, n.stops) else flat)
+            }
             is MdInline.Link -> {
                 val url = n.url
                 val safe = url.startsWith("https://") || url.startsWith("http://") || url.startsWith("mailto:")
@@ -169,8 +175,8 @@ private fun render(
                 }
             }
             is MdInline.Picture -> {
-                if (n.key in pictures) appendInlineContent(n.slot, n.alt.ifEmpty { "￼" })
-                else append(n.alt)
+                if (n.key in pictures) appendInlineContent(n.slot, TerrariaTags.plain(n.alt).ifEmpty { "￼" })
+                else append(TerrariaTags.plain(n.alt))
             }
         }
     }

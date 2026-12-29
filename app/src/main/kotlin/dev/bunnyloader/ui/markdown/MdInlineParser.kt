@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 
 object MdInlineParser {
     private val TINT = Regex("^\\[c/([0-9a-fA-F]{6}):")
+    private val GRADIENT = Regex("^\\[g/((?:[0-9a-fA-F]{6}/){1,63}[0-9a-fA-F]{6}):")
     private val SPRITE = Regex("^\\[([ib])(?:/[^:\\]]*)?:(\\d{1,5})](?:\\{([^}]*)\\})?")
     private val LINK = Regex("^\\[((?:[^\\[\\]]|\\[[^\\]]*])*)]\\(\\s*([^)\\s]+)(?:\\s+\"[^\"]*\")?\\s*\\)")
     private val IMAGE = Regex("^!\\[([^\\]]*)]\\(\\s*([^)\\s]+)(?:\\s+\"[^\"]*\")?\\s*\\)(?:\\{([^}]*)\\})?")
@@ -22,6 +23,7 @@ object MdInlineParser {
             if (c == '\\' && i + 1 < s.length && s[i + 1] in ESCAPABLE) {
                 text.append(s[i + 1]); i += 2; continue
             }
+            if (rest.startsWith("[n]")) { text.append('\n'); i += 3; continue }
             if (c == '`') {
                 val run = rest.takeWhile { it == '`' }.length
                 val end = s.indexOf("`".repeat(run), i + run)
@@ -41,11 +43,15 @@ object MdInlineParser {
             }
             if (c == '[') {
                 val tint = TINT.find(rest)
-                val close = if (tint != null) matchingBracket(s, i) else -1
-                if (tint != null && close > 0) {
+                val gradient = if (tint == null) GRADIENT.find(rest) else null
+                val tag = tint ?: gradient
+                val close = if (tag != null) matchingBracket(s, i) else -1
+                if (tag != null && close > 0) {
                     flush()
-                    val inner = s.substring(i + tint.value.length, close)
-                    out += MdInline.Tint(Color(0xFF000000 or tint.groupValues[1].toLong(16)), parse(inner))
+                    val inner = s.substring(i + tag.value.length, close)
+                    out += if (tint != null)
+                        MdInline.Tint(Color(0xFF000000 or tint.groupValues[1].toLong(16)), parse(inner))
+                    else MdInline.Gradient(gradient!!.groupValues[1].split('/').map { it.toLong(16) }, parse(inner))
                     i = close + 1
                     continue
                 }
