@@ -12,9 +12,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fcntl.h>
 #include <map>
 #include <mutex>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 namespace bl::runtime {
@@ -167,7 +169,15 @@ std::vector<std::string> readLines(const std::string& path) {
     if (!f) return out;
     std::string all;
     char chunk[4096];
-    for (size_t got; (got = std::fread(chunk, 1, sizeof(chunk), f)) > 0;) all.append(chunk, got);
+    for (size_t got; (got = std::fread(chunk, 1, sizeof(chunk), f)) > 0;) {
+        all.append(chunk, got);
+        if (all.size() > 4 * 1024 * 1024) {
+            BL_ERROR("mod town NPCs: %s is too large; ignored and kept as .bak", path.c_str());
+            std::fclose(f);
+            std::rename(path.c_str(), (path + ".bak").c_str());
+            return out;
+        }
+    }
     std::fclose(f);
     bool header = false;
     for (size_t start = 0; start < all.size();) {
@@ -179,8 +189,9 @@ std::vector<std::string> readLines(const std::string& path) {
         if (!header) {
             header = true;
             if (s != kHeader) {
-                BL_ERROR("mod town NPCs: %s has an unknown header; ignored", path.c_str());
-                break;
+                BL_ERROR("mod town NPCs: %s has an unknown header; kept as .bak, not overwritten", path.c_str());
+                std::rename(path.c_str(), (path + ".bak").c_str());
+                return {};
             }
             continue;
         }
@@ -194,19 +205,25 @@ void writeLines(const std::string& path, const std::vector<std::string>& lines) 
         std::remove(path.c_str());
         return;
     }
-    const std::string tmp = path + ".tmp";
+    const std::string tmp = path + ".tmp" + std::to_string(static_cast<long>(::getpid()));
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) {
         BL_ERROR("mod town NPCs: could not write %s", tmp.c_str());
         return;
     }
-    std::fprintf(f, "%s\n", kHeader);
-    for (const std::string& l : lines) std::fprintf(f, "%s\n", l.c_str());
-    const bool ok = std::fflush(f) == 0;
-    std::fclose(f);
+    bool ok = std::fprintf(f, "%s\n", kHeader) >= 0;
+    for (const std::string& l : lines) ok = ok && std::fprintf(f, "%s\n", l.c_str()) >= 0;
+    ok = ok && std::fflush(f) == 0 && ::fsync(::fileno(f)) == 0;
+    ok = std::fclose(f) == 0 && ok;
     if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
         BL_ERROR("mod town NPCs: failed to save %s", path.c_str());
         std::remove(tmp.c_str());
+        return;
+    }
+    const size_t slash = path.find_last_of('/');
+    if (slash != std::string::npos) {
+        const int dir = ::open(path.substr(0, slash).c_str(), O_RDONLY);
+        if (dir >= 0) { ::fsync(dir); ::close(dir); }
     }
 }
 
@@ -284,13 +301,18 @@ R callStream(Il2CppObject* stream, const char* name, A... args) {
     return reinterpret_cast<R (*)(Il2CppObject*, A..., const MethodInfo*)>(il2cpp::methodPointer(m))(stream, args..., m);
 }
 
-std::vector<std::string> g_pending;
+struct Pending { std::string path; std::vector<std::string> lines; };
+Pending g_pending;
 
 using SaveNpcsFn = int32_t (*)(Il2CppObject*, const MethodInfo*);
 SaveNpcsFn g_origSaveNpcs = nullptr;
 
 // save thread: never hide a live mod NPC, w/o townNPC the game despawns it if far
 int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        g_pending = {};
+    }
     const Refs& r = g_refs;
     std::vector<std::string> lines;
     Il2CppArray* npcs = readStatic<Il2CppArray*>(r.npcs);
@@ -346,7 +368,7 @@ int32_t hkSaveNpcs(Il2CppObject* writer, const MethodInfo* m) {
     }
     {
         std::lock_guard<std::mutex> l(g_mx);
-        g_pending = std::move(lines);
+        g_pending = {activeWorldPath(), std::move(lines)};
     }
     return result;
 }
@@ -373,18 +395,28 @@ void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) 
     for (const auto& [type, p] : rooms) setRoom(self, type, p.x, p.y, r.setRoom);
 
     const std::string path = activeWorldPath();
-    if (path.empty()) return;
     std::vector<std::string> lines;
     {
         std::lock_guard<std::mutex> l(g_mx);
-        lines = std::move(g_pending);
-        g_pending.clear();
-        for (const auto& [type, p] : rooms) {
-            const std::string key = keyOf(type);
-            if (!key.empty()) lines.push_back("room\t" + key + "\t" + std::to_string(p.x) + "\t" + std::to_string(p.y));
+        if (!g_pending.lines.empty() && g_pending.path != path) {
+            BL_WARN("mod town NPCs: pending save for another world discarded, not written here");
+        } else {
+            lines = std::move(g_pending.lines);
         }
-        auto it = g_kept.find(path);
-        if (it != g_kept.end()) lines.insert(lines.end(), it->second.begin(), it->second.end());
+        g_pending = {};
+        if (!path.empty()) {
+            for (const auto& [type, p] : rooms) {
+                const std::string key = keyOf(type);
+                if (!key.empty()) lines.push_back("room\t" + key + "\t" + std::to_string(p.x) + "\t" + std::to_string(p.y));
+            }
+            auto it = g_kept.find(path);
+            if (it != g_kept.end()) lines.insert(lines.end(), it->second.begin(), it->second.end());
+        }
+    }
+    if (path.empty()) {
+        if (!lines.empty())
+            BL_WARN("mod town NPCs: cloud world, %zu companion line(s) not persisted", lines.size());
+        return;
     }
     writeLines(path + kSuffix, lines);
     if (!lines.empty()) {
