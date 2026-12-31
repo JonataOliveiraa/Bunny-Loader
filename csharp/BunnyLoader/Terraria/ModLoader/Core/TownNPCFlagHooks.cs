@@ -11,7 +11,7 @@ namespace Terraria.ModLoader.Core;
 
 internal static unsafe class TownNPCFlagHooks
 {
-    static readonly List<int> hidden = new();
+    static readonly List<(int index, int type, string name)> hidden = new();
 
     static Hook? trySyncing;
 
@@ -140,15 +140,15 @@ internal static unsafe class TownNPCFlagHooks
     static void UpdatePrioritized(On_WorldGen.orig_UpdatePrioritizedTownNPC orig)
     {
         Hide();
-        orig();
-        Show();
+        try { orig(); }
+        finally { Show(); }
     }
 
     static void RefreshNPCEntries(On_GUIHousingMenu.orig_RefreshNPCEntries orig, GUIHousingMenu self)
     {
         Hide();
-        orig(self);
-        Show();
+        try { orig(self); }
+        finally { Show(); }
     }
 
     static void Hide()
@@ -158,18 +158,20 @@ internal static unsafe class TownNPCFlagHooks
             NPC npc = Main.npc[i];
             if (npc.active && npc.townNPC && Staying(npc))
             {
+                hidden.Add((i, npc.type, npc.GivenName ?? ""));
                 npc.townNPC = false;
                 npc.active = false;
-                hidden.Add(i);
             }
         }
     }
 
     static void Show()
     {
-        foreach (int i in hidden)
+        foreach ((int i, int type, string name) in hidden)
         {
             NPC npc = Main.npc[i];
+            if (npc.active || npc.townNPC || npc.type != type || (npc.GivenName ?? "") != name)
+                continue;
             npc.active = true;
             npc.townNPC = true;
         }
