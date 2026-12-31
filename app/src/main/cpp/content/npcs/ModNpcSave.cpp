@@ -176,12 +176,6 @@ std::vector<std::string> readLines(const std::string& path) {
     char chunk[4096];
     for (size_t got; (got = std::fread(chunk, 1, sizeof(chunk), f)) > 0;) {
         all.append(chunk, got);
-        if (all.size() > 4 * 1024 * 1024) {
-            BL_ERROR("mod town NPCs: %s is too large; ignored and kept as .bak", path.c_str());
-            std::fclose(f);
-            std::rename(path.c_str(), (path + ".bak").c_str());
-            return out;
-        }
     }
     std::fclose(f);
     bool header = false;
@@ -479,10 +473,12 @@ void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) 
 
     const std::string path = activeWorldPath();
     std::vector<std::string> lines;
+    bool pendingMismatch = false;
     {
         std::lock_guard<std::mutex> l(g_mx);
         if (!g_pending.lines.empty() && g_pending.path != path) {
             BL_WARN("mod town NPCs: pending save for another world discarded, not written here");
+            pendingMismatch = true;
         } else {
             lines = std::move(g_pending.lines);
         }
@@ -496,6 +492,7 @@ void hkRoomsSave(Il2CppObject* self, Il2CppObject* writer, const MethodInfo* m) 
             if (it != g_kept.end()) lines.insert(lines.end(), it->second.begin(), it->second.end());
         }
     }
+    if (pendingMismatch) return;
     if (path.empty()) {
         if (!lines.empty())
             BL_WARN("mod town NPCs: cloud world, %zu companion line(s) not persisted", lines.size());
