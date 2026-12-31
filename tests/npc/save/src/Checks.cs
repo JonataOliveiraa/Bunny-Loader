@@ -16,7 +16,8 @@ public static class Checks
     const int Settlers = 20, Far = 400, NpcSection = 5;
     const string Name = "Zoë Ω 𝒁";
     static int pass, fail, frames, saves;
-    static bool done, hooked;
+    static bool done, hooked, switchAfter;
+    static string? switchTo;
 
     static ILog Log => ModContent.GetInstance<CsNpcSaveMod>().Logger;
     static int Own => ModContent.NPCType<Settler>();
@@ -42,6 +43,7 @@ public static class Checks
             if (frames == 190) AfterSlowSave();
             if (frames > 190 && frames <= 390 && frames % 10 == 0) WorldGen.saveAndPlay();
             if (frames == 450) AfterManySaves();
+            if (frames == 460) SwitchedWorld();
         }
         catch (Exception e)
         {
@@ -60,8 +62,19 @@ public static class Checks
         {
             int end = orig(writer);
             Interlocked.Increment(ref saves);
+            if (!switchAfter) Switch();
             return end;
         };
+        On_WorldFile.SaveTileEntities += (orig, writer) =>
+        {
+            if (switchAfter) Switch();
+            return orig(writer);
+        };
+    }
+
+    static void Switch()
+    {
+        if (switchTo != null) Main.ActiveWorldFileData._path = switchTo;
     }
 
     static void Bytes()
@@ -119,8 +132,54 @@ public static class Checks
     {
         Report("repeated saves lose no town NPC", saves >= 15 && Count(Own) == Settlers && Vanilla(),
             $"saves={saves} mod={Count(Own)}/{Settlers} vanilla={Vanilla()}");
+    }
+
+    static void SwitchedWorld()
+    {
+        ReportSwitch("with mod town NPCs");
+        var hidden = new List<NPC>();
+        for (int i = 0; i < 200; i++)
+            if (Main.npc[i].active) hidden.Add(Main.npc[i]);
+        foreach (NPC n in hidden) n.active = false;
+        NPC.ShimmeredTownNPCs[Own] = false;
+        try { ReportSwitch("with nothing to save"); }
+        finally
+        {
+            foreach (NPC n in hidden) n.active = true;
+            NPC.ShimmeredTownNPCs[Own] = true;
+        }
+        WorldFile.SaveWorld();
+        Report("the next save writes its own companion file", Lines("npc\t") == Settlers, $"lines={Lines("npc\t")}");
         Log.Info("csnpcsave phase=save (run again with KEEPSAVES=1 to check the load)");
         done = true;
+    }
+
+    static void ReportSwitch(string what)
+    {
+        Report($"a world switch after SaveNPCs keeps the other world's companion file, {what}", KeepsOther(true), "");
+        Report($"a world switch inside SaveNPCs keeps the other world's companion file, {what}", KeepsOther(false), "");
+    }
+
+    static bool KeepsOther(bool after)
+    {
+        const string Text = "bunny-npcs 1\nnpc\tOther/Npc\t1\t1\t1\t0\t0\t0\tKeep\n";
+        string own = World, other = Path.Combine(Path.GetDirectoryName(own)!, "csnpcsave-other.wld");
+        byte[] before = File.ReadAllBytes(own + ".npcs.bl");
+        File.WriteAllText(other + ".npcs.bl", Text);
+        try
+        {
+            switchAfter = after;
+            switchTo = other;
+            WorldFile.SaveWorld();
+            return File.Exists(other + ".npcs.bl") && File.ReadAllText(other + ".npcs.bl") == Text
+                && File.ReadAllBytes(own + ".npcs.bl").AsSpan().SequenceEqual(before);
+        }
+        finally
+        {
+            switchTo = null;
+            Main.ActiveWorldFileData._path = own;
+            foreach (string file in Directory.GetFiles(Path.GetDirectoryName(own)!, "csnpcsave-other.wld*")) File.Delete(file);
+        }
     }
 
     static void Loaded()
