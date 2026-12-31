@@ -42,7 +42,8 @@ as its own `libvkd3d-shader.so`.
   uniform, `continue`, `clip` of a constant, early returns, `Texture = <x>` in a `sampler_state`,
   `TRUE` and `FALSE` in pass states, `static const` globals that are not parameters, the file, line
   and column of errors after an `#include` or `#if`, and macros that call themselves, get the wrong
-  number of arguments or are redefined during a call.
+  number of arguments or are redefined during a call. A loop whose end is a uniform is not unrolled
+  first, which only made it slow to compile: the output is the same.
 - `bl_fx.c`, `bl_fx.h`: the flat C entry point used by `graphics/FxCompiler.cpp`. `#include` goes
   through a callback to `csharp/BunnyLoader.Compiler/FxBuild.cs`, which only opens files of the mod. When
   the output of the compiler changes, change the stamp header there and in `EffectBuild.kt`.

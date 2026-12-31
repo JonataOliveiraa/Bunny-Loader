@@ -284,7 +284,110 @@
  
      if (!(ins = generate_vsir_add_program_instruction(ctx, program, &instr->loc, VSIR_OP_REP, 0, 1)))
          return;
-@@ -16294,6 +16325,57 @@
+@@ -16144,6 +16175,92 @@
+     return false;
+ }
+ 
++/* BL: true if the value comes only from uniforms and constants, so no iteration changes it.
++ * "uniform" is set if it reads a uniform, which unrolling can never turn into a constant. */
++static bool is_loop_invariant_uniform_value(const struct hlsl_ir_node *node, bool *uniform)
++{
++    switch (node->type)
++    {
++        case HLSL_IR_CONSTANT:
++            return true;
++
++        case HLSL_IR_LOAD:
++        {
++            const struct hlsl_deref *src = &hlsl_ir_load(node)->src;
++
++            for (unsigned int i = 0; i < src->path_len; ++i)
++            {
++                if (src->path[i].node->type != HLSL_IR_CONSTANT)
++                    return false;
++            }
++            *uniform |= src->var->is_uniform;
++            return src->var->is_uniform;
++        }
++
++        case HLSL_IR_SWIZZLE:
++            return is_loop_invariant_uniform_value(hlsl_ir_swizzle(node)->val.node, uniform);
++
++        case HLSL_IR_EXPR:
++        {
++            const struct hlsl_ir_expr *expr = hlsl_ir_expr(node);
++
++            for (unsigned int i = 0; i < HLSL_MAX_OPERANDS; ++i)
++            {
++                if (expr->operands[i].node && !is_loop_invariant_uniform_value(expr->operands[i].node, uniform))
++                    return false;
++            }
++            return true;
++        }
++
++        default:
++            return false;
++    }
++}
++
++/* BL: "for (...; i < n; ...)" with a uniform n. The condition is tested first and is never constant,
++ * so no "break" of the body can end the unrolling either: it would try every iteration and give up.
++ * loop->type is never set, so a "do" with a "break" is told apart by what comes before the condition. */
++static bool is_loop_bounded_by_uniform(struct hlsl_ir_loop *loop)
++{
++    const struct hlsl_ir_node *condition;
++    const struct hlsl_ir_expr *expr;
++    const struct hlsl_ir_node *instr;
++    struct hlsl_ir_if *iff;
++
++    if (!(iff = find_loop_conditional(&loop->body)))
++        return false;
++
++    LIST_FOR_EACH_ENTRY(instr, &loop->body.instrs, struct hlsl_ir_node, entry)
++    {
++        if (instr == &iff->node)
++            break;
++        if (instr->type == HLSL_IR_IF || instr->type == HLSL_IR_JUMP
++                || instr->type == HLSL_IR_LOOP || instr->type == HLSL_IR_SWITCH)
++            return false;
++    }
++
++    condition = iff->condition.node;
++    while (condition->type == HLSL_IR_EXPR && hlsl_ir_expr(condition)->op == HLSL_OP1_LOGIC_NOT)
++        condition = hlsl_ir_expr(condition)->operands[0].node;
++    if (condition->type != HLSL_IR_EXPR)
++        return false;
++
++    expr = hlsl_ir_expr(condition);
++    if (expr->op != HLSL_OP2_LESS && expr->op != HLSL_OP2_GEQUAL
++            && expr->op != HLSL_OP2_EQUAL && expr->op != HLSL_OP2_NEQUAL)
++        return false;
++
++    for (unsigned int i = 0; i < 2; ++i)
++    {
++        bool uniform = false;
++
++        if (is_loop_invariant_uniform_value(expr->operands[i].node, &uniform) && uniform)
++            return true;
++    }
++
++    return false;
++}
++
+ static bool unroll_loops(struct hlsl_ctx *ctx, struct hlsl_ir_node *node, void *context)
+ {
+     struct hlsl_block *program = context;
+@@ -16174,7 +16291,8 @@
+         unroll_limit = c->value.u[0].u;
+     }
+ 
+-    if (!loop_unrolling_unroll_loop(ctx, program, loop, unroll_limit, false))
++    if ((loop->unroll_type == HLSL_LOOP_UNROLL && !unroll_limit && is_loop_bounded_by_uniform(loop))
++            || !loop_unrolling_unroll_loop(ctx, program, loop, unroll_limit, false))
+         loop->unroll_type = HLSL_LOOP_FORCE_LOOP;
+ 
+     return true;
+@@ -16294,6 +16412,57 @@
      }
  }
  
@@ -342,18 +445,20 @@
  static void loop_unrolling_execute(struct hlsl_ctx *ctx, struct hlsl_block *block)
  {
      /* These are required by copy propagation, which in turn is required for
-@@ -16306,7 +16388,10 @@
+@@ -16306,7 +16475,11 @@
              break;
      }
      if (hlsl_version_has_sm1_loop_support(ctx))
+-        hlsl_transform_ir(ctx, identify_loop_limiters, block, block);
 +    {
-         hlsl_transform_ir(ctx, identify_loop_limiters, block, block);
++        /* BL: identify_loop_limiters is not run: it unrolls up to 255 iterations for a limiter that
++         * sm1_generate_vsir_instr_loop ignores. */
 +        hlsl_transform_ir(ctx, lower_sm1_continues, block, NULL);
 +    }
      resolve_continues(ctx, block, NULL);
      hlsl_transform_ir(ctx, resolve_loops, block, NULL);
  }
-@@ -16830,7 +16915,9 @@
+@@ -16830,7 +17003,9 @@
      replace_ir(ctx, lower_isinf, body);
      replace_ir(ctx, lower_isnan, body);
  
