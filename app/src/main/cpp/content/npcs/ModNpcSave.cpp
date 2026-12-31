@@ -720,11 +720,13 @@ void hkRoomsLoad(Il2CppObject* self, Il2CppObject* reader, const MethodInfo* m) 
     g_origRoomsLoad(self, reader, m);
     const Refs& r = g_refs;
     const std::string path = activeWorldPath();
+  
     if (path.empty()) return;
     auto setRoom = reinterpret_cast<void (*)(Il2CppObject*, int32_t, int32_t, int32_t, const MethodInfo*)>(
         *reinterpret_cast<void* const*>(r.setRoom));
     std::lock_guard<std::mutex> l(g_mx);
     auto it = g_kept.find(path);
+  
     if (it == g_kept.end()) return;
     std::vector<std::string> still;
     for (const std::string& line : it->second) {
@@ -755,6 +757,7 @@ void installModNpcSave() {
     const MethodInfo* load = worldFile ? a.class_get_method_from_name(worldFile, "LoadNPCs", 1) : nullptr;
     const MethodInfo* roomsSave = rooms ? a.class_get_method_from_name(rooms, "Save", 1) : nullptr;
     const MethodInfo* roomsLoad = rooms ? a.class_get_method_from_name(rooms, "Load", 1) : nullptr;
+  
     if (!resolve() || !save || !load || !roomsSave || !roomsLoad ||
         !hook::install(save, hkSaveNpcs, &g_origSaveNpcs) || !hook::install(load, hkLoadNpcs, &g_origLoadNpcs) ||
         !hook::install(roomsSave, hkRoomsSave, &g_origRoomsSave) ||
@@ -762,6 +765,7 @@ void installModNpcSave() {
         BL_ERROR("mod town NPCs: no world save hook; a mod town NPC would go into the .wld by number");
         return;
     }
+  
     BL_DEBUG("mod town NPCs: world save ready (%s)", kSuffix);
 }
 
