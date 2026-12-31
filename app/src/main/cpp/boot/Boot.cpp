@@ -1,5 +1,6 @@
 #include "boot/Boot.h"
 #include "boot/QuickStart.h"
+#include "boot/SafeArea.h"
 #include "core/Log.h"
 #include "il2cpp/Api.h"
 #include "content/common/GameRefs.h"
@@ -44,6 +45,7 @@ void boot() {
     }
 
     installSplashHook();
+    installSafeArea();
     prepareTexturePacks(config().modsDir, config().enabledMods);
 
     BL_DEBUG("runtime ready; the probe loads the mods");

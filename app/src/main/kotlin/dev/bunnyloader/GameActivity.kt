@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
@@ -11,15 +12,18 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.Window
+import android.view.WindowManager.LayoutParams
 import android.widget.Toast
 import bunny.MenuLocalization
 import dev.bunnyloader.game.BootLog
 import dev.bunnyloader.game.BundledRuntime
 import dev.bunnyloader.game.DiscordPresence
+import dev.bunnyloader.game.DisplayRotation
 import dev.bunnyloader.game.DotnetRuntime
 import dev.bunnyloader.game.Eligibility
 import dev.bunnyloader.game.GameTexts
 import dev.bunnyloader.game.ModAudio
+import dev.bunnyloader.game.SafeAreaReset
 import dev.bunnyloader.game.ServerSync
 import dev.bunnyloader.game.UnityHost
 import dev.bunnyloader.mods.ModRepository
@@ -45,10 +49,12 @@ class GameActivity : Activity() {
     }
 
     private var host: UnityHost? = null
+    private val displayRotation by lazy { DisplayRotation(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         super.onCreate(savedInstanceState)
+        coverCutout()
         currentRef = WeakReference(this)
         BootLog.reset(this)
         BootLog.installCrashHandler(this)
@@ -84,6 +90,7 @@ class GameActivity : Activity() {
         if (ENABLE_NATIVE_CORE) startNativeCore() else
             BootLog.add(this, "native core DISABLED")
 
+        SafeAreaReset.runOnce(this)
         val unity = UnityHost(this, classLoader)
         unity.onQuit = { finish() }
 
@@ -100,6 +107,17 @@ class GameActivity : Activity() {
         setContentView(view)
         view.requestFocus()
         BootLog.add(this, "=== UnityPlayer running ===")
+    }
+
+    // Without this the window opens beside the camera and grows later; the game
+    // then saves a narrower safe area on every launch.
+    private fun coverCutout() {
+        if (Build.VERSION.SDK_INT < 28) return
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                if (Build.VERSION.SDK_INT >= 30) LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                else LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
     }
 
     private fun newLogFile(dir: File): File {
@@ -222,10 +240,10 @@ class GameActivity : Activity() {
         if (u > 0 && u < PressedStates.size) PressedStates[u] = down
     }
 
-    override fun onStart() { super.onStart(); host?.start(); DiscordPresence.show() }
+    override fun onStart() { super.onStart(); displayRotation.start(); host?.start(); DiscordPresence.show() }
     override fun onResume() { super.onResume(); host?.resume(); ModAudio.resumeAll() }
     override fun onPause() { super.onPause(); host?.pause(); ModAudio.pauseAll() }
-    override fun onStop() { super.onStop(); host?.stop(); DiscordPresence.hide() }
+    override fun onStop() { super.onStop(); displayRotation.stop(); host?.stop(); DiscordPresence.hide() }
 
     override fun onDestroy() {
         if (currentRef?.get() === this) currentRef = null

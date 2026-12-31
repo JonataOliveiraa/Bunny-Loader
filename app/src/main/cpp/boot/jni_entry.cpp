@@ -4,6 +4,7 @@
 #include "core/Config.h"
 #include "core/Log.h"
 #include "boot/LibWatcher.h"
+#include "boot/SafeArea.h"
 
 namespace {
 
@@ -80,4 +81,9 @@ Java_dev_bunnyloader_nativebridge_NativeBridge_init(JNIEnv* env, jobject, jobjec
 extern "C" JNIEXPORT jstring JNICALL
 Java_dev_bunnyloader_nativebridge_NativeBridge_lastError(JNIEnv* env, jobject) {
     return env->NewStringUTF(g_lastError.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_dev_bunnyloader_nativebridge_NativeBridge_setDisplayRotation(JNIEnv*, jobject, jint rotation) {
+    bl::runtime::setDisplayRotation(rotation);
 }

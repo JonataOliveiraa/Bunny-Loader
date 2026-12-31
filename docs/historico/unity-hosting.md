@@ -103,7 +103,7 @@ All input is forwarded through `injectEvent`: `dispatchKeyEvent`,
 | Attribute | The game's value |
 |---|---|
 | `launchMode` | `2` = `singleTask` |
-| `screenOrientation` | `11` = `sensorLandscape` |
+| `screenOrientation` | `11` = `userLandscape` (follows the rotation lock; `sensorLandscape` is `6`) |
 | `hardwareAccelerated` | `false` |
 | `resizeableActivity` | `false` |
 | `configChanges` | `0x40003fff` (practically everything) |

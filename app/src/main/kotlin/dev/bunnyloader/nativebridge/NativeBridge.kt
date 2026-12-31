@@ -37,4 +37,5 @@ object NativeBridge {
 
     external fun init(config: NativeConfig): Boolean
     external fun lastError(): String
+    external fun setDisplayRotation(rotation: Int)
 }
