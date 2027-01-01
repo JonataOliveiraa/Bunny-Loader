@@ -18,6 +18,11 @@ bool install(const MethodInfo* method, void* replacement, void** original) {
         *original = reinterpret_cast<void*>(&Game::loadTextureOriginal);
         return true;
     }
+    if (name == "get_Texture") {
+        g.layoutGetTexture = reinterpret_cast<decltype(g.layoutGetTexture)>(replacement);
+        *original = reinterpret_cast<void*>(&Game::layoutGetTextureOriginal);
+        return true;
+    }
     return false;
 }
 
