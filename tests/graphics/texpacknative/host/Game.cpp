@@ -42,6 +42,14 @@ void Game::loadAssetOriginal(Il2CppObject* object, const MethodInfo*) {
     asset->state = asset->value ? 2 : 0;
 }
 
+void* Game::layoutGetTextureOriginal(void*, const MethodInfo*) {
+    return game().layoutVanilla;
+}
+
+void* Game::layoutTexture(void* layout) {
+    return (layoutGetTexture ? layoutGetTexture : &Game::layoutGetTextureOriginal)(layout, nullptr);
+}
+
 Il2CppObject* Game::loadTextureOriginal(Il2CppObject*, Il2CppString* name, const MethodInfo*) {
     std::string key;
     const char16_t* chars = name->chars;
