@@ -44,6 +44,7 @@ import dev.bunnyloader.ui.pixel.PixelIcon
 import dev.bunnyloader.ui.pixel.PixelText
 import dev.bunnyloader.ui.pixel.pixelClickable
 import dev.bunnyloader.ui.pixel.pixelPanel
+import dev.bunnyloader.ui.text.TerrariaTags
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.EdgePad
 import dev.bunnyloader.ui.theme.Ts
@@ -112,11 +113,11 @@ fun ModSourcesScreen(sources: SourceProjects, onBack: () -> Unit) {
 internal fun filterSourceProjects(
     projects: List<ModSources.Project>, query: String, language: String,
 ): List<ModSources.Project> {
-    val term = query.trim()
+    val term = TerrariaTags.plain(query).trim()
     if (term.isEmpty()) return projects
     return projects.filter { entry ->
         listOf(entry.manifest?.nameFor(language) ?: entry.name, entry.name, entry.manifest?.id.orEmpty(),
-            entry.manifest?.author.orEmpty()).any { it.contains(term, ignoreCase = true) }
+            entry.manifest?.author.orEmpty()).any { TerrariaTags.plain(it).contains(term, ignoreCase = true) }
     }
 }
 

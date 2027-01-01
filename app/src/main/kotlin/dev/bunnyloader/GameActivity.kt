@@ -303,7 +303,7 @@ class GameActivity : Activity() {
         BootLog.fail(this, what, t)
         if (t != null) logFailure(what, t) else Log.e(TAG, "FAILED: $what")
         val detail = t?.describe() ?: "no details"
-        Toast.makeText(this, "$what: $detail", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, dev.bunnyloader.ui.text.TerrariaTags.plain("$what: $detail"), Toast.LENGTH_LONG).show()
         finish()
     }
 }

@@ -10,6 +10,7 @@ import dev.bunnyloader.mods.compareVersions
 import dev.bunnyloader.store.RemoteStatus
 import dev.bunnyloader.store.UpdateNotice
 import dev.bunnyloader.store.dueModUpdates
+import dev.bunnyloader.ui.text.TerrariaTags
 
 /** Newer versions of the installed mods, and the notice that offers them. */
 class ModUpdates(context: Context, private val library: PackageLibrary, private val online: OnlineCatalog) {
@@ -41,7 +42,7 @@ class ModUpdates(context: Context, private val library: PackageLibrary, private 
         val due = dueModUpdates(library.versions,
             online.entries.associate { it.uid to it.manifest.version }, announced, System.currentTimeMillis())
         offered = online.entries.filter { it.uid in due }
-            .sortedBy { it.manifest.nameFor(UiLocalization.language).lowercase() }
+            .sortedBy { TerrariaTags.plain(it.manifest.nameFor(UiLocalization.language)).lowercase() }
     }
 
     fun markShown() {

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.bunnyloader.ui.text.TerrariaTags
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.PixelFont
 import dev.bunnyloader.ui.theme.Ts
@@ -54,7 +55,7 @@ fun PixelButton(
                 PixelIcon(icon, 18.dp, Modifier.padding(end = 8.dp))
             }
             Text(
-                text,
+                remember(text) { TerrariaTags.annotated(text) },
                 fontFamily = PixelFont,
                 fontSize = fontSize.sp,
                 fontWeight = FontWeight.Normal,

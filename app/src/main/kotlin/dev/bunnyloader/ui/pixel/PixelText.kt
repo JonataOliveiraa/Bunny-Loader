@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.bunnyloader.ui.text.TerrariaTags
 import dev.bunnyloader.ui.theme.Bl
 import dev.bunnyloader.ui.theme.PixelFont
 import dev.bunnyloader.ui.theme.Ts
@@ -34,7 +35,7 @@ fun PixelText(
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
-        text, color = color,
+        remember(text) { TerrariaTags.annotated(text) }, color = color,
         modifier = modifier.drawBehind {
             val measured = layout ?: return@drawBehind
             for ((dx, dy) in OUTLINE_OFFSETS) {
