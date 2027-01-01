@@ -38,4 +38,4 @@ loader runs only on ARM64. Most of the native code already compiles for ARM32,
 but the C# bridge, the hooks and the patches to the game's code still assume
 64 bits, so there is no playable ARM32 build yet.
 
-[ARM32.md](docs/ARM32.md) has the roadmap, where to start and useful links.
+[Click here](docs/ARM32.md) to more informations.
