@@ -31,50 +31,11 @@ copy of the game installed on the device and runs a .NET runtime in the same
 process, where mods written in C# are loaded and can call and hook the game's
 own code.
 
-The modding API is modeled on
-[tModLoader](https://github.com/tModLoader/tModLoader)'s, with the same
-namespaces, class names and member signatures.
-[Under the hood](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Under-the-Hood) explains how it works.
+## ARM32 support
 
-[Terraria from Google Play](https://play.google.com/store/apps/details?id=com.and.games505.TerrariaPaid)
-is required, and no game files are distributed here. The code in this
-repository can be ahead of the latest release.
+This branch brings Bunny Loader to 32-bit Android (`armeabi-v7a`). Today the
+loader runs only on ARM64. Most of the native code already compiles for ARM32,
+but the C# bridge, the hooks and the patches to the game's code still assume
+64 bits, so there is no playable ARM32 build yet.
 
-## Getting started
-
-- **I want to play with mods:** read
-  [Installing Bunny Loader](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Installing-Bunny-Loader).
-- **I want to make mods:** read [Making mods](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Making-Mods).
-- **I want to work on Bunny Loader itself:** read
-  [CONTRIBUTING.md](CONTRIBUTING.md) and
-  [Building from source](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Building-From-Source).
-
-## Documentation
-
-The full documentation is in the [wiki](https://github.com/JonataOliveiraa/Bunny-Loader/wiki).
-Coming from tModLoader? See
-[how the two compare](https://github.com/JonataOliveiraa/Bunny-Loader/wiki/Bunny-Loader-vs-tModLoader).
-Changes in each version are listed in [changelogs](changelogs/).
-
-## Get in touch
-
-Questions, bug reports and suggestions are welcome on
-[Discord](https://discord.gg/HgH3CfC8yV). News is also posted on
-[TikTok](https://www.tiktok.com/@bunny_loader).
-
-Please do not report security issues in public. Follow
-[SECURITY.md](SECURITY.md) instead.
-
-## Acknowledgments
-
-Bunny Loader builds on the work of the tModLoader team and of the Terraria
-modding community on mobile. See
-[ACKNOWLEDGMENTS.md](docs/legal/ACKNOWLEDGMENTS.md).
-
-## License
-
-Read [LICENSE.md](LICENSE.md) before using, changing or sharing Bunny Loader.
-[LICENSING.md](docs/legal/LICENSING.md) explains how it applies to each part of the
-project, [TRADEMARKS.md](docs/legal/TRADEMARKS.md) covers the name and the logo, and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the third-party
-components.
+[ARM32.md](docs/ARM32.md) has the roadmap, where to start and useful links.

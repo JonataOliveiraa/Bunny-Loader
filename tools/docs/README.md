@@ -26,3 +26,16 @@ tModLoader goes in the generator's input files:
 
 Then check and publish the wiki as [`tools/README.md`](../README.md#wiki)
 explains.
+
+## ARM32 roadmap
+
+[`arm32_roadmap.py`](arm32_roadmap.py) draws the three images of
+[`docs/ARM32.md`](../../docs/ARM32.md) into `docs/imagens/`. The stages, tasks
+and milestones are in the `STAGES` list at the top of the script. It uses
+[roadmapper](https://github.com/csgoh/roadmapper) 1.5.0, from 2024, and needs
+the Arial font:
+
+```powershell
+pip install roadmapper==1.5.0 resvg-py==0.6.0
+python tools/docs/arm32_roadmap.py
+```
