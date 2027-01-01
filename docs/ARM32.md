@@ -38,7 +38,7 @@ the wrong offset at run time. That is what stages 2 and 3 are about.
 - **Exceptions unwind differently.** ARM32 has its own tables (`.ARM.exidx`) and
   its own personality routine, called EHABI.
 
-## Stage 1: the game opens
+## Stage 1
 
 ![Roadmap of stage 1: build, game files and boot](imagens/arm32-1-boot.png)
 
@@ -72,7 +72,7 @@ Mono and the C# mods out.
 
 Done when the title screen opens and the test hook shows up in the log.
 
-## Stage 2: C# talks to the game
+## Stage 2
 
 ![Roadmap of stage 2: Mono, memory layout and calls](imagens/arm32-2-bridge.png)
 
@@ -112,7 +112,7 @@ Mostly C# and C++. The calling convention is the part worth reading about first.
 
 Done when ExampleMod loads and one of its items works in a world.
 
-## Stage 3: content, tests and release
+## Stage 3
 
 ![Roadmap of stage 3: hooks, game code and release](imagens/arm32-3-content.png)
 
